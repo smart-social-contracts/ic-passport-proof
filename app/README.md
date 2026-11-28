@@ -59,6 +59,21 @@ tree's `leaves`): a wrong answer only makes the proof fail. The mainnet root key
 replica's key is passed in explicitly. The certificate check is tested on a real mainnet certificate (2022) with a
 delegation, and on every bit-flipped variant of it.
 
+## Request intake, consent and MRZ
+
+- `protocol/Protocol.kt` computes `scope_id`, `query_hash`, `binding` and the 8-byte AA challenge exactly as protocol
+  section 3 says (tested against an independent Python computation). `RequestInfo` recomputes them from the request's
+  own fields and refuses the request if the registry's values differ, so the proof is bound to what the user approved.
+- The request comes from `RegistryClient.requestInfo`, a replicated call with a verified certificate. The consent
+  screen (`Consent`) shows the requester principal and the canister id, the label the requester chose (marked as
+  theirs), one plain sentence per mask bit, the expiry, and Approve or Decline. A request with a mask bit the app does
+  not know, an expired request, or one that is no longer open cannot be approved.
+- `mrz/` validates the document number, dates and optional check digits typed by hand, and parses typed MRZ lines of
+  passports, two-line and three-line cards with every check digit (`MrzParser`). OCR will produce the same text lines.
+  The CAN is for ID cards.
+- Debug builds only: `adb shell am start -a android.intent.action.VIEW -d 'ipp://request?c=...&r=...' --es ic_host http://localhost:4943 --es ic_root_key <hex DER root key>`
+  points the app at a local replica. Release builds ignore both extras.
+
 ## Policy tests (R2, R3, R7, R12, R13)
 
 They run with the unit tests and in `tools/check-apk.sh`, and fail the build on:

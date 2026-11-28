@@ -1,0 +1,119 @@
+package org.smartsocialcontracts.passportproof.core.protocol
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.smartsocialcontracts.passportproof.core.ic.CandidValue
+import org.smartsocialcontracts.passportproof.core.ic.Principal
+import java.math.BigInteger
+
+class RequestInfoTest {
+    private val registry = Principal.fromText("ryjl3-tyaaa-aaaaa-aaaba-cai")
+    private val requester = Principal.fromText("rrkah-fqaaa-aaaaa-aaaaq-cai")
+    private val nonce = ByteArray(32) { it.toByte() }
+    private val expires = 1_800_000_000_000_000_000L
+
+    private fun reply(
+        mask: Long = 3,
+        minAge: Long = 18,
+        scope: String = "age-gate",
+        status: String? = "Open",
+        tamper: (MutableMap<String, CandidValue>) -> Unit = {},
+    ): List<CandidValue> {
+        val scopeId = Protocol.scopeId(registry, requester, scope)
+        val binding = Protocol.binding(registry, 7, nonce, scopeId, requester, expires, Protocol.queryHash(mask.toInt(), minAge.toInt()))
+        val fields = mutableMapOf(
+            "requester" to CandidValue.Principal(requester),
+            "scope" to CandidValue.Text(scope),
+            "mask" to CandidValue.nat(mask),
+            "min_age" to CandidValue.nat(minAge),
+            "expires_at_ns" to CandidValue.nat(expires),
+            "nonce" to CandidValue.Blob(nonce),
+            "scope_id" to CandidValue.Blob(Protocol.u256be(scopeId)),
+            "binding" to CandidValue.Blob(binding),
+            "aa_challenge" to CandidValue.Blob(Protocol.aaChallenge(binding)),
+        )
+        if (status != null) fields["status"] = CandidValue.Variant(org.smartsocialcontracts.passportproof.core.ic.Candid.idHash(status), CandidValue.Null)
+        tamper(fields)
+        return listOf(CandidValue.Opt(CandidValue.Record(fields.mapKeys { org.smartsocialcontracts.passportproof.core.ic.Candid.idHash(it.key) })))
+    }
+
+    private fun parse(reply: List<CandidValue>) = RequestInfo.fromCandid(registry, 7, reply)
+
+    @Test
+    fun parsesAConsistentRequest() {
+        val info = parse(reply())!!
+        assertEquals(requester, info.requester)
+        assertEquals("age-gate", info.scope)
+        assertEquals(3, info.query.mask)
+        assertEquals(18, info.query.minAge)
+        assertEquals("Open", info.status)
+        assertEquals(expires, info.expiresAtNs)
+    }
+
+    @Test
+    fun acceptsAScopeIdSentAsANumber() {
+        val info = parse(reply { it["scope_id"] = CandidValue.Num(Protocol.scopeId(registry, requester, "age-gate")) })
+        assertNotNull(info)
+    }
+
+    @Test
+    fun noRequestMeansNull() {
+        assertNull(parse(listOf(CandidValue.Opt(null))))
+    }
+
+    @Test
+    fun rejectsEveryInconsistency() {
+        val tampers = mapOf<String, (MutableMap<String, CandidValue>) -> Unit>(
+            "scope id" to { it["scope_id"] = CandidValue.Blob(Protocol.u256be(BigInteger.ONE)) },
+            "binding" to { it["binding"] = CandidValue.Blob(ByteArray(32)) },
+            "challenge" to { it["aa_challenge"] = CandidValue.Blob(ByteArray(8)) },
+            "nonce size" to { it["nonce"] = CandidValue.Blob(ByteArray(16)) },
+            "expiry" to { it["expires_at_ns"] = CandidValue.nat(expires + 1) },
+            "mask" to { it["mask"] = CandidValue.nat(1) },
+            "min age" to { it["min_age"] = CandidValue.nat(21) },
+            "scope" to { it["scope"] = CandidValue.Text("other") },
+            "requester" to { it["requester"] = CandidValue.Principal(registry) },
+            "missing field" to { it.remove("nonce") },
+            "wrong type" to { it["mask"] = CandidValue.Text("1") },
+            "mask out of range" to { it["mask"] = CandidValue.nat(256) },
+        )
+        for ((name, tamper) in tampers) {
+            assertThrows(name, RequestException::class.java) { parse(reply(tamper = tamper)) }
+        }
+        assertThrows(RequestException::class.java) { parse(emptyList()) }
+        assertThrows(RequestException::class.java) { parse(listOf(CandidValue.Text("x"))) }
+    }
+
+    @Test
+    fun consentListsEachAskAndNothingElse() {
+        val consent = Consent.of(parse(reply(mask = 1 or 2 or 4 or 8, minAge = 21))!!, nowMs = 0)
+        assertEquals(4, consent.asks.size)
+        assertTrue(consent.asks[0].contains("nationality"))
+        assertTrue(consent.asks[1].contains("at least 21 years"))
+        assertTrue(consent.asks[2].contains("not expired"))
+        assertTrue(consent.asks[3].contains("chip was physically present"))
+        assertEquals(requester, consent.requester)
+        assertEquals(registry, consent.registry)
+        assertEquals(expires / 1_000_000L, consent.expiresAtMs)
+        assertNull(consent.blockedReason)
+
+        val none = Consent.of(parse(reply(mask = 0, minAge = 0))!!, nowMs = 0)
+        assertTrue("uniqueness is the only thing asked", none.asks.isEmpty())
+    }
+
+    @Test
+    fun consentBlocksWhatItMustNotApprove() {
+        val unknownBit = Consent.of(parse(reply(mask = 16))!!, nowMs = 0)
+        assertTrue(unknownBit.blockedReason!!.contains("Update the app"))
+        val expired = Consent.of(parse(reply())!!, nowMs = expires / 1_000_000L)
+        assertTrue(expired.blockedReason!!.contains("expired"))
+        for (status in listOf("Verifying", "Verified", "Expired")) {
+            assertNotNull(status, Consent.of(parse(reply(status = status))!!, nowMs = 0).blockedReason)
+        }
+        assertNull(Consent.of(parse(reply(status = null))!!, nowMs = 0).blockedReason)
+    }
+}
