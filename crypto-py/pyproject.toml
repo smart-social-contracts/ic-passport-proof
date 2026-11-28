@@ -15,3 +15,4 @@ packages = ["ipp_crypto"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
