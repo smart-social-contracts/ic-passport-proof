@@ -1,0 +1,298 @@
+# Brief: a passport proof app for the Internet Computer
+
+**Status:** planning. Written 28 Nov 2026 by the maintainers of [smart-social-contracts](https://github.com/smart-social-contracts)
+as the starting brief for the engineer, human or AI agent, who builds this product. Read it all before starting.
+
+## 1. Goal
+
+Build an open-source product that lets a person prove facts from the NFC chip of their passport to a canister on the
+Internet Computer, without revealing the passport data. Example facts are "nationality is X", "older than 18",
+"document not expired", and "this is one unique document".
+
+The product has two parts:
+
+1. **An Android app.** It reads the passport chip, makes a zero-knowledge proof on the phone, and sends the proof
+   straight to a canister.
+2. **One or more IC canisters.** They verify the proof on chain, keep the trust anchors (country certificates and
+   circuit verification keys), and record a per-service unique identifier.
+
+The product is **standalone**: a documented canister API that any IC app can call. Wiring it into our governance
+platform (Realms) is out of scope and will be done later by our team.
+
+Two qualities matter more than features:
+
+- **Security.** The passport data never leaves the phone. There is no telemetry, no hidden network calls, and no
+  dependency on Google services.
+- **Reproducible builds.** Anyone can rebuild the published APK from the source tag and get the same bytes,
+  apart from the signature.
+
+## 2. Why we are building it (what we learned, Nov 2026)
+
+We used Rarimo's RariMe app for passport checks, and it stopped working. We then evaluated the alternatives.
+
+**Rarimo / RariMe**
+- The `rarime.com` zone was removed from DNS in Nov 2026, so the app's verifier at `api.app.rarime.com` no longer resolves.
+- The Rarimo L2 (chain 7368) shut down on 18 Nov 2026
+  ([rarimo/docs#80](https://github.com/rarimo/docs/pull/80)). The passport registry moved to Gnosis
+  ([rarimo/docs#79](https://github.com/rarimo/docs/pull/79)).
+- Rarimo confirmed that the standalone app is discontinued. Integrators are expected to embed
+  [`@rarimo/rarime-rn-sdk`](https://github.com/rarimo/rarime-rn-sdk) (MIT) in their own app and self-host the relayer
+  and verificator.
+- Rarimo's circuits are [`passport-zk-circuits`](https://github.com/rarimo/passport-zk-circuits) (Circom/Groth16) and
+  `circuits-noir`.
+
+**ZKPassport** ([zkpassport.id](https://zkpassport.id), [github.com/zkpassport](https://github.com/zkpassport))
+- It was built by Obsidion Labs (UK). Aztec Labs acquired it in May 2026 and said the protocol and the iOS app would
+  stay open source.
+- The SDK README says it has had internal audits but **no external audit**.
+- **The app repo is a single snapshot.** [`zkpassport/mobile-app`](https://github.com/zkpassport/mobile-app)
+  has one commit, `c52f5ef` "Initial public release" (17 Jul 2026, version 1.3.0, Apache-2.0), and issues and PRs are
+  disabled. The store app is 1.6.4.
+- **Their server refuses the published code.** `POST https://api.zkpassport.id/api/versions` answers app
+  1.3.0 with `needToUpdate: true, requiredVersion "1.6.0"`, and supports only SDK 0.14.2–0.15.7 for it. The current SDK is
+  0.22. So the published source cannot produce an app that works today
+  ([zkpassport-packages#490](https://github.com/zkpassport/zkpassport-packages/issues/490)).
+- **Play Store:** 1.9★ from 86 ratings, 10K+ downloads. Recurring complaints: the NFC chip read fails, national ID
+  cards fail, "update your certificate registry", heavy (300 MB, hot CPU), and face match needs Google Play
+  Integrity, so it can't run on GrapheneOS.
+- **What the 1.3.0 source sends off the phone**, read from the code:
+  - always: the site domain, request id, status and timing to `dashboard-api.zkpassport.id/public/activity`;
+  - with opt-in consent: a device UUID, phone model, nationality, issuing country, document type, issue and expiry
+    dates, and a redacted SOD to `api.zkpassport.id/api/report`;
+  - large circuits are proven on `cloud-prover.zkpassport.id`, with the passport fields zeroed out.
+  - Raw passport data (name, number, birth date, photo) is not sent.
+- **Chip presence isn't proven.** As far as we can tell from the public code, their proofs rely on passive
+  authentication: they check the state's signature over the chip data. Active Authentication appears in the iOS NFC
+  reader, not in the circuits. Proofs of that kind can be made by anyone holding a copy of the chip data (DG1, DG2,
+  SOD), unless something else, such as face match, ties them to the holder. **This product must close that gap: see R5.**
+
+**Self** ([self.xyz](https://self.xyz)): its own app is well rated (4.1★). New integrations go through a paid managed
+service that verifies on Self's servers or on Celo. That doesn't fit an IC-native, self-hosted design.
+
+**Conclusion:** no existing app is open source in practice, reproducible, and IC-native. We build our own, reusing
+open circuits and code where the licence allows: ZKPassport is Apache-2.0, Rarimo is MIT.
+
+## 3. What we learned building ZKPassport's app ourselves (28 Nov 2026)
+
+We built `zkpassport/mobile-app@c52f5ef` for Android, arm64-v8a only, inside a sandbox. It built, and the server
+refused it (section 2). Traps worth knowing:
+
+- **Their pipeline** (`scripts/eas-preinstall.sh` + `scripts/build-android-release.sh`):
+  - two Rust crates (`modules/facematch/rust`, `modules/dg2-crop/rust`) cross-compiled with the NDK;
+  - the ONNX Runtime 1.22.0 AAR from Maven Central;
+  - SRS and face models downloaded from `cdn.zkpassport.id`;
+  - Play asset packs (`proving_artifacts`, `facematch_models`);
+  - `gradlew app:bundleRelease`, then `bundletool build-apks --mode=universal`.
+- **JitPack is not reproducible.** `com.github.adaptech-cz.Tesseract4Android:tesseract4android-openmp:4.9.0` no
+  longer resolves, because JitPack's rebuild failed on 2026-10-20 (the NDK lacks `AndroidNdkModules`). The
+  maintainers' documented name `cz.adaptech.tesseract4android:tesseract4android-openmp:4.9.0` still works. The
+  prover itself also comes from JitPack as a prebuilt (`com.github.madztheo:noir_android`). **Rule: no JitPack in
+  our build.**
+- **Unpinned Rust dependencies.** `modules/dg2-crop/rust` has no `Cargo.lock`, so its dependencies float.
+- **A hidden SDK requirement.** One module hardcodes `compileSdkVersion 34`, so Gradle tries to download platform 34
+  mid-build.
+- **The SRS checks out.** `srs_21.local` (sha256 `7d368f93…6996`, 134,217,940 bytes) is an 8-byte header, then 2^21
+  BN254 G1 points that are byte-identical to the first 2^21 points of Aztec's ceremony CRS
+  (`https://crs.aztec.network/g1.dat`), then a trailer containing Aztec's `g2.dat`. Any SRS we ship must be checked
+  the same way, in CI.
+- **Size.** The universal APK is 488 MB: a 174 MB face model, the 134 MB SRS, a 23 MB prover, 20 MB of OpenCV and
+  18 MB of ONNX Runtime. Without face match and OpenCV it can be far smaller.
+- **Sandbox.** We ran every third-party build step (npm, Gradle, cargo) inside `bwrap`:
+  - the home directory, `/run` (ssh and gpg agents, pcscd) and `/tmp` hidden;
+  - only the build folder writable;
+  - the toolchains read-only;
+  - a cleared environment.
+  Do the same: a build pulls in roughly a thousand packages.
+
+## 4. Requirements
+
+### Security and privacy (must)
+
+- **R1 Data stays on the phone.** MRZ, DG1, DG2 (photo), SOD and any other chip data never leave the device. Store
+  nothing unless the user opts in. If stored, encrypt it with an Android Keystore key, and allow deleting it in one tap.
+- **R2 No telemetry.** No analytics, crash reporting, install-referrer or "anonymous metadata". The app talks only to
+  IC boundary nodes, for the target canister. Enforce this with a test that fails on any other host.
+- **R3 No Google dependencies.** No Play Services, Play Integrity, ML Kit or Firebase. The app must work on
+  GrapheneOS and other de-Googled phones.
+- **R4 Binding.** A proof is bound to the canister id, the service scope, a one-time request nonce, the requester
+  principal named in the request, and an expiry. A proof can't be replayed for another request or canister.
+- **R5 Chip presence and uniqueness.**
+  - Use Active Authentication (AA) and/or Chip Authentication (CA) when the chip supports it, so a copy of the chip
+    data is not enough. Research how to bring AA/CA into the proven statement, or attest it soundly. The proof result
+    reports which one was used.
+  - Each document yields one identifier per scope (nullifier). Identifiers can't be linked across scopes.
+  - Document the leaked-chip-data replay risk for documents without AA/CA.
+- **R6 Consent.** Disclose only what the request asks for and the user approves on screen. Show the requester and
+  the request in plain words. The user can decline.
+- **R7 Permissions.** Only NFC, INTERNET and CAMERA, and the camera only for MRZ reading. Manual MRZ entry must work
+  without the camera.
+- **R8 On-device proving only.** No cloud prover. Target: a mid-range phone with 4 GB RAM proves within about 60 s.
+  Validate this in phase 0, and choose the circuits accordingly.
+- **R9 No face match or biometrics** in this version.
+
+### Reproducible builds and supply chain (must)
+
+- **R10 Bit-for-bit.** From a git tag, the APK is identical apart from the APK signing block. Check this with
+  `apksigcopier compare` and/or `diffoscope`. Third parties can run it with one documented command.
+- **R11 Pinned build environment.**
+  - Build in a container image pinned by digest: JDK, SDK, NDK, CMake, Rust and Node versions all fixed.
+  - CI builds twice, on independent runners, and compares.
+- **R12 Everything from source.** Native libraries (prover, OCR, any crypto) are built from source in the pipeline.
+  No prebuilt binaries in the repo, except data with checked provenance such as the SRS (section 3).
+- **R13 Pinned dependencies with checksums.**
+  - Gradle dependency verification (`verification-metadata.xml`), a lockfile for any JS, and a `Cargo.lock` for every
+    crate.
+  - No dynamic versions and no JitPack.
+  - Downloads in the build have hashes.
+- **R14 Releases.**
+  - GitHub Releases only, for now.
+  - Each release has the APK, a `SHA256SUMS` file and an SBOM.
+  - The release signing key is the maintainer's, on a hardware key. **You never generate or hold it.** Prepare
+    a draft release with a test-signed APK and checksums. The maintainer signs the APK (apksigner supports PKCS#11)
+    and adds a detached signature to the checksums file, then publishes.
+
+### Canister (must)
+
+- **R15 Verification on the IC.** The proof is verified inside a canister: no EVM chain, no external verifier, no
+  HTTPS outcall to a verification API.
+- **R16 Governed trust anchors.**
+  - The CSCA certificates and circuit verification keys live in the canister.
+  - They change only through a documented path: controller-signed updates for now, designed so a governance
+    canister can take over later.
+  - Every change is logged and queryable.
+  - The CSCA update process is a reproducible script: fetch the national/ICAO master lists, verify their CMS
+    signatures, diff, and produce a proposal file. It runs in CI (GitHub Actions), not on a server.
+- **R17 Basilisk preferred.** Write the canister in [Basilisk](https://github.com/smart-social-contracts/basilisk)
+  (our Python CDK, CPython 3.13 on Wasm) if the cost is acceptable.
+  - Pairing and polynomial-commitment maths in CPython-on-Wasm may exceed the per-message instruction limit or cost
+    too much. Measure it in phase 0.
+  - Expected outcome: Basilisk for the API, registries and nullifiers, plus a small Rust verifier, as a separate
+    canister or linked in if Basilisk allows. Decide with numbers: instructions and cycles per verification.
+
+### No server
+
+- **R18 No server of our own.**
+  - The phone talks to the canister directly.
+  - Builds and certificate updates run in GitHub Actions.
+  - Releases live on GitHub.
+  - If you find a hard need for a server, stop and ask the maintainer before adding one.
+
+### Licensing and naming (must)
+
+- **R19 Licence.** Apache-2.0 for our code. Keep the upstream licence texts and notices of anything we fork (`NOTICE`).
+- **R20 Our own identity.** Don't use the names, logos, endpoints or `applicationId`s of ZKPassport, Rarimo or Self,
+  in the app or in docs, except as factual references. Use our own `applicationId` and branding. The product name
+  is open: propose one.
+
+## 5. Architecture sketch
+
+Change it if you have reasons, and write them down.
+
+```
+Requester (any IC app or web page)          Canister(s) on the IC                        Android app
+-----------------------------------         ---------------------                        -----------
+create_request(scope, query, expiry) ─────> stores request {nonce, requester, query}
+shows QR {canister id, request id} .......................................................> scans QR
+                                            request_info(id) <─────────────────────────── query: what is asked
+                                                                                            user approves
+                                                                                            MRZ (OCR/manual)
+                                                                                            NFC: BAC/PACE,
+                                                                                            passive auth, AA/CA
+                                                                                            prove on device
+                                            submit_proof(id, proof, public inputs) <────── update call
+                                            verify against CSCA root + vkeys,
+                                            check binding (R4), record nullifier
+polls result(id) ─────────────────────────> Verified {nullifier, disclosed facts, chip_auth, at}
+```
+
+- The app submits as an anonymous principal. The binding comes from the request (R4), not from the caller.
+- Candid sketch, to refine:
+  - `create_request`
+  - `request_info` (query)
+  - `submit_proof`
+  - `result` (query)
+  - `registry_root` / `vkeys` (query)
+  - admin: `propose_registry_update` / `apply_registry_update`
+- **Proof stack: choose in phase 0.** Candidates:
+  - ZKPassport's Noir/UltraHonk circuits (Apache-2.0; broad document coverage; heavier to verify);
+  - Rarimo's Circom/Groth16 circuits (MIT; cheap to verify; older);
+  - something else, with reasons.
+- **App stack: choose in phase 0, weighing reproducibility first.**
+  - A native Kotlin app is easier to make reproducible than React Native/Expo/Hermes.
+  - Forking `zkpassport/mobile-app@c52f5ef` saves NFC/MRZ work but brings that stack.
+  - JMRTD (LGPL) is the classic Java ICAO 9303 library. Check its licence fit.
+
+## 6. Phases and gates
+
+**Phase 0: decide with numbers.** Deliver `docs/decisions/0001-stack.md` and the spike code. **Stop and report to the
+maintainer before phase 1.**
+- On-device proving time and peak RAM on a mid-range arm64 phone, per candidate proof stack.
+- Canister verification cost per candidate: instructions and cycles, Basilisk vs Rust, measured in PocketIC.
+- Document and signature-algorithm coverage: which countries and passports work.
+- How to include AA/CA (R5).
+- App stack choice and the reproducibility plan.
+
+**Phase 1: canister.**
+- Verify API, registries, nullifiers and binding.
+- Synthetic test passports: a test CSCA, a test document signer and generated SODs, producing proofs that are verified
+  in PocketIC.
+- Property tests for binding and replay rejection.
+
+**Phase 2: Android app MVP.**
+- MRZ (manual and OCR), NFC (BAC and PACE), passive auth, AA/CA, proving, submission and the consent screen.
+- Tests run on recorded synthetic chip dumps.
+- The maintainer does the first real-passport test.
+
+**Phase 3: reproducible pipeline and `v0.1.0`.**
+- Container build, a double build in CI with comparison, the rebuild instructions, an SBOM.
+- A draft release for the maintainer to sign.
+
+**Phase 4: hardening.**
+- `THREAT_MODEL.md` and `SECURITY.md`.
+- Fuzzing of the ASN.1, SOD and DG parsers and the proof decoding.
+- A scope document for an external audit.
+
+**Definition of done for v0.1.0:**
+- A third party rebuilds the release APK bit-for-bit from the tag with one command.
+- The app proves "nationality" and "age ≥ N" for a real passport on a 4 GB phone without network calls other
+  than the target canister.
+- The canister verifies the proof and rejects a replayed or rebound one.
+- Trust-anchor updates go through the logged path.
+- No requirement R1–R20 is open without a written, maintainer-accepted exception.
+
+## 7. How to work
+
+- Work in this repository on branches with PRs. You may merge your own PRs once CI passes. Releases stay drafts.
+- **Only the maintainer decides on:**
+  - signing and publishing releases;
+  - any IC **mainnet** deployment or cycles spending;
+  - any money spent, accounts opened, or server added;
+  - the product name and branding;
+  - public statements.
+  Use local PocketIC / a local IC network for everything else.
+- Never commit secrets. Never put real passport data in the repo, CI logs, issues or screenshots. Test vectors are
+  synthetic.
+- Never present synthetic or test-mode results as a real verification, in docs, screenshots or demos.
+- Build third-party code in a sandbox (section 3).
+- Keep `docs/STATUS.md` current: what's done, what's next, open questions. Keep reports short and lead with
+  measurements.
+
+## 8. References
+
+- ICAO Doc 9303 (machine-readable travel documents), parts 10–12: LDS, PKI, security mechanisms (BAC, PACE, AA, CA).
+- ZKPassport:
+  - [`circuits`](https://github.com/zkpassport/circuits) (Apache-2.0);
+  - [`zkpassport-packages`](https://github.com/zkpassport/zkpassport-packages) (SDK, utils; `ZKPassportVerifier.json`);
+  - [`mobile-app@c52f5ef`](https://github.com/zkpassport/mobile-app/tree/c52f5ef1c4c29ce3fd7e46c6dd25d172a1f1cb0e);
+  - [docs](https://docs.zkpassport.id).
+- Rarimo:
+  - [`passport-zk-circuits`](https://github.com/rarimo/passport-zk-circuits);
+  - [`rarime-rn-sdk`](https://github.com/rarimo/rarime-rn-sdk);
+  - [`verificator-svc`](https://github.com/rarimo/verificator-svc);
+  - [docs](https://docs.rarimo.com).
+- Aztec CRS: `https://crs.aztec.network/g1.dat`, `g2.dat`.
+- [Basilisk](https://github.com/smart-social-contracts/basilisk); IC docs on
+  [instruction limits](https://internetcomputer.org/docs/building-apps/canister-management/resource-limits) and cycles
+  costs.
+- Reproducible Android builds: [reproducible-builds.org](https://reproducible-builds.org),
+  F-Droid's reproducible-builds docs, `apksigcopier`, `diffoscope`.
