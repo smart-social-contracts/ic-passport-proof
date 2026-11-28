@@ -1,0 +1,23 @@
+[workspace]
+resolver = "2"
+members = ["verifier_rs", "bench"]
+
+[workspace.dependencies]
+ark-bn254 = { version = "0.5.0", default-features = false, features = ["curve"] }
+ark-ec = { version = "0.5.0", default-features = false }
+ark-ff = { version = "0.5.0", default-features = false }
+ark-groth16 = { version = "0.5.0", default-features = false }
+ark-relations = { version = "0.5.0", default-features = false }
+ark-serialize = { version = "0.5.0", default-features = false }
+ark-snark = { version = "0.5.0", default-features = false }
+ark-std = { version = "0.5.0", default-features = false }
+candid = "0.10.41"
+# zkVerify's port of Noir's UltraHonk Solidity verifier (Keccak transcript, bb v5.0.0), MIT/Apache-2.0
+ultrahonk-no-std = { git = "https://github.com/zkVerify/ultrahonk_verifier", rev = "689f627c39403e09e9de08a0778cbfbda71fc412", default-features = false }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+debug = false
+panic = "abort"
