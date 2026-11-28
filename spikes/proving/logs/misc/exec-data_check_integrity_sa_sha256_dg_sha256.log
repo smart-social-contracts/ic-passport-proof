@@ -1,0 +1,4 @@
+[data_check_integrity_sa_sha256_dg_sha256] Circuit witness successfully solved
+[data_check_integrity_sa_sha256_dg_sha256] Witness saved to work/zkp-wit/rsa/data_check_integrity_sa_sha256_dg_sha256.gz
+[data_check_integrity_sa_sha256_dg_sha256] Circuit output: (0x22df450b234eb0f4be4ba390e1f1730c97712ae1631164e7e9c8fcba27981f15, 0x64)
+data_check_integrity_sa_sha256_dg_sha256 0.11 s 17656 KB
