@@ -9,5 +9,4 @@ node_modules/
 local.properties
 .gradle/
 build/
-# written by circuits/vectors/generate.py
-circuits/vectors/Prover.toml
+.kotlin/
