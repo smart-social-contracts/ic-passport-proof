@@ -1,0 +1,1 @@
+# Native libraries the APK may contain: one file name per line. Only libraries our pipeline builds from source (R12).
