@@ -52,6 +52,7 @@ jobs:
         run: |
           pip install --require-hashes --only-binary=:all: -r tools/csca-update/requirements.txt
       - name: Fetch, verify and write the proposal
+        shell: bash # with pipefail, so that a refused list fails the step even though its output goes through tee
         run: |
           python -I tools/csca-update/csca-update propose --out-dir out \
             --created-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" | tee -a "$GITHUB_STEP_SUMMARY"
