@@ -1,5 +1,10 @@
 # Phase 0: proof generation cost (R8)
 
+
+> **Licence note.** `zkpassport/gen.ts` builds its inputs with `@zkpassport/utils`, which declares no licence. It is
+> used here only to measure, and is not part of the product: the product's input generation is our own
+> (`tools/synthetic-passport/`, `crypto-py/`). Don't copy code from it.
+
 Measured 28–29 Nov 2026 on the maintainers' laptop. **No phone was attached**, so every phone figure
 below is an estimate or a third-party claim, and is labelled as one. Everything in "Measured" ran on this host:
 
