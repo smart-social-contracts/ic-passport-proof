@@ -1,0 +1,159 @@
+# Protocol v1 (draft)
+
+**Status:** draft, 29 Nov 2026. This is the contract between the circuits, the canisters and the Android app. Change it
+only in a PR that updates all three sides, or with a version bump. Reasons for the choices are in
+[decisions/0001-stack.md](../decisions/0001-stack.md).
+
+Byte strings are written `a || b` (concatenation). `u32be(x)`, `u64be(x)` and `u256be(x)` are big-endian integers of 4, 8 and 32 bytes. `lp(b)` is
+`u32be(len(b)) || b` (length-prefixed). `sha256` is SHA-256. `F` is the BN254 scalar field
+(r = 21888242871839275222246405745257275088548364400416034343698204186575808495617). `field31(h)` is the first 31
+bytes of a 32-byte hash read as a big-endian integer, which is always `< r`.
+
+## 1. Components
+
+| Component | Language | Job |
+|---|---|---|
+| `canisters/registry` | Basilisk (Python) | Public API: requests, document tree, nullifiers, trust anchors, change log |
+| `canisters/verifier` | Rust | Verifies UltraHonk proofs against the verification keys it stores; no other state |
+| `circuits/` | Noir | Registration circuits (document → leaf) and request circuits (leaf → disclosed facts) |
+| `crypto-py/` (`ipp_crypto`) | Python | Reference encodings shared by the registry canister and tests: Poseidon2, leaves, tree, hashes below |
+| `app/` | Kotlin | Android app: MRZ, NFC, proving, consent, submission |
+| `tools/csca-update/` | Python | Fetch master lists, verify, diff, write a registry update proposal (runs in GitHub Actions) |
+
+Proof system: Noir + Barretenberg UltraHonk with the Keccak transcript (`bb ... -t evm`), so that the Rust verifier
+(zkVerify's `ultrahonk-no-std`, a port of the audited Solidity verifier) can check it. The exact nargo and bb versions
+are pinned in `circuits/TOOLCHAIN` and must match the verifier crate.
+
+## 2. Two phases: register once, prove per request
+
+Proving a whole passport (certificate, signature, data groups) is heavy; doing it for every request would also
+reveal the same values every time and let the canister link requests. So:
+
+1. **Registration (once per document per phone).** The phone proves the document chain with three circuits (the
+   ZKPassport split, Apache-2.0): CSCA→DSC, DSC→SOD, SOD→data groups. Their outputs chain through salted commitments.
+   The last one, the **leaf**, is a Poseidon2 commitment to the document data the request circuit needs. The registry
+   verifies the three proofs, checks the chain and the trust-anchor root, and appends the leaf to its **document
+   tree**. The leaf is random-looking (salted); it reveals nothing about the person.
+2. **Request.** The phone proves with one small circuit: "I know an opening of some leaf in the document tree with
+   root R; it satisfies the query; here is my nullifier for this scope; and (if the chip supports Active
+   Authentication) the chip signed a challenge derived from this request." The proof reveals R, not the leaf, so
+   requests are unlinkable to each other and to the registration, except by timing (documented in the threat model).
+
+The phone keeps the leaf opening (salts and data) encrypted with an Android Keystore key, only if the user opts in
+(R1). Without it, the phone registers again before the next request.
+
+## 3. Identifiers
+
+```
+scope_id      = field31(sha256("ipp/v1/scope"   || lp(registry_canister_id) || lp(requester_principal) || lp(utf8(scope))))
+query_hash    = sha256("ipp/v1/query" || u8(mask) || u8(min_age))
+binding       = sha256("ipp/v1/binding" || lp(registry_canister_id) || u64be(request_id) || nonce[32]
+                       || u256be(scope_id) || lp(requester_principal) || u64be(expires_at_ns) || query_hash)
+binding_hi    = int(binding[0:16]),  binding_lo = int(binding[16:32])          (two public inputs, each < 2^128)
+aa_challenge  = binding[0:8]                                                    (the 8-byte Active Authentication challenge)
+nullifier     = Poseidon2(private_nullifier, scope_id)
+```
+
+- Principals and canister ids are their raw bytes (not text). `nonce` is 32 bytes from `raw_rand`, drawn by the
+  registry at `create_request`. It is unpredictable, so a chip signature for it can't be collected in advance.
+- A scope is namespaced by the requester principal, so a requester can't reuse another service's scope to link users.
+- `private_nullifier` is derived inside the registration circuits from DG1, eContent and the SOD signature (as in
+  ZKPassport's `calculate_private_nullifier`). It needs data only the chip holds. Anyone who has read the chip can
+  compute a person's nullifiers. Without a server-side OPRF (R18 forbids one), that is the floor; the threat model
+  states it.
+
+## 4. Query (v1)
+
+`mask` bits: `1` disclose nationality (the 3-letter code from DG1), `2` age ≥ `min_age` on `current_date`,
+`4` document not expired on `current_date`, `8` require `chip_auth = aa_fresh`. Uniqueness is always proven (the
+nullifier). Age and expiry are **asserted** in the circuit, not disclosed: if they don't hold, there is no proof.
+
+**Chip authentication** ([phase0/aa-ca.md](../phase0/aa-ca.md)): only Active Authentication gives a third party
+evidence of the chip; Chip Authentication and PACE-CAM transcripts can be simulated by the phone, so they are never
+reported. The request circuit outputs one of:
+
+| `chip_auth` | Meaning | How the circuit decides |
+|---|---|---|
+| 1 `aa_fresh` | the chip signed `aa_challenge` for this request | DG15 is in the SOD; the AA signature verifies under the DG15 key |
+| 2 `aa_skipped` | the document has AA but this proof doesn't use it | DG15 is in the SOD; no signature checked |
+| 0 `none_unsupported` | the document has no AA | the SOD has no DG15 (proven from eContent at registration) |
+
+So a copy-holder can never present an AA-capable document as `none_unsupported`. The registry stores the level with
+each nullifier. A later `aa_fresh` proof with the same nullifier **takes over** an identifier first claimed at a lower
+level, and the earlier result is marked superseded. The AA signature is a private input and never leaves the phone:
+anyone with the same DG15 could recognise it.
+
+## 5. Request circuit public inputs (in this order)
+
+| # | Name | Set by | Registry checks |
+|---|---|---|---|
+| 0 | `tree_root` | prover | is one of the last 64 document tree roots |
+| 1 | `scope_id` | prover | equals the request's `scope_id` |
+| 2 | `binding_hi` | prover | equals the request's binding |
+| 3 | `binding_lo` | prover | equals the request's binding |
+| 4 | `current_date` (YYYYMMDD) | prover | within ±1 day of the registry's UTC date |
+| 5 | `mask` | prover | equals the request's mask |
+| 6 | `min_age` | prover | equals the request's min_age (0 if not asked) |
+| 7 | `nullifier` | circuit | not yet used for this `scope_id` |
+| 8 | `nationality` (3 ASCII bytes, big-endian; 0 if not asked) | circuit | reported in the result |
+| 9 | `chip_auth` (0 `none_unsupported`, 1 `aa_fresh`, 2 `aa_skipped`) | circuit | must be 1 if mask bit 8 |
+
+There is one request circuit per Active Authentication algorithm (RSA ISO/IEC 9796-2 with e = 65537 or 3 and every
+hash trailer; ECDSA per curve), plus one without a signature check (`chip_auth` 0 or 2). Each has a `circuit_id`
+(e.g. `request_aa_rsa2048`, `request_aa_ecdsa_p256`, `request_noaa`); the verifier stores one key per `circuit_id`.
+The leaf therefore commits to whether the SOD contains DG15 and, if so, to the DG15 public key.
+
+## 6. Registration circuit public inputs
+
+| Circuit | Public inputs | Registry checks |
+|---|---|---|
+| CSCA→DSC (`reg_dsc_<alg>`) | `csca_root`, `comm_1` | `csca_root` is a current or recent (last 8) trust-anchor root |
+| DSC→SOD (`reg_sod_<alg>`) | `comm_1`, `comm_2` | `comm_1` equals the previous proof's |
+| SOD→DGs (`reg_dg_<hash>`) | `comm_2`, `leaf` | `comm_2` equals the previous proof's; `leaf` not already in the tree |
+
+The exact input lists (some circuits also take `current_date`) are fixed in `circuits/PUBLIC_INPUTS.md`, generated
+from the compiled circuits. That file and `ipp_crypto` are the source of truth for the registry.
+
+## 7. Trust anchors (R16)
+
+- The registry stores each CSCA certificate (DER), its leaf in the CSCA tree, and its provenance (source list, list
+  hash, date). `csca_root` is computed by the registry from the stored leaves, never supplied.
+- Verification keys live in the verifier, keyed by `circuit_id`, with a hash of each.
+- Changes go through `propose_update(proposal) -> id` and `apply_update(id)`. Both are controller-only for now. The
+  check is a single `is_authorised(caller, action)` function, so a governance canister can take it over later.
+- Each applied change is appended to a change log: `{seq, at, by, kind, summary, proposal_sha256}`. It's queryable
+  with `change_log(from, limit)`. The log is never rewritten.
+
+## 8. Registry API (Candid sketch)
+
+```
+create_request : (RequestSpec { scope : text; mask : nat8; min_age : nat8; expires_at_ns : nat64 }) -> (Result<nat64, text>)
+request_info   : (nat64) -> (opt RequestInfo) query          // includes nonce, binding, scope_id, aa_challenge, status
+register_document : (vec Proof) -> (Result<LeafInfo { index : nat64; root : blob }, text>)
+submit_proof   : (nat64, Proof) -> (Result<Verified, text>)
+result         : (nat64) -> (opt RequestResult) query
+document_tree  : () -> (TreeInfo { size : nat64; root : blob; recent_roots : vec blob }) query
+leaves         : (nat64, nat32) -> (vec blob) query            // leaves[from .. from+limit], for the phone's own path
+csca_root      : () -> (blob) query
+change_log     : (nat64, nat32) -> (vec LogEntry) query
+propose_update / apply_update                                   // controllers only
+Proof    = record { circuit_id : text; proof : blob; public_inputs : blob }   // public_inputs: 32-byte big-endian words
+Verified = record { request_id : nat64; nullifier : blob; nationality : opt text; age_over : opt nat8;
+                    not_expired : bool; chip_auth : ChipAuth; verified_at_ns : nat64 }
+```
+
+- `create_request` rejects the anonymous principal. `submit_proof` and `register_document` accept it: the app calls as
+  anonymous (section 6 of the brief).
+- `submit_proof` marks the request `Verifying` before calling the verifier and restores it if the call fails, so two
+  racing submissions can't both pass. A request is answered once; later submissions are rejected.
+- A nullifier already used in the scope is rejected, except by a proof with a higher `chip_auth` rank
+  (`aa_fresh` > `none_unsupported` = `aa_skipped`), which takes the nullifier over (section 4).
+- There is deliberately no "path for leaf i" call: asking for one would tell the node answering it which leaf the
+  phone is about to use. The phone downloads the leaves (32 bytes each, cached incrementally) and computes its own
+  path. That is fine to about 10^5 documents (3 MB); beyond that, v2 needs a better scheme.
+
+## 9. Request delivery to the phone
+
+A QR code or link carries `ipp://request?c=<registry canister id>&r=<request id>`. The phone's own camera app
+scans it, and our app opens it as a deep link, so our app uses the camera only for MRZ (R7). A pasted or typed code
+works too.
