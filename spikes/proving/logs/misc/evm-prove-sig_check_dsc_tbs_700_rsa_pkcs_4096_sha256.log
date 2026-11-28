@@ -1,0 +1,5 @@
+Scheme is: ultra_honk, num threads: 12 (mem: 5.62 MiB)
+CircuitProve: Proving key computed in 491 ms (mem: 292.34 MiB)
+Proof verified successfully (mem: 344.41 MiB)
+Public inputs saved to "/home/user/dev/ic-passport-proof-build/prove/work/evm/zkp_sig_check_dsc_tbs_700_rsa_pkcs_4096_sha256/public_inputs" (mem: 344.41 MiB)
+Proof saved to "/home/user/dev/ic-passport-proof-build/prove/work/evm/zkp_sig_check_dsc_tbs_700_rsa_pkcs_4096_sha256/proof" (mem: 344.41 MiB)

@@ -1,0 +1,29 @@
+{
+  "name": "zkpassport-proving-spike",
+  "private": true,
+  "description": "Glue to build synthetic-passport inputs for zkpassport/circuits@2e0bcec (versions copied from its package-lock.json)",
+  "dependencies": {
+    "@noble/hashes": "2.0.1",
+    "@peculiar/asn1-cms": "2.6.1",
+    "@peculiar/asn1-ecc": "2.6.1",
+    "@peculiar/asn1-rsa": "2.6.1",
+    "@peculiar/asn1-schema": "2.6.0",
+    "@peculiar/asn1-x509": "2.6.1",
+    "@zkpassport/poseidon2": "0.6.2",
+    "@zkpassport/utils": "0.40.0-beta.3",
+    "tsx": "4.21.0"
+  },
+  "overrides": {
+    "@peculiar/asn1-cms": "2.6.1",
+    "@peculiar/asn1-csr": "2.6.1",
+    "@peculiar/asn1-ecc": "2.6.1",
+    "@peculiar/asn1-pfx": "2.6.1",
+    "@peculiar/asn1-pkcs8": "2.6.1",
+    "@peculiar/asn1-pkcs9": "2.6.1",
+    "@peculiar/asn1-rsa": "2.6.1",
+    "@peculiar/asn1-x509": "2.6.1",
+    "@peculiar/asn1-x509-attr": "2.6.1",
+    "@peculiar/asn1-schema": "2.6.0",
+    "@peculiar/x509": "1.14.3"
+  }
+}

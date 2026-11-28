@@ -1,0 +1,4 @@
+[sig_check_dsc_tbs_700_rsa_pkcs_4096_sha256] Circuit witness successfully solved
+[sig_check_dsc_tbs_700_rsa_pkcs_4096_sha256] Witness saved to work/zkp-wit/rsa/sig_check_dsc_tbs_700_rsa_pkcs_4096_sha256.gz
+[sig_check_dsc_tbs_700_rsa_pkcs_4096_sha256] Circuit output: 0x16dc268fcf075e617c08bb70c1f42708ad3702b66f86b84d28a12d75c0bb2aee
+sig_check_dsc_tbs_700_rsa_pkcs_4096_sha256 3.31 s 38216 KB

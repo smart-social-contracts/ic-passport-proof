@@ -1,0 +1,2 @@
+[workspace]
+members = ["aa_rsa2048_sha1", "aa_rsa1024_sha1"]

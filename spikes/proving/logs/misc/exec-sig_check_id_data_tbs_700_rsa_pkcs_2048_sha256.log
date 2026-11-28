@@ -1,0 +1,4 @@
+[sig_check_id_data_tbs_700_rsa_pkcs_2048_sha256] Circuit witness successfully solved
+[sig_check_id_data_tbs_700_rsa_pkcs_2048_sha256] Witness saved to work/zkp-wit/rsa/sig_check_id_data_tbs_700_rsa_pkcs_2048_sha256.gz
+[sig_check_id_data_tbs_700_rsa_pkcs_2048_sha256] Circuit output: 0x0fcb6e96820ac819385a5d9e2d84e861f83375ba8183f8db740e18ef05bc6648
+sig_check_id_data_tbs_700_rsa_pkcs_2048_sha256 0.49 s 38652 KB
