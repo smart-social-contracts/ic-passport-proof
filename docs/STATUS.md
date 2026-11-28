@@ -25,3 +25,4 @@ _Updated 29 Nov 2026._
    exception wanted instead?
 4. **Product name and `applicationId`.** Working name `ic-passport-proof`, `org.smartsocialcontracts.passportproof.dev`.
 5. **No phone was available.** The R8 phone measurement needs one.
+6. **Private vulnerability reporting.** SECURITY.md points to GitHub's private reporting. Please enable it in the repository settings if it is off.

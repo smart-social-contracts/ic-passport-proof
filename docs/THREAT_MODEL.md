@@ -1,0 +1,57 @@
+# Threat model
+
+**Status:** draft, 29 Nov 2026, written with protocol v1 ([design/protocol.md](design/protocol.md)). Nothing here
+has been externally audited.
+
+## What we protect
+
+| Asset | Where it lives | Harm if exposed or forged |
+|---|---|---|
+| Chip data: MRZ, DG1, DG2, DG15, SOD | the phone only (R1) | identity theft; linking a person to everything they prove |
+| The leaf opening (salts, data) | the phone, encrypted, only if the user opts in | lets the holder prove as that document |
+| Nullifiers | the registry, per scope | a pseudonym per service; linking them across services would track the person |
+| Trust anchors (CSCA certificates, verification keys) | the registry and verifier | a forged anchor lets anyone prove anything |
+| Requests (nonce, binding) | the registry | a reused binding would allow replay |
+
+## Who might attack
+
+- **A requester** that wants more than it asked, or wants to track users across services.
+- **A user** who wants to prove false facts, or to get several identifiers from one document.
+- **A copy-holder**: anyone who has once read the chip (a hotel, a border, a malware app) or got a dump.
+- **Canister controllers**, who can change trust anchors and code.
+- **IC node providers and boundary nodes**, who see ingress messages and can tamper with unverified responses.
+- **The supply chain**: a dependency, build tool or CI step that changes the app.
+
+## Threats and what stops them
+
+| # | Threat | Mitigation | What remains |
+|---|---|---|---|
+| T1 | A forged or altered document | The registration circuits check CSCA→DSC→SOD→DG hashes in zero knowledge, against the registry's trust-anchor root | Only as good as the trust anchors (T9) and the circuits (T13) |
+| T2 | A copy-holder proves as the holder | Active Authentication inside the request proof, over a challenge from the canister's fresh nonce (`aa_fresh`). A document with DG15 can't be presented as `none_unsupported`. Requesters can demand `aa_fresh`, and an `aa_fresh` proof takes over a nullifier first claimed without AA | Documents without AA: a copy-holder can register and prove exactly as the holder can (R5 risk text below) |
+| T3 | Replay of a proof, or reuse for another request or canister | The public inputs carry the binding (canister id, request id, nonce, scope, requester, expiry, query). Each request is answered once. Nullifiers are single-use per scope. `current_date` must be within ±1 day | None known |
+| T4 | Linking a user across services | `scope_id` is namespaced by the requester principal. `nullifier = Poseidon2(private_nullifier, scope_id)`. Request proofs reveal only the tree root, not the leaf | Timing between a registration and the first request. Anyone who has read the chip can compute a person's nullifiers, because there is no server-side OPRF (R18) |
+| T5 | Learning which leaf a phone uses by watching what it fetches | There is no per-leaf API. The phone downloads the leaves and computes its own path | Scales to about 10^5 documents (protocol section 8) |
+| T6 | A requester asks for more than the user saw | The consent screen shows the request as the canister stored it. The registry requires the proof's mask to equal the request's. Undisclosed facts never leave the circuit | None known |
+| T7 | A boundary node alters what the phone sees | `request_info` is fetched with a replicated call and its certificate is checked against the IC root key. Data a wrong answer can't exploit (leaves) comes from plain queries | A compromised subnet: out of scope |
+| T8 | Draining cycles with invalid submissions | Cheap checks run before verification. Verification attempts are capped per request, and failed registrations are rate-limited | A determined attacker can still cost cycles up to the caps |
+| T9 | Controllers or their keys are compromised | Every trust-anchor and key change is logged and queryable. Proposals are produced reproducibly in CI. Planned: a governance canister takes over `is_authorised` | Until then, controllers are trusted |
+| T10 | A tampered app build | Reproducible builds checked by a double build, pinned and verified dependencies, sandboxed builds, no JitPack, the maintainer's hardware-key signature | Trust in the maintainer's key and in the GitHub-hosted runners |
+| T11 | Data left on the phone | Nothing is stored unless the user opts in. Stored data is encrypted with an Android Keystore key and deleted in one tap. No DG2 is read | A rooted or compromised phone: out of scope |
+| T12 | Test results passed off as real | `test_mode` canisters mark results `environment = "test"`. Synthetic trust anchors are refused outside test mode | None known |
+| T13 | A soundness bug in a circuit, prover or verifier | Reuse of ZKPassport's circuits (internally audited only), zkVerify's port of the Solidity verifier, negative tests, fuzzing (phase 4), and a scoped external audit | Real until audited |
+| T14 | Telemetry or hidden network calls | No analytics or crash SDKs. A test fails on any host other than the IC boundary hosts. Network security config allowlist | None known |
+
+## Plain-words risk for documents without Active Authentication (R5)
+
+Some passports and ID cards can't prove that the physical chip is present. For those documents, anyone who has
+once copied the chip's data can prove the same facts as the holder and claim the holder's identifier for a service
+first. The result marks such proofs `none_unsupported`, so a service can refuse them or treat them with care. If
+the holder later proves with a document that supports chip authentication, the identifier moves to that proof.
+
+## Out of scope
+
+- A compromised phone OS.
+- A compromised IC subnet.
+- Coercion of the user.
+- Side channels on the phone.
+- The privacy of the requester's own application.
