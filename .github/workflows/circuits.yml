@@ -1,0 +1,43 @@
+name: circuits
+
+on:
+  pull_request:
+    paths:
+      - "circuits/**"
+      - "crypto-py/**"
+      - "tools/synthetic-passport/**"
+      - ".github/workflows/circuits.yml"
+  push:
+    branches: [main]
+    paths:
+      - "circuits/**"
+      - "crypto-py/**"
+      - "tools/synthetic-passport/**"
+      - ".github/workflows/circuits.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: circuits-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  toolchain:
+    name: Pinned toolchain against the canister's verifier
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install nargo and bb (sha256 checked)
+        run: |
+          circuits/install-toolchain.sh "$HOME/toolchain"
+          echo "$HOME/toolchain" >> "$GITHUB_PATH"
+      - name: Fetch Noir dependencies at pinned commits
+        run: circuits/deps.sh fetch
+      - name: Prove, then verify with the verifier crate
+        run: circuits/check-toolchain.sh
+      - name: No unpinned Noir dependency was used
+        run: circuits/deps.sh verify
