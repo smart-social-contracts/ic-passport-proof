@@ -1,0 +1,140 @@
+country,alpha3,name,special_issuer,population_2023,csca_valid_keys,csca_key_classes,csca_sig_proxy,dsc_entries,dsc_key_classes,doc_passport,doc_id_card,doc_residence_permit,zkp_claim_chip_certs_supported,zkp_claim_passport,zkp_claim_id_card,zkp_claim_residence_permit,s1_csca_to_dsc,s1_dsc_to_sod,stack1_zkpassport,s2_dsc_to_sod,s2_dsc_to_sod_circom_only,s2_csca_to_dsc_evm,stack2_rarimo,basis
+AD,AND,Andorra,,80856,5,RSA 4096,pkcs/sha256; pkcs/sha384,0,,chip,-,no-chip,True,1,0,0,yes,unknown,likely,unknown,unknown,partial,likely,csca-only
+AE,ARE,United Arab Emirates,,10483751,3,EC brainpoolP256r1; EC secp384r1 (P-384),ecdsa/sha256,93,EC brainpoolP256r1 ecdsa/sha256 x50; EC brainpoolP224r1 ecdsa/sha256 x42; EC secp384r1 (P-384) ecdsa/sha256 x1,chip,no-chip,-,True,0.75,0,0,yes,yes,yes,partial,partial,yes,partial,csca+dsc
+AG,ATG,Antigua and Barbuda,,93316,2,RSA 4096,pss/sha256,0,,chip,no-chip,-,True,0.75,0,0,yes,unknown,likely,unknown,unknown,yes,unknown,csca-only
+AL,ALB,Albania,,2411658,4,RSA 4096,pkcs/sha256,0,,chip,chip,chip,True,0.75,0,0,yes,unknown,likely,unknown,unknown,yes,likely,csca-only
+AO,AGO,Angola,,36749906,1,EC brainpoolP384r1,ecdsa/sha384,0,,chip,no-chip,no-chip,True,,,,yes,unknown,likely,unknown,unknown,yes,likely,csca-only
+AR,ARG,Argentina,,45538401,2,RSA 3072; RSA 4096,pkcs/sha256; pss/sha256,16,RSA 2048 e=65537 pkcs/sha256 x16,chip,chip,-,True,1,0,0,yes,yes,yes,yes,yes,yes,yes,csca+dsc
+AT,AUT,Austria,,9131761,3,EC brainpoolP384r1,ecdsa/sha384,83,EC brainpoolP256r1 ecdsa/sha384 x48; RSA 3072 e=61181 pkcs/sha256 x1; RSA 2048 e=48081 pkcs/sha256 x1; RSA 3072 e=45279 pkcs/sha256 x1; RSA 2048 e=51925 pkcs/sha256 x1; RSA 2048 e=37121 pkcs/sha256 x1,chip,chip,chip,True,1,0.5,0,yes,yes,yes,partial,no,yes,partial,csca+dsc
+AU,AUS,Australia,,26659922,4,RSA 4096,pkcs/sha256,795,RSA 2048 e=65537 pkcs/sha256 x727; RSA 2048 e=65537 pkcs/sha1 x68,chip,no-chip,-,True,1,0,0,yes,yes,yes,yes,yes,yes,yes,csca+dsc
+AZ,AZE,Azerbaijan,,10153958,3,RSA 4096,pkcs/sha256,0,,chip,chip,no-chip,True,0.75,0,0,yes,unknown,likely,unknown,unknown,yes,likely,csca-only
+BA,BIH,Bosnia and Herzegovina,,3185073,2,EC brainpoolP256r1,ecdsa/sha512,0,,chip,chip,no-chip,True,1,0,0,yes,unknown,likely,unknown,unknown,yes,likely,csca-only
+BB,BRB,Barbados,,282336,3,RSA 4096,pkcs/sha256,0,,chip,chip,-,True,0.75,0,0,yes,unknown,likely,unknown,unknown,yes,likely,csca-only
+BD,BGD,Bangladesh,,171466990,2,EC brainpoolP384r1,ecdsa/sha384,0,,chip,no-chip,-,True,,,,yes,unknown,likely,unknown,unknown,yes,likely,csca-only
+BE,BEL,Belgium,,11779946,9,EC secp256r1 (P-256); RSA 4096,ecdsa/sha256; pkcs/sha256,0,,chip,chip,chip,True,1,0.5,0.5,yes,unknown,likely,unknown,unknown,yes,likely,csca-only
+BG,BGR,Bulgaria,,6446596,4,EC secp384r1 (P-384); RSA 4096,ecdsa/sha256; pkcs/sha256,90,RSA 4096 e=65537 pkcs/sha256 x90,chip,chip,chip,True,1,0.5,0,yes,yes,yes,yes,yes,yes,yes,csca+dsc
+BH,BHR,Bahrain,,1577059,2,RSA 4096,pss/sha256,5,RSA 2048 e=65537 pss/? x5,chip,chip,no-chip,True,0.25,0,0,yes,yes,yes,yes,maybe,yes,yes,csca+dsc
+BJ,BEN,Benin,,14111034,2,EC secp256r1 (P-256),ecdsa/sha256,1,EC secp256r1 (P-256) ecdsa/sha256 x1,chip,chip,-,True,0.5,0,0,yes,yes,yes,yes,yes,yes,yes,csca+dsc
+BM,BMU,Bermuda,,64698,1,EC secp384r1 (P-384),ecdsa/sha384,0,,chip,no-chip,-,True,0.25,0,0,yes,unknown,likely,unknown,unknown,yes,unknown,csca-only
+BR,BRA,Brazil,,211140729,2,EC brainpoolP512r1,ecdsa/sha512,2,EC brainpoolP512r1 ecdsa/sha512 x2,chip,no-chip,-,True,1,0,0,yes,yes,yes,yes,no,yes,yes,csca+dsc
+BS,BHS,Bahamas,,399440,1,RSA 4096,pss/sha256,0,,chip,no-chip,no-chip,True,0.25,0,0,yes,unknown,likely,unknown,unknown,yes,unknown,csca-only
+BW,BWA,Botswana,,2480244,3,RSA 4096,pkcs/sha256,0,,chip,no-chip,no-chip,True,0.5,0,0,yes,unknown,likely,unknown,unknown,yes,likely,csca-only
+BY,BLR,Belarus,,9178298,2,EC secp384r1 (P-384),ecdsa/sha384,0,,chip,chip,chip,True,0.5,0.25,0,yes,unknown,likely,unknown,unknown,yes,unknown,csca-only
+BZ,BLZ,Belize,,411106,1,RSA 4096,pss/sha256,14,RSA 3072 e=65537 pss/? x14,chip,no-chip,no-chip,True,0.25,0,0,yes,yes,yes,yes,maybe,yes,yes,csca+dsc
+CA,CAN,Canada,,40049088,3,RSA 4096,pss/sha256,755,RSA 2048 e=65537 pss/? x622; RSA 3072 e=65537 pss/? x133,chip,no-chip,no-chip,True,1,0,0,yes,yes,yes,yes,maybe,yes,yes,csca+dsc
+CH,CHE,Switzerland,,8888822,6,EC brainpoolP384r1; EC brainpoolP512r1,ecdsa/sha384; ecdsa/sha512,200,EC brainpoolP256r1 ecdsa/sha384 x195; EC brainpoolP256r1 ecdsa/sha512 x5,chip,chip,chip,True,1,0,0.5,yes,yes,yes,yes,no,yes,yes,csca+dsc
+CI,CIV,Cote d'Ivoire,,31165654,3,RSA 4096,pkcs/sha256,0,,chip,chip,chip,True,0.5,0,0,yes,unknown,likely,unknown,unknown,yes,likely,csca-only
+CL,CHL,Chile,,19658835,5,RSA 3072; RSA 4096,pkcs/sha256,0,,chip,chip,-,True,1,0,0,yes,unknown,likely,unknown,unknown,yes,unknown,csca-only
+CM,CMR,Cameroon,,28372687,4,EC secp384r1 (P-384); RSA 4096,ecdsa/sha384; pkcs/sha256; pkcs/sha512,1,RSA 4096 e=65537 pkcs/sha512 x1,chip,chip,no-chip,True,0.5,0,0,yes,yes,yes,yes,no,yes,yes,csca+dsc
+CN,CHN,China,,1410710000,19,EC brainpoolP384r1; RSA 4096,ecdsa/sha384; pkcs/sha1; pkcs/sha256; pss/sha256,7217,RSA 2048 e=65537 pkcs/sha256 x6961; RSA 2048 e=65537 pkcs/sha1 x90; RSA 2048 e=3 pss/? x86; RSA 2048 e=65537 pss/? x57; EC brainpoolP256r1 ecdsa/sha256 x23,chip,chip,no-chip,True,1,0,0,yes,yes,yes,yes,maybe,yes,yes,csca+dsc
+CO,COL,Colombia,,52321152,4,RSA 3072; RSA 4096,pkcs/sha256; pss/sha256,2,RSA 2048 e=65537 pkcs/sha256 x2,chip,no-chip,no-chip,True,1,0,0,yes,yes,yes,yes,yes,yes,yes,csca+dsc
+CR,CRI,Costa Rica,,5105525,2,EC brainpoolP384r1,ecdsa/sha384,0,,chip,no-chip,-,True,0.5,0,0,yes,unknown,likely,unknown,unknown,yes,likely,csca-only
+CY,CYP,Cyprus,,1344976,5,EC brainpoolP256r1; EC brainpoolP384r1,ecdsa/sha256; ecdsa/sha384,0,,chip,chip,chip,True,1,0.5,0.5,yes,unknown,likely,unknown,unknown,yes,likely,csca-only
+CZ,CZE,Czech Republic,,10864042,3,RSA 3072,pss/sha256,152,RSA 2048 e=65537 pss/? x152,chip,chip,chip,True,1,0.5,0.5,yes,yes,yes,yes,maybe,yes,yes,csca+dsc
+DE,DEU,Germany,,83287273,6,EC brainpoolP384r1; EC brainpoolP512r1,ecdsa/sha384; ecdsa/sha512,62,EC brainpoolP256r1 ecdsa/sha384 x31; EC brainpoolP224r1 ecdsa/sha1 x19; EC brainpoolP224r1 ecdsa/sha256 x12,chip,chip,chip,True,1,0.5,0.5,yes,yes,yes,partial,no,yes,partial,csca+dsc
+DK,DNK,Denmark,,5946952,4,RSA 3072,pkcs/sha256,0,,chip,-,chip,True,1,0,0.5,yes,unknown,likely,unknown,unknown,yes,unknown,csca-only
+DM,DMA,Dominica,,66510,1,RSA 4096,pss/sha256,0,,chip,no-chip,-,True,0.25,0,0,yes,unknown,likely,unknown,unknown,yes,unknown,csca-only
+DO,DOM,Dominican Republic,,11331265,1,EC secp384r1 (P-384),ecdsa/sha384,0,,chip,chip,no-chip,True,,,,yes,unknown,likely,unknown,unknown,yes,unknown,csca-only
+DZ,DZA,Algeria,,46164219,2,EC secp384r1 (P-384),ecdsa/sha512,0,,chip,chip,-,True,0.75,0,0,yes,unknown,likely,unknown,unknown,yes,unknown,csca-only
+EC,ECU,Ecuador,,17980083,1,RSA 4096,pss/sha256,0,,chip,chip,-,True,0.75,0,0,yes,unknown,likely,unknown,unknown,yes,unknown,csca-only
+EE,EST,Estonia,,1370286,4,RSA 4096,pkcs/sha256; pss/sha512,0,,chip,chip,chip,True,1,0.5,0.5,yes,unknown,likely,unknown,unknown,yes,unknown,csca-only
+EG,EGY,Egypt,,114535772,2,EC secp384r1 (P-384); EC secp521r1 (P-521),ecdsa/sha384; ecdsa/sha512,0,,no-chip,no-chip,-,True,,,,yes,unknown,likely,unknown,unknown,partial,unknown,csca-only
+ES,ESP,Spain,,48352528,4,EC secp521r1 (P-521); RSA 4096,ecdsa/sha512; pkcs/sha1; pkcs/sha256,167,RSA 2048 e=65537 pkcs/sha1 x84; RSA 2048 e=65537 pkcs/sha256 x83,chip,chip,chip,True,1,0.5,0.5,yes,yes,yes,yes,yes,partial,yes,csca+dsc
+ET,ETH,Ethiopia,,128691692,1,EC brainpoolP512r1,ecdsa/sha512,0,,chip,chip,-,True,0.25,0,0,yes,unknown,likely,unknown,unknown,yes,likely,csca-only
+EU,EUR,,yes,,3,RSA 4096,pss/sha384,11,RSA 2048 e=65537 pss/? x11,?,?,?,,,,,yes,yes,yes,yes,maybe,yes,yes,csca+dsc
+FI,FIN,Finland,,5583911,3,EC brainpoolP512r1; RSA 4096,ecdsa/sha512; pkcs/sha256,68,RSA 2048 e=65537 pkcs/sha256 x36; EC brainpoolP512r1 ecdsa/sha512 x24; RSA 3072 e=65537 pkcs/sha256 x8,chip,chip,chip,True,1,0.5,0.5,yes,yes,yes,partial,partial,yes,partial,csca+dsc
+FR,FRA,France,,68372286,3,RSA 4096,pkcs/sha256,2048,RSA 2048 e=65537 pkcs/sha256 x2016; RSA 2048 e=65537 pkcs/sha1 x32,chip,chip,chip,True,1,0.5,0.5,yes,yes,yes,yes,yes,yes,yes,csca+dsc
+GB,GBR,United Kingdom,,68526000,5,EC secp384r1 (P-384); RSA 4096,ecdsa/sha384; pkcs/sha256,4026,RSA 2048 e=65537 pkcs/sha256 x2454; EC secp256r1 (P-256) ecdsa/sha256 x1572,chip,no-chip,chip,True,1,0,0,yes,yes,yes,yes,yes,yes,yes,csca+dsc
+GE,GEO,Georgia,,3715483,3,RSA 4096,pkcs/sha256,0,,chip,chip,-,True,1,0,0,yes,unknown,likely,unknown,unknown,yes,likely,csca-only
+GH,GHA,Ghana,,33787914,1,RSA 4096,pss/sha256,0,,chip,chip,no-chip,True,0.5,0.25,0,yes,unknown,likely,unknown,unknown,yes,unknown,csca-only
+GM,GMB,Gambia,,2697845,2,RSA 4096,pss/sha256,0,,chip,chip,chip,True,0.75,0,0,yes,unknown,likely,unknown,unknown,yes,unknown,csca-only
+GR,GRC,Greece,,10407351,8,RSA 4096,pkcs/sha256,0,,chip,chip,chip,True,1,0.5,0.5,yes,unknown,likely,unknown,unknown,yes,likely,csca-only
+HR,HRV,Croatia,,3859686,4,RSA 4096,pss/sha256,0,,chip,chip,chip,True,1,0.5,0.5,yes,unknown,likely,unknown,unknown,yes,unknown,csca-only
+HU,HUN,Hungary,,9592186,13,EC secp384r1 (P-384); EC secp521r1 (P-521); RSA 4096,ecdsa/sha256; ecdsa/sha512; pkcs/sha1; pkcs/sha256,99,RSA 2048 e=65537 pkcs/sha1 x68; EC secp256r1 (P-256) ecdsa/sha256 x19; RSA 2048 e=65537 pkcs/sha256 x12,chip,chip,chip,True,1,0.5,0.5,yes,yes,yes,yes,yes,partial,yes,csca+dsc
+ID,IDN,Indonesia,,281190067,4,EC secp256r1 (P-256); RSA 4096,ecdsa/sha256; pkcs/sha256,14,RSA 2048 e=65537 pkcs/sha256 x14,chip,no-chip,no-chip,True,0.5,0,0,yes,yes,yes,yes,yes,yes,yes,csca+dsc
+IE,IRL,Ireland,,5311538,3,RSA 4096,pkcs/sha256,554,RSA 2048 e=3 pkcs/sha256 x469; RSA 2048 e=65537 pkcs/sha256 x85,chip,chip,chip,True,1,0.5,0.5,yes,yes,yes,partial,partial,yes,partial,csca+dsc
+IL,ISR,Israel,,9849000,4,EC secp384r1 (P-384); RSA 4096,ecdsa/sha384; pss/sha256,0,,chip,chip,no-chip,True,0.75,0,0,yes,unknown,likely,unknown,unknown,yes,unknown,csca-only
+IN,IND,India,,1438069596,3,EC secp256r1 (P-256); RSA 4096,ecdsa/sha256; pkcs/sha256,0,,chip,no-chip,no-chip,True,0.25,0,0,yes,unknown,likely,unknown,unknown,yes,likely,csca-only
+IQ,IRQ,Iraq,,45074049,2,EC secp521r1 (P-521),ecdsa/sha512,5,EC secp384r1 (P-384) ecdsa/sha512 x5,chip,chip,no-chip,True,0.25,0,0,yes,yes,yes,no,no,no,no,csca+dsc
+IR,IRN,"Iran, Islamic Republic of",,90608707,1,RSA 4096,pkcs/sha256,16,RSA 3072 e=64999 pkcs/sha256 x1; RSA 3072 e=62391 pkcs/sha256 x1; RSA 3072 e=49861 pkcs/sha256 x1; RSA 3072 e=37399 pkcs/sha256 x1; RSA 3072 e=65223 pkcs/sha256 x1; RSA 3072 e=44459 pkcs/sha256 x1,chip,no-chip,no-chip,True,0.75,0,0,yes,yes,yes,partial,no,yes,partial,csca+dsc
+IS,ISL,Iceland,,385663,3,EC secp521r1 (P-521); RSA 2048; RSA 4096,ecdsa/sha512; pkcs/sha256; pkcs/sha512,74,RSA 4096 e=65537 pkcs/sha256 x38; RSA 2048 e=65537 pkcs/sha256 x36,chip,chip,chip,True,1,0.5,0,yes,yes,yes,yes,yes,partial,yes,csca+dsc
+IT,ITA,Italy,,58984216,6,RSA 4096,pkcs/sha1; pss/sha512,57,RSA 2048 e=65537 pss/? x36; RSA 2048 e=65537 pkcs/sha1 x21,chip,chip,chip,True,1,0.5,0.5,yes,yes,yes,yes,maybe,yes,yes,csca+dsc
+JM,JAM,Jamaica,,2839786,1,RSA 4096,pkcs/sha256,0,,chip,chip,-,True,0.25,0,0,yes,unknown,likely,unknown,unknown,yes,likely,csca-only
+JO,JOR,Jordan,,11439213,1,EC brainpoolP384r1,ecdsa/sha256,0,,chip,no-chip,no-chip,True,0.25,0,0,yes,unknown,likely,unknown,unknown,yes,likely,csca-only
+JP,JPN,Japan,,124516650,4,EC secp384r1 (P-384); RSA 4096,ecdsa/sha384; pss/sha256,183,RSA 2048 e=3 pss/? x76; EC secp384r1 (P-384) ecdsa/sha384 x56; RSA 2048 e=65537 pss/? x51,chip,no-chip,-,True,1,0,0,yes,yes,yes,partial,partial,yes,partial,csca+dsc
+KE,KEN,Kenya,,55339003,4,RSA 4096,pkcs/sha256,0,,chip,chip,-,True,0.75,0,0,yes,unknown,likely,unknown,unknown,yes,likely,csca-only
+KG,KGZ,Kyrgyzstan,,7099750,2,EC secp256r1 (P-256),ecdsa/sha256,0,,chip,chip,-,True,,,,yes,unknown,likely,unknown,unknown,yes,likely,csca-only
+KN,KNA,Saint Kitts and Nevis,,46758,3,RSA 4096,pss/sha256,0,,chip,no-chip,-,True,0.25,0,0,yes,unknown,likely,unknown,unknown,yes,unknown,csca-only
+KP,PRK,"Korea, Democratic People's Republic of",,26418204,1,RSA 4096,pkcs/sha512,0,,no-chip,-,no-chip,True,0.25,0,0,yes,unknown,likely,unknown,unknown,yes,likely,csca-only
+KR,KOR,"Korea, Republic of",,51712619,4,RSA 3072,pss/sha256,194,RSA 2048 e=3 pss/? x194,chip,no-chip,no-chip,True,1,0,0,yes,yes,yes,yes,maybe,yes,yes,csca+dsc
+KS,XKX,Kosovo,,1682668,3,RSA 4096,pkcs/sha256,0,,?,?,?,,,,,yes,unknown,likely,unknown,unknown,yes,likely,csca-only
+KW,KWT,Kuwait,,4853420,2,RSA 4096,pkcs/sha256,0,,chip,no-chip,no-chip,True,0.75,0,0,yes,unknown,likely,unknown,unknown,yes,likely,csca-only
+KZ,KAZ,Kazakhstan,,20330104,2,RSA 4096,pkcs/sha1,0,,chip,chip,chip,True,0.5,0.25,0,yes,unknown,likely,unknown,unknown,yes,likely,csca-only
+LB,LBN,Lebanon,,5773493,1,EC brainpoolP384r1,ecdsa/sha384,0,,chip,no-chip,no-chip,True,0.5,0,0,yes,unknown,likely,unknown,unknown,yes,likely,csca-only
+LI,LIE,Liechtenstein,,39846,4,RSA 4096,pkcs/sha384; pkcs/sha512,0,,chip,chip,chip,True,1,0,0,yes,unknown,likely,unknown,unknown,partial,likely,csca-only
+LT,LTU,Lithuania,,2871585,5,EC brainpoolP256r1; EC secp521r1 (P-521),ecdsa/sha1; ecdsa/sha256,0,,chip,chip,chip,True,0.5,0.5,0.5,yes,unknown,likely,unknown,unknown,partial,likely,csca-only
+LU,LUX,Luxembourg,,666430,7,RSA 4096,pss/sha256,111,RSA 2048 e=65537 pss/? x109; RSA 2048 e=65537 pkcs/sha1 x2,chip,chip,chip,True,1,0.5,0.5,yes,yes,yes,yes,maybe,yes,yes,csca+dsc
+LV,LVA,Latvia,,1883710,6,EC brainpoolP256r1; EC brainpoolP384r1,ecdsa/sha1; ecdsa/sha384,0,,chip,chip,chip,True,1,0.5,0.5,yes,unknown,likely,unknown,unknown,yes,likely,csca-only
+MA,MAR,Morocco,,37712505,3,RSA 4096,pkcs/sha256,3,RSA 2048 e=65537 pkcs/sha256 x3,chip,no-chip,no-chip,True,0.75,0,0,yes,yes,yes,yes,yes,yes,yes,csca+dsc
+MC,MCO,Monaco,,38956,4,RSA 4096,pkcs/sha256,0,,chip,chip,chip,True,1,0.5,0,yes,unknown,likely,unknown,unknown,yes,likely,csca-only
+MD,MDA,"Moldova, Republic of",,2457783,4,RSA 6144,pkcs/sha256,67,RSA 2048 e=65537 pkcs/sha256 x67,chip,chip,no-chip,False,0,0,0,yes,yes,yes,yes,yes,yes,yes,csca+dsc
+ME,MNE,Montenegro,,623529,4,RSA 4096,pkcs/sha256; pss/sha512,0,,chip,chip,no-chip,True,0.75,0,0,yes,unknown,likely,unknown,unknown,yes,unknown,csca-only
+MK,MKD,"North Macedonia, Republic of",,1827816,3,RSA 3072; RSA 4096,pkcs/sha256; pss/sha512,0,,chip,no-chip,no-chip,True,0.75,0,0,yes,unknown,likely,unknown,unknown,yes,unknown,csca-only
+MN,MNG,Mongolia,,3481145,1,RSA 4096,pss/sha256,5,RSA 2048 e=65537 pss/? x5,chip,no-chip,no-chip,True,0.25,0,0,yes,yes,yes,yes,maybe,yes,yes,csca+dsc
+MT,MLT,Malta,,552747,8,RSA 4096,pkcs/sha1; pkcs/sha256; pss/sha256,0,,chip,chip,chip,True,,,,yes,unknown,likely,unknown,unknown,yes,unknown,csca-only
+MV,MDV,Maldives,,525994,3,RSA 4096,pkcs/sha256,0,,chip,no-chip,-,True,,,,yes,unknown,likely,unknown,unknown,yes,likely,csca-only
+MX,MEX,Mexico,,129739759,2,RSA 4096,pkcs/sha512; pss/sha512,12,RSA 2048 e=65537 pkcs/sha512 x12,chip,no-chip,-,True,0.5,0,0,yes,yes,yes,yes,no,yes,yes,csca+dsc
+MY,MYS,Malaysia,,35126298,4,RSA 3072,pss/sha256,189,RSA 2048 e=65537 pss/? x189,chip,no-chip,-,True,1,0,0,yes,yes,yes,yes,maybe,yes,yes,csca+dsc
+MZ,MOZ,Mozambique,,33635160,1,EC secp384r1 (P-384),ecdsa/sha256,0,,chip,no-chip,no-chip,True,,,,yes,unknown,likely,unknown,unknown,yes,unknown,csca-only
+NA,NAM,Namibia,,2963095,4,EC secp384r1 (P-384); RSA 4096,ecdsa/sha384; pkcs/sha256,0,,chip,no-chip,-,True,,,,yes,unknown,likely,unknown,unknown,yes,unknown,csca-only
+NG,NGA,Nigeria,,227882945,7,EC brainpoolP512r1; RSA 4096,ecdsa/sha256; pkcs/sha256; pss/sha384,1,RSA 2048 e=65537 pkcs/sha256 x1,chip,chip,no-chip,True,0.75,0,0,yes,yes,yes,yes,yes,yes,yes,csca+dsc
+NL,NLD,Netherlands,,17877117,6,RSA 3072; RSA 4096,pkcs/sha256,0,,chip,chip,chip,True,1,0.5,0.5,yes,unknown,likely,unknown,unknown,yes,unknown,csca-only
+NO,NOR,Norway,,5519601,3,RSA 4096,pkcs/sha256; pss/sha256,1,RSA 2048 e=65537 pkcs/sha256 x1,chip,chip,chip,True,1,0.5,0.5,yes,yes,yes,yes,yes,yes,yes,csca+dsc
+NP,NPL,Nepal,,29694614,3,RSA 4096,pkcs/sha256,104,RSA 3072 e=65537 pkcs/sha256 x104,chip,no-chip,-,True,0.25,0,0,yes,yes,yes,no,no,yes,no,csca+dsc
+NZ,NZL,New Zealand,,5200000,5,EC secp384r1 (P-384); RSA 4096,ecdsa/sha256; pkcs/sha256,234,RSA 2048 e=65537 pkcs/sha256 x182; EC secp256r1 (P-256) ecdsa/sha256 x52,chip,no-chip,-,True,1,0,0,yes,yes,yes,yes,yes,yes,yes,csca+dsc
+OM,OMN,Oman,,5049269,3,EC brainpoolP256r1,ecdsa/sha256,0,,chip,no-chip,-,True,1,0,0,yes,unknown,likely,unknown,unknown,yes,likely,csca-only
+PA,PAN,Panama,,4458759,2,RSA 4096,pkcs/sha256,43,RSA 2048 e=65537 pkcs/sha256 x43,chip,no-chip,no-chip,True,0.75,0,0,yes,yes,yes,yes,yes,yes,yes,csca+dsc
+PE,PER,Peru,,33845617,3,EC brainpoolP384r1,ecdsa/sha384,0,,chip,chip,no-chip,True,0.5,0,0,yes,unknown,likely,unknown,unknown,yes,likely,csca-only
+PH,PHL,Philippines,,114891199,4,RSA 4096,pss/sha256,0,,chip,no-chip,no-chip,True,1,0,0,yes,unknown,likely,unknown,unknown,yes,unknown,csca-only
+PK,PAK,Pakistan,,247504495,1,EC brainpoolP384r1,ecdsa/sha256,0,,chip,no-chip,-,True,0.25,0,0,yes,unknown,likely,unknown,unknown,yes,likely,csca-only
+PL,POL,Poland,,36687353,5,RSA 3072,pkcs/sha256,0,,chip,chip,chip,True,1,0.25,0.25,yes,unknown,likely,unknown,unknown,yes,unknown,csca-only
+PS,PSE,"Palestine, State of",,5165775,1,EC brainpoolP384r1,ecdsa/sha384,0,,chip,no-chip,-,True,0.25,0,0,yes,unknown,likely,unknown,unknown,yes,likely,csca-only
+PT,PRT,Portugal,,10578174,3,RSA 4096,pkcs/sha256; pkcs/sha512,0,,chip,chip,chip,True,1,0.5,0.5,yes,unknown,likely,unknown,unknown,yes,likely,csca-only
+PY,PRY,Paraguay,,6844146,1,RSA 4096,pss/sha256,0,,chip,chip,no-chip,True,1,0.5,0.5,yes,unknown,likely,unknown,unknown,yes,unknown,csca-only
+QA,QAT,Qatar,,2656032,1,RSA 4096,pkcs/sha256,3,RSA 2048 e=65537 pkcs/sha256 x3,chip,no-chip,no-chip,True,0.5,0,0,yes,yes,yes,yes,yes,yes,yes,csca+dsc
+RO,ROU,Romania,,19061062,5,RSA 4096,pkcs/sha1; pkcs/sha256,8,RSA 2048 e=65537 pkcs/sha256 x8,chip,chip,chip,True,1,0.5,0.5,yes,yes,yes,yes,yes,yes,yes,csca+dsc
+RS,SRB,Serbia,,6623183,4,RSA 3072,pss/sha384,0,,chip,no-chip,no-chip,True,0.75,0,0,yes,unknown,likely,unknown,unknown,yes,likely,csca-only
+RU,RUS,Russian Federation,,143826130,4,EC secp256r1 (P-256),ecdsa/sha1,0,,chip,no-chip,no-chip,True,0.75,0,0,yes,unknown,likely,unknown,unknown,yes,likely,csca-only
+RW,RWA,Rwanda,,13954471,2,EC secp256r1 (P-256),ecdsa/sha256,5,EC secp256r1 (P-256) ecdsa/sha256 x5,chip,no-chip,-,True,0.5,0,0,yes,yes,yes,yes,yes,yes,yes,csca+dsc
+SA,SAU,Saudi Arabia,,33702731,2,EC secp256r1 (P-256),ecdsa/sha256,0,,chip,no-chip,no-chip,True,0.5,0,0,yes,unknown,likely,unknown,unknown,yes,likely,csca-only
+SC,SYC,Seychelles,,119773,1,EC secp384r1 (P-384),ecdsa/sha256,0,,chip,no-chip,-,True,0.25,0,0,yes,unknown,likely,unknown,unknown,yes,unknown,csca-only
+SD,SDN,Sudan,,50042791,1,EC brainpoolP384r1,ecdsa/sha256,0,,chip,no-chip,no-chip,True,,,,yes,unknown,likely,unknown,unknown,yes,likely,csca-only
+SE,SWE,Sweden,,10536632,3,EC brainpoolP512r1; RSA 4096,ecdsa/sha512; pss/sha256,296,RSA 2048 e=65537 pss/? x187; RSA 3072 e=65537 pss/? x109,chip,chip,chip,True,1,0.5,0.5,yes,yes,yes,yes,maybe,yes,yes,csca+dsc
+SG,SGP,Singapore,,5917648,4,RSA 4096,pkcs/sha256; pss/sha256,69,RSA 2048 e=65537 pkcs/sha256 x45; RSA 2048 e=65537 pss/? x24,chip,no-chip,-,True,1,0,0,yes,yes,yes,yes,maybe,yes,yes,csca+dsc
+SI,SVN,Slovenia,,2120461,3,RSA 4096,pkcs/sha256; pss/sha256,0,,chip,chip,chip,True,1,0.5,0.5,yes,unknown,likely,unknown,unknown,yes,unknown,csca-only
+SK,SVK,Slovakia,,5426740,5,RSA 4096,pkcs/sha256,42,RSA 2048 e=65537 pkcs/sha256 x42,chip,chip,chip,True,,,,yes,yes,yes,yes,yes,yes,yes,csca+dsc
+SL,SLE,Sierra Leone,,8460512,1,RSA 4096,pkcs/sha256,0,,chip,chip,no-chip,True,0.25,0,0,yes,unknown,likely,unknown,unknown,yes,likely,csca-only
+SM,SMR,San Marino,,33860,3,RSA 2048; RSA 4096,pkcs/sha1; pss/sha256,0,,chip,chip,-,True,1,0,0,yes,unknown,likely,unknown,unknown,yes,unknown,csca-only
+SN,SEN,Senegal,,18077573,1,RSA 4096,pkcs/sha256,0,,chip,chip,-,True,0.25,0,0,yes,unknown,likely,unknown,unknown,yes,unknown,csca-only
+SY,SYR,Syrian Arab Republic,,23594623,2,RSA 4096,pkcs/sha256,0,,chip,no-chip,no-chip,True,0.25,0,0,yes,unknown,likely,unknown,unknown,yes,likely,csca-only
+TG,TGO,Togo,,8223850,1,RSA 4096,pss/sha256,0,,chip,no-chip,no-chip,True,,,,yes,unknown,likely,unknown,unknown,yes,unknown,csca-only
+TH,THA,Thailand,,71702435,3,EC brainpoolP384r1; RSA 4096,ecdsa/sha384; pkcs/sha256,93,RSA 2048 e=65537 pkcs/sha256 x78; EC brainpoolP256r1 ecdsa/sha256 x15,chip,no-chip,-,True,1,0,0,yes,yes,yes,yes,yes,yes,yes,csca+dsc
+TJ,TJK,Tajikistan,,10389799,3,RSA 3072,pkcs/sha384; pss/sha384,0,,chip,no-chip,no-chip,True,0.75,0,0,yes,unknown,likely,unknown,unknown,partial,unknown,csca-only
+TL,TLS,Timor-Leste,,1384286,1,RSA 3072,pkcs/sha256,0,,chip,no-chip,no-chip,True,0.25,0,0,yes,unknown,likely,unknown,unknown,yes,unknown,csca-only
+TM,TKM,Turkmenistan,,7364438,4,RSA 4096,pkcs/sha256,356,RSA 2048 e=65537 pkcs/sha256 x356,chip,-,no-chip,True,0.75,0,0,yes,yes,yes,yes,yes,yes,yes,csca+dsc
+TR,TUR,Turkey,,85325965,6,EC secp521r1 (P-521); RSA 4096,ecdsa/sha512; pkcs/sha256,0,,chip,chip,no-chip,True,1,0.5,0,yes,unknown,likely,unknown,unknown,partial,likely,csca-only
+TW,TWN,"Taiwan, Province of China",,,4,RSA 4096,pkcs/sha256,0,,chip,no-chip,chip,True,1,0,0,yes,unknown,likely,unknown,unknown,yes,likely,csca-only
+TZ,TZA,"Tanzania, United Republic of",,66617606,3,RSA 4096,pss/sha256,89,RSA 2048 e=65537 pss/? x89,chip,no-chip,no-chip,True,0.5,0,0,yes,yes,yes,yes,maybe,yes,yes,csca+dsc
+UA,UKR,Ukraine,,37732836,3,RSA 4096,pkcs/sha256,44,RSA 4096 e=65537 pkcs/sha256 x44,chip,chip,chip,True,1,0.5,0,yes,yes,yes,yes,yes,yes,yes,csca+dsc
+UG,UGA,Uganda,,48656601,3,RSA 4096,pkcs/sha256,0,,chip,no-chip,-,True,0.5,0,0,yes,unknown,likely,unknown,unknown,yes,likely,csca-only
+UN,UNO,United Nations Organization,yes,,2,RSA 3072,pkcs/sha256,37,RSA 2048 e=65537 pkcs/sha256 x37,-,no-chip,-,True,,,,yes,yes,yes,yes,yes,yes,yes,csca+dsc
+US,USA,United States,,336755052,4,RSA 4096,pkcs/sha256,1458,RSA 2048 e=65537 pkcs/sha256 x1458,chip,no-chip,-,True,1,0,0,yes,yes,yes,yes,yes,yes,yes,csca+dsc
+UY,URY,Uruguay,,3388081,3,EC brainpoolP384r1,ecdsa/sha256,0,,chip,chip,-,True,1,0.5,0,yes,unknown,likely,unknown,unknown,yes,likely,csca-only
+UZ,UZB,Uzbekistan,,35652307,6,EC brainpoolP384r1; RSA 4096,ecdsa/sha384; pkcs/sha256,10,RSA 2048 e=65537 pkcs/sha256 x10,chip,chip,no-chip,True,0.75,0,0,yes,yes,yes,yes,yes,yes,yes,csca+dsc
+VA,VAT,Holy See (Vatican City State),,,3,RSA 4096,pkcs/sha1,0,,chip,-,-,True,1,0,0,yes,unknown,likely,unknown,unknown,yes,unknown,csca-only
+VC,VCT,Saint Vincent and the Grenadines,,101323,2,RSA 4096,pss/sha256,0,,chip,no-chip,-,True,0.5,0,0,yes,unknown,likely,unknown,unknown,yes,unknown,csca-only
+VN,VNM,Viet Nam,,100352192,1,EC brainpoolP512r1,ecdsa/sha512,1,EC brainpoolP384r1 ecdsa/sha384 x1,chip,chip,-,True,1,0,0,yes,yes,yes,yes,yes,yes,yes,csca+dsc
+XO,XOM,Sovereign Military Order Of Malta,yes,,2,RSA 4096,pkcs/sha512,0,,chip,-,-,True,,,,yes,unknown,likely,unknown,unknown,yes,likely,csca-only
+YE,YEM,Yemen,,39390799,1,RSA 3072,pkcs/sha256,0,,no-chip,chip,-,True,0.25,0,0,yes,unknown,likely,unknown,unknown,yes,unknown,csca-only
+ZW,ZWE,Zimbabwe,,16340822,2,EC secp521r1 (P-521),ecdsa/sha512,0,,chip,no-chip,-,True,0.25,0,0,yes,unknown,likely,unknown,unknown,no,likely,csca-only
+ZZ,,,,,0,,,43,RSA 1024 e=65537 pkcs/sha256 x43,?,?,?,,,,,no_csca,yes,unknown,no,no,no_csca,unknown,csca+dsc

@@ -1,0 +1,11 @@
+ic-passport-proof
+Copyright 2026 the smart-social-contracts contributors. Licensed under the Apache License, Version 2.0.
+
+This product includes or adapts third-party work. Each item keeps its own licence text where it is vendored:
+
+- ZKPassport circuits (https://github.com/zkpassport/circuits), Apache-2.0, Copyright the ZKPassport authors:
+  registration circuits and Noir libraries adapted in circuits/.
+- py_ecc 8.0.0 (https://github.com/ethereum/py_ecc), MIT, Copyright (c) 2015 Vitalik Buterin: vendored in
+  spikes/canister-verify/py/src/py_ecc for the phase-0 measurement only.
+- ultrahonk-no-std (https://github.com/zkVerify/ultrahonk_verifier), MIT/Apache-2.0, Copyright Horizen Labs and Aztec:
+  used as a dependency of the verifier canister.

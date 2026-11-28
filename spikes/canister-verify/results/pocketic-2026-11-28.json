@@ -1,0 +1,321 @@
+[
+ {
+  "cycles": "7055156",
+  "impl": "rust",
+  "instructions": 200,
+  "ok": true,
+  "what": "noop"
+ },
+ {
+  "cycles": "80671893",
+  "err": null,
+  "impl": "rust",
+  "instructions": 72343640,
+  "n_pub": 1,
+  "ok": true,
+  "what": "groth16_set_vk"
+ },
+ {
+  "compressed_proof": true,
+  "cycles": "76728439",
+  "err": null,
+  "impl": "rust",
+  "instructions": 69249652,
+  "n_pub": 1,
+  "ok": true,
+  "what": "groth16_verify"
+ },
+ {
+  "compressed_proof": false,
+  "cycles": "74233896",
+  "err": null,
+  "impl": "rust",
+  "instructions": 66486834,
+  "n_pub": 1,
+  "ok": true,
+  "what": "groth16_verify"
+ },
+ {
+  "err": null,
+  "impl": "rust",
+  "instructions": 69180907,
+  "n_pub": 1,
+  "ok": false,
+  "what": "groth16_verify_tampered"
+ },
+ {
+  "cycles": "150456512",
+  "err": null,
+  "impl": "rust",
+  "instructions": 141741564,
+  "n_pub": 1,
+  "ok": true,
+  "what": "groth16_verify_with_vk"
+ },
+ {
+  "cycles": "81811195",
+  "err": null,
+  "impl": "rust",
+  "instructions": 72548319,
+  "n_pub": 8,
+  "ok": true,
+  "what": "groth16_set_vk"
+ },
+ {
+  "compressed_proof": true,
+  "cycles": "113002918",
+  "err": null,
+  "impl": "rust",
+  "instructions": 105053775,
+  "n_pub": 8,
+  "ok": true,
+  "what": "groth16_verify"
+ },
+ {
+  "compressed_proof": false,
+  "cycles": "110516486",
+  "err": null,
+  "impl": "rust",
+  "instructions": 102302029,
+  "n_pub": 8,
+  "ok": true,
+  "what": "groth16_verify"
+ },
+ {
+  "err": null,
+  "impl": "rust",
+  "instructions": 105071242,
+  "n_pub": 8,
+  "ok": false,
+  "what": "groth16_verify_tampered"
+ },
+ {
+  "cycles": "187739392",
+  "err": null,
+  "impl": "rust",
+  "instructions": 177625281,
+  "n_pub": 8,
+  "ok": true,
+  "what": "groth16_verify_with_vk"
+ },
+ {
+  "cycles": "84115501",
+  "err": null,
+  "impl": "rust",
+  "instructions": 72724620,
+  "n_pub": 24,
+  "ok": true,
+  "what": "groth16_set_vk"
+ },
+ {
+  "compressed_proof": true,
+  "cycles": "196156808",
+  "err": null,
+  "impl": "rust",
+  "instructions": 186983734,
+  "n_pub": 24,
+  "ok": true,
+  "what": "groth16_verify"
+ },
+ {
+  "compressed_proof": false,
+  "cycles": "193671629",
+  "err": null,
+  "impl": "rust",
+  "instructions": 184232280,
+  "n_pub": 24,
+  "ok": true,
+  "what": "groth16_verify"
+ },
+ {
+  "err": null,
+  "impl": "rust",
+  "instructions": 186964496,
+  "n_pub": 24,
+  "ok": false,
+  "what": "groth16_verify_tampered"
+ },
+ {
+  "cycles": "273169297",
+  "err": null,
+  "impl": "rust",
+  "instructions": 259703103,
+  "n_pub": 24,
+  "ok": true,
+  "what": "groth16_verify_with_vk"
+ },
+ {
+  "cycles": "210503018",
+  "err": null,
+  "fixture": "t_zk",
+  "impl": "rust",
+  "instructions": 188122269,
+  "log_n": 12,
+  "n_pub_words": 1,
+  "ok": true,
+  "proof_bytes": 7232,
+  "vk_bytes": 1888,
+  "what": "honk_verify",
+  "zk": true
+ },
+ {
+  "err": "VerificationError { message: \"Sumcheck Failed. Cause: Total Sum differs from Round Target Sum.\" }",
+  "fixture": "t_zk",
+  "impl": "rust",
+  "instructions": 5023470,
+  "ok": false,
+  "what": "honk_verify_tampered"
+ },
+ {
+  "cycles": "195281132",
+  "err": null,
+  "fixture": "t_plain",
+  "impl": "rust",
+  "instructions": 174695775,
+  "log_n": 12,
+  "n_pub_words": 1,
+  "ok": true,
+  "proof_bytes": 6368,
+  "vk_bytes": 1888,
+  "what": "honk_verify",
+  "zk": false
+ },
+ {
+  "err": "VerificationError { message: \"Sumcheck Failed. Cause: Total Sum differs from Round Target Sum.\" }",
+  "fixture": "t_plain",
+  "impl": "rust",
+  "instructions": 4642047,
+  "ok": false,
+  "what": "honk_verify_tampered"
+ },
+ {
+  "cycles": "253195724",
+  "err": null,
+  "fixture": "rec_zk",
+  "impl": "rust",
+  "instructions": 224431359,
+  "log_n": 20,
+  "n_pub_words": 1,
+  "ok": true,
+  "proof_bytes": 10304,
+  "vk_bytes": 1888,
+  "what": "honk_verify",
+  "zk": true
+ },
+ {
+  "err": "VerificationError { message: \"Sumcheck Failed. Cause: Total Sum differs from Round Target Sum.\" }",
+  "fixture": "rec_zk",
+  "impl": "rust",
+  "instructions": 7134833,
+  "ok": false,
+  "what": "honk_verify_tampered"
+ },
+ {
+  "cycles": "237852583",
+  "err": null,
+  "fixture": "rec_plain",
+  "impl": "rust",
+  "instructions": 211415578,
+  "log_n": 20,
+  "n_pub_words": 1,
+  "ok": true,
+  "proof_bytes": 9184,
+  "vk_bytes": 1888,
+  "what": "honk_verify",
+  "zk": false
+ },
+ {
+  "err": "VerificationError { message: \"Sumcheck Failed. Cause: Total Sum differs from Round Target Sum.\" }",
+  "fixture": "rec_plain",
+  "impl": "rust",
+  "instructions": 6652375,
+  "ok": false,
+  "what": "honk_verify_tampered"
+ },
+ {
+  "cycles": "70313456",
+  "err": null,
+  "impl": "basilisk",
+  "instructions": 3850168,
+  "ok": true,
+  "what": "noop#0"
+ },
+ {
+  "cycles": "17541850",
+  "err": null,
+  "impl": "basilisk",
+  "instructions": 3450122,
+  "ok": true,
+  "what": "noop#1"
+ },
+ {
+  "cycles": "17300014",
+  "err": null,
+  "impl": "basilisk",
+  "instructions": 3208952,
+  "ok": true,
+  "what": "noop#2"
+ },
+ {
+  "cycles": "21050476839",
+  "detail": "[[\"prepare_vk\",8105483422],[\"parse_and_subgroup_checks\",548477566],[\"public_input_msm\",140366957],[\"three_miller_loops\",7138555971],[\"final_exponentiation\",5099792625]]",
+  "err": null,
+  "impl": "basilisk",
+  "instructions": 21032754153,
+  "n_pub": 1,
+  "ok": true,
+  "what": "groth16_verify"
+ },
+ {
+  "cycles": "21384665846",
+  "detail": "[[\"prepare_vk\",7480872142],[\"parse_and_subgroup_checks\",548427008],[\"public_input_msm\",1091786322],[\"three_miller_loops\",7143472868],[\"final_exponentiation\",5099820248]]",
+  "err": null,
+  "impl": "basilisk",
+  "instructions": 21364488043,
+  "n_pub": 8,
+  "ok": true,
+  "what": "groth16_verify"
+ },
+ {
+  "cycles": "23574805705",
+  "detail": "[[\"prepare_vk\",7486027385],[\"parse_and_subgroup_checks\",548057766],[\"public_input_msm\",3271842692],[\"three_miller_loops\",7138710772],[\"final_exponentiation\",5101830078]]",
+  "err": null,
+  "impl": "basilisk",
+  "instructions": 23546651948,
+  "n_pub": 24,
+  "ok": true,
+  "what": "groth16_verify"
+ },
+ {
+  "cycles": "54033376",
+  "err": null,
+  "impl": "basilisk",
+  "instructions": 42243241,
+  "ok": true,
+  "what": "rsa4096_pkcs1_sha256_verify"
+ },
+ {
+  "cycles": "79903233",
+  "err": null,
+  "impl": "basilisk",
+  "instructions": 65558909,
+  "ok": true,
+  "what": "ecdsa_p256_sha256_verify"
+ },
+ {
+  "cycles": "79408783",
+  "err": null,
+  "impl": "basilisk",
+  "instructions": 65395329,
+  "ok": true,
+  "what": "ecdsa_p256_tampered"
+ },
+ {
+  "cycles": "29222396",
+  "err": null,
+  "impl": "basilisk",
+  "instructions": 12109064,
+  "ok": true,
+  "what": "sha256_64k"
+ }
+]
