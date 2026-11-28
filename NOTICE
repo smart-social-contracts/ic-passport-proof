@@ -9,3 +9,8 @@ This product includes or adapts third-party work. Each item keeps its own licenc
   spikes/canister-verify/py/src/py_ecc for the phase-0 measurement only.
 - ultrahonk-no-std (https://github.com/zkVerify/ultrahonk_verifier), MIT/Apache-2.0, Copyright Horizen Labs and Aztec:
   used as a dependency of the verifier canister.
+- Dutch CSCA master list (https://www.npkd.nl/), published by the Justitiële Informatiedienst of the Dutch Ministry of
+  Justice and Security under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/): the certificates taken from it
+  (tools/csca-update/anchors/NL-NPKD.der and, once applied, tools/csca-update/current.json and the registry's trust
+  anchors) are unaltered. Retrieved 28 Nov 2026; each later retrieval date is in the diff of its proposal. Not affiliated with or endorsed by Justid or the
+  Netherlands.
