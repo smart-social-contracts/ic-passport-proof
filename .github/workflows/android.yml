@@ -1,0 +1,108 @@
+name: android
+
+# The Android app (app/): build, unit tests, policy checks, and a double build to check reproducibility (R10, R11).
+# Nothing is published and no APK is uploaded: only test reports.
+
+on:
+  pull_request:
+    paths: ['app/**', '.github/workflows/android.yml']
+  push:
+    branches: [main]
+    paths: ['app/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  TOOLS: ${{ github.workspace }}/../ipp-toolchain
+
+jobs:
+  test:
+    name: build, test, policy checks
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - name: Fetch the pinned toolchain
+        run: app/tools/fetch-toolchain.sh "$TOOLS"
+      - name: Build, test
+        run: |
+          export JDK_HOME=$TOOLS/jdk17 SDK_HOME=$TOOLS/android-sdk GRADLE_HOME=$TOOLS/gradle
+          . app/tools/env.sh
+          app/tools/build.sh :core:test :android:testDebugUnitTest assembleDebug assembleRelease
+      - name: Policy checks on the APKs
+        run: |
+          export JDK_HOME=$TOOLS/jdk17 SDK_HOME=$TOOLS/android-sdk GRADLE_HOME=$TOOLS/gradle
+          . app/tools/env.sh
+          app/tools/check-apk.sh app/android/build/outputs/apk/debug/android-debug.apk
+          app/tools/check-apk.sh app/android/build/outputs/apk/release/android-release-unsigned.apk
+          ls -l app/android/build/outputs/apk/release/android-release-unsigned.apk
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: test-reports
+          path: |
+            app/android/build/reports/tests
+            app/core/build/reports/tests
+          retention-days: 7
+
+  # The same commit, built twice: on two runner images, from two different paths, with different locale, time zone,
+  # umask and CPU count. The unsigned APKs must be byte for byte equal. The APK is not uploaded: each job reports its
+  # hash, and the last job compares them.
+  build-a:
+    name: unsigned APK, ubuntu-24.04
+    runs-on: ubuntu-24.04
+    outputs:
+      sha256: ${{ steps.hash.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+          path: src-a
+      - name: Fetch the pinned toolchain
+        run: src-a/app/tools/fetch-toolchain.sh "$TOOLS"
+      - name: Build the unsigned release APK
+        run: |
+          export JDK_HOME=$TOOLS/jdk17 SDK_HOME=$TOOLS/android-sdk GRADLE_HOME=$TOOLS/gradle
+          . src-a/app/tools/env.sh
+          src-a/app/tools/build.sh assembleRelease
+      - id: hash
+        run: echo "sha256=$(sha256sum src-a/app/android/build/outputs/apk/release/android-release-unsigned.apk | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+  build-b:
+    name: unsigned APK, ubuntu-22.04
+    runs-on: ubuntu-22.04
+    outputs:
+      sha256: ${{ steps.hash.outputs.sha256 }}
+    env:
+      TZ: Pacific/Kiritimati
+      LANG: tr_TR.UTF-8
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+          path: a/much/longer/and/different/checkout/path
+      - name: Fetch the pinned toolchain
+        run: a/much/longer/and/different/checkout/path/app/tools/fetch-toolchain.sh "$TOOLS"
+      - name: Build the unsigned release APK
+        run: |
+          umask 077
+          export JDK_HOME=$TOOLS/jdk17 SDK_HOME=$TOOLS/android-sdk GRADLE_HOME=$TOOLS/gradle
+          . a/much/longer/and/different/checkout/path/app/tools/env.sh
+          a/much/longer/and/different/checkout/path/app/tools/build.sh --max-workers=1 assembleRelease
+      - id: hash
+        run: echo "sha256=$(sha256sum a/much/longer/and/different/checkout/path/app/android/build/outputs/apk/release/android-release-unsigned.apk | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+  compare:
+    name: the two builds are identical
+    needs: [build-a, build-b]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Compare the hashes
+        run: |
+          echo "ubuntu-24.04: ${{ needs.build-a.outputs.sha256 }}"
+          echo "ubuntu-22.04: ${{ needs.build-b.outputs.sha256 }}"
+          [ -n "${{ needs.build-a.outputs.sha256 }}" ] && [ "${{ needs.build-a.outputs.sha256 }}" = "${{ needs.build-b.outputs.sha256 }}" ]
