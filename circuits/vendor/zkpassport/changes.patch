@@ -1,0 +1,120 @@
+diff -ruN a/lib/utils/Nargo.toml b/lib/utils/Nargo.toml
+--- a/lib/utils/Nargo.toml
++++ b/lib/utils/Nargo.toml
+@@ -1,3 +1,4 @@
++# Modified for ic-passport-proof: see circuits/vendor/zkpassport/README.md and changes.patch.
+ [package]
+ name = "utils"
+ type = "lib"
+@@ -6,4 +7,3 @@
+ 
+ [dependencies]
+ poseidon = { tag = "v0.3.0", git = "https://github.com/noir-lang/poseidon" }
+-babyjubjub = { tag = "v1.0.0", git = "https://github.com/TaceoLabs/oprf-nr", directory = "babyjubjub" }
+diff -ruN a/lib/utils/src/lib.nr b/lib/utils/src/lib.nr
+--- a/lib/utils/src/lib.nr
++++ b/lib/utils/src/lib.nr
+@@ -1,10 +1,10 @@
++// Modified for ic-passport-proof: see circuits/vendor/zkpassport/README.md and changes.patch.
+ /**
+ * The standards for passports and any other travel documents, electronic or not,
+ * are defined in the ICAO (International Civil Aviation Organization) 9303 document available here:
+ * https://www.icao.int/publications/pages/publication.aspx?docnum=9303
+ */
+ pub mod tests;
+-pub mod ordered_mt;
+ pub mod types;
+ pub mod constants;
+ 
+diff -ruN a/lib/utils/src/ordered_mt.nr b/lib/utils/src/ordered_mt.nr
+--- a/lib/utils/src/ordered_mt.nr
++++ b/lib/utils/src/ordered_mt.nr
+@@ -1,64 +0,0 @@
+-use poseidon::poseidon2::Poseidon2;
+-
+-pub struct OrderedMerkleTreeInclusionProof<let DEPTH: u32> {
+-    pub leaf: Field,
+-    pub leaf_index: Field,
+-    pub sibling_path: [Field; DEPTH],
+-}
+-
+-/// The two adjacent leaves of an ordered Merkle tree that a value falls strictly between
+-pub struct OrderedMerkleTreeProof<let DEPTH: u32> {
+-    pub left: OrderedMerkleTreeInclusionProof<DEPTH>,
+-    pub right: OrderedMerkleTreeInclusionProof<DEPTH>,
+-}
+-
+-impl<let DEPTH: u32> OrderedMerkleTreeProof<DEPTH> {
+-    pub fn new(
+-        left: OrderedMerkleTreeInclusionProof<DEPTH>,
+-        right: OrderedMerkleTreeInclusionProof<DEPTH>,
+-    ) -> Self {
+-        Self { left, right }
+-    }
+-}
+-
+-/// Computes the root a leaf hashes up to along its sibling path (Poseidon2, binary tree)
+-pub fn ordered_mt_compute_root<let DEPTH: u32>(
+-    inclusion_proof: OrderedMerkleTreeInclusionProof<DEPTH>,
+-) -> Field {
+-    let path_in_bits: [bool; DEPTH] = inclusion_proof.leaf_index.to_be_bits::<DEPTH>();
+-
+-    let mut current = inclusion_proof.leaf;
+-    for i in 0..DEPTH {
+-        let (left, right) = if path_in_bits[DEPTH - i - 1] {
+-            (inclusion_proof.sibling_path[i], current)
+-        } else {
+-            (current, inclusion_proof.sibling_path[i])
+-        };
+-
+-        current = Poseidon2::hash([left, right], 2);
+-    }
+-    current
+-}
+-
+-pub fn ordered_mt_verify_inclusion<let DEPTH: u32>(
+-    root: Field,
+-    inclusion_proof: OrderedMerkleTreeInclusionProof<DEPTH>,
+-) {
+-    assert(ordered_mt_compute_root(inclusion_proof) == root);
+-}
+-
+-/// Asserts that `leaf` is not in the ordered tree: the proof gives two leaves adjacent in the
+-/// tree with `left < leaf < right`. The tree must hold sentinel leaves at both ends.
+-pub fn ordered_mt_non_membership<let DEPTH: u32>(
+-    root: Field,
+-    leaf: Field,
+-    proof: OrderedMerkleTreeProof<DEPTH>,
+-) {
+-    ordered_mt_verify_inclusion(root, proof.left);
+-    ordered_mt_verify_inclusion(root, proof.right);
+-
+-    assert(proof.left.leaf.lt(leaf));
+-    assert(leaf.lt(proof.right.leaf));
+-
+-    assert(proof.left.leaf_index + 1 == proof.right.leaf_index);
+-}
+diff -ruN a/lib/utils/src/types.nr b/lib/utils/src/types.nr
+--- a/lib/utils/src/types.nr
++++ b/lib/utils/src/types.nr
+@@ -1,3 +1,4 @@
++// Modified for ic-passport-proof: see circuits/vendor/zkpassport/README.md and changes.patch.
+ use super::constants::{
+     DG1_LENGTH, ECONTENT_LENGTH, MAX_MRZ_LENGTH, PASSPORT_MRZ_ISSUING_COUNTRY_LENGTH,
+     PASSPORT_MRZ_NATIONALITY_LENGTH, SHA1_DIGEST_LENGTH, SHA224_DIGEST_LENGTH, SHA256_DIGEST_LENGTH,
+@@ -38,15 +39,6 @@
+ pub type SHA384Digest = [u8; SHA384_DIGEST_LENGTH];
+ pub type SHA512Digest = [u8; SHA512_DIGEST_LENGTH];
+ 
+-pub struct OPRFProof {
+-    pub pk: babyjubjub::BabyJubJubPoint,
+-    pub dlog_e: Field,
+-    pub dlog_s: Field,
+-    pub response_blinded: babyjubjub::BabyJubJubPoint,
+-    pub response: babyjubjub::BabyJubJubPoint,
+-    pub beta: Field,
+-}
+-
+ /// This struct acts as a wrapper around a value, so it can be specified as either a clear value with
+ /// a provided salt for hashing or only as its salted hash if its clear value is not needed inside the circuit
+ pub struct SaltedValue<T> {
