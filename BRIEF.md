@@ -104,7 +104,53 @@ refused it (section 2). Traps worth knowing:
   - a cleared environment.
   Do the same: a build pulls in roughly a thousand packages.
 
-## 4. Requirements
+## 4. Why this is hard (plan for it from day one)
+
+Every team in this space stumbled on the same problems. Most are not about code. Treat each as a risk with an owner
+and a measurement.
+
+1. **Documents vary a lot.**
+   - ICAO 9303 leaves room for variation: BAC or PACE, RSA (PKCS#1 v1.5 and PSS, 2048–4096 bits) or ECDSA on NIST
+     and Brainpool curves, SHA-1 to SHA-512, several LDS versions, and passports, ID cards and residence permits.
+   - Some national ID cards also protect data groups behind Extended Access Control.
+   - Most failures in other apps come from here.
+   - *Plan:* keep a coverage matrix from phase 0 (country × document type × algorithms × result). Start with a small
+     target set and grow it with evidence.
+2. **The trust anchors are the hardest ongoing job.**
+   - There is no free, complete source of country signing certificates (CSCA). ICAO's PKD is a paid membership.
+     National master lists, such as the one Germany's BSI publishes, are partial and overlap.
+   - Certificates rotate and expire, and missing ones break users silently ("update your certificate registry").
+   - *Plan:* record the provenance of every certificate. Run the update script (R16) on a schedule.
+   - Collect failures without telemetry (R2): an explicit, user-initiated report that shows its exact content first,
+     or a public issue template. Never automatic.
+3. **Proving is heavy for phones.**
+   - Checking an RSA-4096 signature and hashing large data groups inside a ZK circuit costs millions of constraints.
+     Others gave in and moved work to cloud provers (R8 forbids that).
+   - *Plan:* use split circuits (CSCA→DSC, DSC→SOD, SOD→DG, disclosure). Prove the document-level parts once per
+     document and cache them on the phone, encrypted (R1), so each request only needs a small disclosure proof.
+     Phase 0 numbers decide.
+4. **Phones vary.**
+   - NFC antennas sit in different places, chips time out ("lost connection to chip"), some phones handle extended
+     APDUs badly, and Android is fragmented.
+   - *Plan:* write retry logic and guidance on where to hold the document, and keep a device test matrix including a
+     GrapheneOS phone.
+5. **Proving the chip is present is subtle.**
+   - The AA public key (DG15) and the CA key (DG14) are unique per chip. Revealing them to the canister would
+     identify the person.
+   - So AA/CA must be checked inside the proof, or in a way that reveals nothing linkable. The AA challenge must be
+     bound to the request nonce (R4), so the signature is fresh.
+   - Many documents support neither. The result must say so (R5).
+6. **It's hard to keep going.**
+   - Other teams closed up or pivoted when their funding model changed: Rarimo shut its chain down, Self moved to
+     paid credits, and ZKPassport was acquired. Reproducible, fully open software earns nothing, so it has to be
+     cheap to maintain.
+   - *Plan:* no server (R18), trust anchors governed in the canister (R16), and maintenance tasks written down in
+     `docs/MAINTENANCE.md` (certificate updates, circuit updates, NDK/SDK bumps).
+7. **Government e-IDs are coming.** The EU Digital Identity Wallet and the Swiss e-ID may cover much of this
+   need. *Plan:* keep the canister API provider-agnostic, so another credential type can be added later as a second
+   verifier without changing callers.
+
+## 5. Requirements
 
 ### Security and privacy (must)
 
@@ -184,7 +230,7 @@ refused it (section 2). Traps worth knowing:
   in the app or in docs, except as factual references. Use our own `applicationId` and branding. The product name
   is open: propose one.
 
-## 5. Architecture sketch
+## 6. Architecture sketch
 
 Change it if you have reasons, and write them down.
 
@@ -222,7 +268,7 @@ polls result(id) ─────────────────────
   - Forking `zkpassport/mobile-app@c52f5ef` saves NFC/MRZ work but brings that stack.
   - JMRTD (LGPL) is the classic Java ICAO 9303 library. Check its licence fit.
 
-## 6. Phases and gates
+## 7. Phases and gates
 
 **Phase 0: decide with numbers.** Deliver `docs/decisions/0001-stack.md` and the spike code. **Stop and report to the
 maintainer before phase 1.**
@@ -260,7 +306,7 @@ maintainer before phase 1.**
 - Trust-anchor updates go through the logged path.
 - No requirement R1–R20 is open without a written, maintainer-accepted exception.
 
-## 7. How to work
+## 8. How to work
 
 - Work in this repository on branches with PRs. You may merge your own PRs once CI passes. Releases stay drafts.
 - **Only the maintainer decides on:**
@@ -277,7 +323,7 @@ maintainer before phase 1.**
 - Keep `docs/STATUS.md` current: what's done, what's next, open questions. Keep reports short and lead with
   measurements.
 
-## 8. References
+## 9. References
 
 - ICAO Doc 9303 (machine-readable travel documents), parts 10–12: LDS, PKI, security mechanisms (BAC, PACE, AA, CA).
 - ZKPassport:
