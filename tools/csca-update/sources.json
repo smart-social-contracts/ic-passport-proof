@@ -1,0 +1,65 @@
+{
+  "sources": [
+    {
+      "id": "DE-BSI",
+      "label": "German BSI CSCA master list",
+      "url": "https://www.bsi.bund.de/SharedDocs/Downloads/DE/BSI/ElekAusweise/CSCA/GermanMasterList.zip?__blob=publicationFile",
+      "zip_member_suffix": ".ml",
+      "page": "https://www.bsi.bund.de/SharedDocs/Downloads/DE/BSI/ElekAusweise/CSCA/GermanMasterList.html",
+      "terms": "Commercial use allowed; must not be used for advertising and must not give the appearance of cooperation with the BSI",
+      "signer_ca": {
+        "file": "anchors/DE-BSI.der",
+        "fingerprints": {
+          "sha256": "2084aed7a991b3158e63ad750d3dc38bc6c9dcf5958f28d1162f49884e91ada8"
+        },
+        "fingerprint_page": "https://www.bsi.bund.de/EN/Themen/Oeffentliche-Verwaltung/Elektronische-Identitaeten/Public-Key-Infrastrukturen/CSCA/Root_Cert_Germany/Zertifikate_der_CSCA-PKI.html"
+      }
+    },
+    {
+      "id": "IT-MININT",
+      "label": "Italian Ministry of Interior CSCA master list",
+      "url": "https://csca-ita.interno.gov.it/certificatiCSCA/IT_MasterListCSCA.zip",
+      "zip_member_suffix": ".ml",
+      "page": "https://csca-ita.interno.gov.it/html/csca.html",
+      "terms": "none stated on the page",
+      "signer_ca": {
+        "file": "anchors/IT-MININT.der",
+        "fingerprints": {
+          "sha256": "615bd40cd7bc63aeb572cf168ccb78162003b31cd98130dd71f7d2d69c83fa3a",
+          "sha1": "e8e99576f6e770250b47c663d86e0a0285c9d263"
+        },
+        "fingerprint_page": "https://csca-ita.interno.gov.it/html/csca.html"
+      }
+    },
+    {
+      "id": "NL-NPKD",
+      "label": "Dutch CSCA master list (npkd.nl)",
+      "url": "https://www.npkd.nl/files/ml/NL_MASTERLIST.mls",
+      "page": "https://www.npkd.nl/masterlist.html",
+      "terms": "CC BY 4.0 (https://www.npkd.nl/masterlist-terms-and-conditions.html): name npkd.nl as the source and the retrieval date; certificates unaltered; automated retrieval at most once per day",
+      "attribution": "Contains the Dutch CSCA master list from npkd.nl, published by the Justitiele Informatiedienst (Ministry of Justice and Security of the Netherlands) under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), retrieved on the date of this proposal. The certificates are unaltered. This project is not affiliated with or endorsed by Justid or the Netherlands.",
+      "signer_ca": {
+        "file": "anchors/NL-NPKD.der",
+        "fingerprints": {
+          "sha256": "411356d206b99da15efadf4b84149f8600ee6260c6727cd6bc230d6b6e151a24"
+        },
+        "fingerprint_page": "https://www.npkd.nl/"
+      }
+    },
+    {
+      "id": "SE-POLISEN",
+      "label": "Swedish Police Authority CSCA master list",
+      "url": "http://cert.polisen.se/CSCA/SWE.ml",
+      "page": "http://cert.polisen.se/CSCA/",
+      "terms": "none stated on the page",
+      "signer_ca": {
+        "file": "anchors/SE-POLISEN.der",
+        "fingerprints": {
+          "sha256": "353bd3863bb526a3f8a0a36eade08365eccba03ff13a5f7ac8fac539a7db17ff",
+          "sha1": "f7fd7b82d07b369f9732a636d727152ceb427fdb"
+        },
+        "fingerprint_page": "http://cert.polisen.se/CSCA/"
+      }
+    }
+  ]
+}
