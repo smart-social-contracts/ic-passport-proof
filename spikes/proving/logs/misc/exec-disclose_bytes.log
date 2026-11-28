@@ -1,0 +1,4 @@
+[disclose_bytes] Circuit witness successfully solved
+[disclose_bytes] Witness saved to work/zkp-wit/rsa/disclose_bytes.gz
+[disclose_bytes] Circuit output: (0x1b6d3f9e55b8456c4baf5f21d14e5e425b6d23df44e3067f561b0ab41cf7b59f, 0x00, 0x1252c32b8fccf14af3362f1fe276e0e39917fda2bbd08b24bc17339541a74e84, 0x00)
+disclose_bytes 0.21 s 37240 KB

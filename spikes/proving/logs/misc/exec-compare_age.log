@@ -1,0 +1,4 @@
+[compare_age] Circuit witness successfully solved
+[compare_age] Witness saved to work/zkp-wit/rsa/compare_age.gz
+[compare_age] Circuit output: (0x2ccd6b1a6a0758a11ad3531939e69db3e11adbe90131cb38b69df90d55887d83, 0x00, 0x1252c32b8fccf14af3362f1fe276e0e39917fda2bbd08b24bc17339541a74e84, 0x00)
+compare_age 0.33 s 39676 KB

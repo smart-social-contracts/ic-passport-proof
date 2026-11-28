@@ -1,0 +1,5 @@
+Scheme is: ultra_honk, num threads: 12 (mem: 5.62 MiB)
+CircuitProve: Proving key computed in 237 ms (mem: 133.12 MiB)
+Proof verified successfully (mem: 162.64 MiB)
+Public inputs saved to "/home/user/dev/ic-passport-proof-build/prove/work/evm/zkp_compare_age/public_inputs" (mem: 162.64 MiB)
+Proof saved to "/home/user/dev/ic-passport-proof-build/prove/work/evm/zkp_compare_age/proof" (mem: 162.64 MiB)

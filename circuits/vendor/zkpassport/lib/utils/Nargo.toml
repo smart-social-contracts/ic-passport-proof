@@ -1,0 +1,9 @@
+# Modified for ic-passport-proof: see circuits/vendor/zkpassport/README.md and changes.patch.
+[package]
+name = "utils"
+type = "lib"
+authors = ["Theo Madzou", "Michael Elliot"]
+compiler_version = ">=1.0.0"
+
+[dependencies]
+poseidon = { tag = "v0.3.0", git = "https://github.com/noir-lang/poseidon" }
