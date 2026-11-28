@@ -9,7 +9,7 @@ _Updated 29 Nov 2026._
   - [document coverage](phase0/coverage.md);
   - [chip authentication](phase0/aa-ca.md);
   - [app stack](phase0/app-stack.md);
-  - proving cost (in progress).
+  - [proving cost](../spikes/proving/RESULTS.md).
 
 ## Next
 - Phase 1: circuits (registration + request), the verifier and registry canisters, PocketIC tests with synthetic passports.
