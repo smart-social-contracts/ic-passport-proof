@@ -23,10 +23,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  toolchain:
-    name: Pinned toolchain against the canister's verifier
+  circuits:
+    name: Circuits with the pinned toolchain
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -39,5 +39,35 @@ jobs:
         run: circuits/deps.sh fetch
       - name: Prove, then verify with the verifier crate
         run: circuits/check-toolchain.sh
+      - name: Noir formatting and tests
+        working-directory: circuits
+        run: |
+          nargo fmt --check
+          nargo test --workspace
+      - name: The committed test vectors are what the Noir code computes
+        run: |
+          circuits/vectors/generate.py
+          git diff --exit-code -- crypto-py/tests/vectors
       - name: No unpinned Noir dependency was used
         run: circuits/deps.sh verify
+
+  crypto-py:
+    name: ipp_crypto on Python ${{ matrix.python }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        # 3.10 is the oldest supported version; 3.13 is what Basilisk runs
+        python: ["3.10", "3.13"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install the test tools (hashes checked)
+        run: pip install --require-hashes -r crypto-py/requirements-dev.txt
+      - name: Tests
+        working-directory: crypto-py
+        run: python -m pytest

@@ -33,6 +33,8 @@ machine. `B` is a build directory outside the repository (default `~/dev/ic-pass
 circuits/sandbox.sh bash -c 'circuits/install-toolchain.sh $B/home/bin'   # nargo and bb, sha256 checked
 circuits/sandbox.sh circuits/deps.sh fetch                                # Noir dependencies at pinned commits
 circuits/sandbox.sh circuits/check-toolchain.sh                           # prove, then verify with the verifier crate
+circuits/sandbox.sh bash -c 'cd circuits && nargo test --workspace'       # Noir tests
+circuits/sandbox.sh circuits/vectors/generate.py                          # rewrite crypto-py/tests/vectors/noir.json
 circuits/sandbox.sh circuits/deps.sh verify                               # nothing unpinned was used
 ```
 
@@ -46,3 +48,6 @@ CI ([`circuits.yml`](../.github/workflows/circuits.yml)) runs the same scripts w
 | `deps.lock`, `deps.sh` | Noir dependencies pinned by commit. nargo has no lock file, so `deps.sh` fills its cache itself. |
 | `verifier-check/` | Small Rust program: checks a proof with the same crate and revision as the verifier canister. |
 | `toolchain_check/` | The smallest useful circuit, used by `check-toolchain.sh`. |
+| `lib/ipp/` | Our formats: the document leaf, the DG15 commitment, the nullifier, the AA challenge. |
+| `vendor/zkpassport/` | Noir libraries reused from zkpassport/circuits (Apache-2.0), with the commit and the changes. |
+| `vectors/` | Runs the Noir functions that [`ipp_crypto`](../crypto-py) mirrors and writes its test vectors. |

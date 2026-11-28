@@ -1,0 +1,32 @@
+# Vendored from zkpassport/circuits
+
+| | |
+|---|---|
+| Source | https://github.com/zkpassport/circuits |
+| Commit | `2e0bcec3a835921d137a6d5c5256f33ffc29ac14` (18 Nov 2026) |
+| Licence | Apache-2.0, see [LICENSE](LICENSE). Copyright the ZKPassport authors. |
+
+`lib/<path>` here is `src/noir/lib/<path>` upstream.
+
+| Library | Used for |
+|---|---|
+| `lib/utils` | Byte packing, MRZ fields, DER lengths, sub-array search |
+| `lib/commitment/common` | The trust-anchor leaf, Merkle paths, the commitments between the registration circuits, the private nullifier |
+
+## Changes
+
+[`changes.patch`](changes.patch) is the complete difference from upstream. Changed files carry a notice in their
+first line.
+
+- `lib/utils`: removed the `ordered_mt` module and the `OPRFProof` type with its `babyjubjub` dependency
+  (TaceoLabs/oprf-nr). We use neither: there is no sanctions list and no OPRF server (R18).
+
+## Checking and updating
+
+```
+circuits/vendor/zkpassport/vendor.sh <checkout of zkpassport/circuits at the commit above>
+git status circuits/vendor/zkpassport      # clean: the vendored code is exactly upstream + changes.patch
+```
+
+To move to a newer upstream commit, change `COMMIT` in `vendor.sh`, run it, fix `changes.patch` if it no longer
+applies, and regenerate the vectors (`circuits/vectors/generate.py`): a change in a commitment format shows there.
