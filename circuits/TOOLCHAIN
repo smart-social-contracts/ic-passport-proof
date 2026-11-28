@@ -1,0 +1,20 @@
+# Pinned proving toolchain. The circuits, the app's prover and canisters/verifier move together: the verifier
+# accepts exactly one proof format (docs/design/protocol.md section 1). check-toolchain.sh proves that they match.
+# Shell syntax: install-toolchain.sh and check-toolchain.sh source this file.
+#
+# bb is 5.2.1, not 6.x: the verifier crate implements the bb v5 Keccak transcript. bb 6.0.0 made the Fiat-Shamir
+# challenges full-width, and the verifier rejects its proofs ("Sumcheck Failed"). 5.2.1 is the last v5 release and
+# has the v5 security fixes (GHSA-2hc8-mq24-76v2, GHSA-73xc-j27q-wg75). nargo 1.0.0 is what the reused ZKPassport
+# circuits need (compiler_version >= 1.0.0); bb 5.2.1 reads its artifacts.
+
+NARGO_VERSION=1.0.0
+NARGO_URL=https://github.com/noir-lang/noir/releases/download/v1.0.0/noir-x86_64-unknown-linux-gnu.tar.gz
+NARGO_SHA256=a62f5b44a6db8ca8f0c20f841aa788ea56776e5aaf2ebd672c02dcf397901264
+
+BB_VERSION=5.2.1
+BB_URL=https://github.com/AztecProtocol/aztec-packages/releases/download/v5.2.1/barretenberg-amd64-linux.tar.gz
+BB_SHA256=f63a17c9bb38481e95b6a060991114ae03b032ba51e49d40e1a72e4375540683
+
+# The verifier the proofs must satisfy: https://github.com/zkVerify/ultrahonk_verifier (crate ultrahonk-no-std).
+# verifier-check/Cargo.toml and canisters/verifier pin the same revision.
+VERIFIER_REV=689f627c39403e09e9de08a0778cbfbda71fc412

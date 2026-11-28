@@ -1,0 +1,17 @@
+[package]
+name = "verifier-check"
+version = "0.0.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+
+# Standalone on purpose: the canister workspace must not be needed to check a proof from the circuits.
+[workspace]
+
+[dependencies]
+# Must be the same crate and revision as canisters/verifier (protocol section 1).
+ultrahonk-no-std = { git = "https://github.com/zkVerify/ultrahonk_verifier", rev = "689f627c39403e09e9de08a0778cbfbda71fc412", default-features = false }
+
+[profile.release]
+opt-level = 3
+debug = false
