@@ -1,0 +1,69 @@
+"""The files of the chip (ICAO 9303-10 logical data structure) and the Document Security Object (9303-11)."""
+from synthetic_passport import der
+from synthetic_passport.hashes import OIDS, digest
+
+# The tag of each data group file, which EF.COM lists
+DATA_GROUP_TAGS = {1: 0x61, 2: 0x75, 14: 0x6E, 15: 0x6F}
+
+_LDS_SECURITY_OBJECT = "2.23.136.1.1.1"
+_SIGNED_DATA = "1.2.840.113549.1.7.2"
+_CONTENT_TYPE = "1.2.840.113549.1.9.3"
+_MESSAGE_DIGEST = "1.2.840.113549.1.9.4"
+
+
+def ef_com(data_groups):
+    """EF.COM: LDS version 1.7, Unicode version 4.0.0 and the list of data groups present."""
+    tags = bytes(DATA_GROUP_TAGS[number] for number in sorted(data_groups))
+    content = b"\x5f\x01\x04" + b"0107" + b"\x5f\x36\x06" + b"040000" + der.tlv(0x5C, tags)
+    return der.tlv(0x60, content)
+
+
+def dg2_placeholder():
+    """A DG2 file without a face image, so that the SOD lists DG2 as every real one does."""
+    return der.tlv(0x75, b"SYNTHETIC TEST DOCUMENT - NO BIOMETRIC DATA")
+
+
+def dg15(key):
+    """EF.DG15: the Active Authentication public key."""
+    return der.tlv(0x6F, key.public_key_info())
+
+
+def _digest_algorithm(hash_name):
+    return der.sequence(der.oid(OIDS[hash_name]), der.null())
+
+
+def security_object(hash_name, files):
+    """LDSSecurityObject version 0: the hash of every data group file. `files` maps numbers to file bytes."""
+    hashes = [
+        der.sequence(der.integer(number), der.octet_string(digest(hash_name, files[number])))
+        for number in sorted(files)
+    ]
+    return der.sequence(der.integer(0), _digest_algorithm(hash_name), der.sequence(*hashes))
+
+
+def signed_attributes(hash_name, e_content):
+    """The CMS signed attributes as they are signed: a SET OF with the universal tag 31."""
+    return der.set_of(
+        der.sequence(der.oid(_CONTENT_TYPE), der.set_of(der.oid(_LDS_SECURITY_OBJECT))),
+        der.sequence(der.oid(_MESSAGE_DIGEST), der.set_of(der.octet_string(digest(hash_name, e_content)))),
+    )
+
+
+def ef_sod(hash_name, e_content, attributes, signature, signer_key, signer_certificate):
+    """EF.SOD: tag 77 around a CMS SignedData with one signer and its certificate."""
+    signer_info = der.sequence(
+        der.integer(1),
+        der.sequence(signer_certificate.issuer_name, der.integer(signer_certificate.serial)),
+        _digest_algorithm(hash_name),
+        der.implicit(0, attributes, constructed=True),
+        signer_key.signature_algorithm(hash_name),
+        der.octet_string(signature),
+    )
+    signed_data = der.sequence(
+        der.integer(3),
+        der.set_of(_digest_algorithm(hash_name)),
+        der.sequence(der.oid(_LDS_SECURITY_OBJECT), der.explicit(0, der.octet_string(e_content))),
+        der.implicit(0, der.set_of(signer_certificate.der), constructed=True),
+        der.set_of(signer_info),
+    )
+    return der.tlv(0x77, der.sequence(der.oid(_SIGNED_DATA), der.explicit(0, signed_data)))
