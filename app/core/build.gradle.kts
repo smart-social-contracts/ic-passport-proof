@@ -18,5 +18,7 @@ kotlin {
 }
 
 dependencies {
+    // Pairing and hash-to-curve for the BLS signature check on IC certificates.
+    implementation(libs.bouncycastle.bcprov)
     testImplementation(libs.junit)
 }

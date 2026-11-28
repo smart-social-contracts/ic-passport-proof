@@ -1,3 +1,5 @@
 # Hosts that appear in URLs inside third-party strings (licence or documentation text), one per line. Never a request target.
 # youtrack.jetbrains.com: issue links in kotlin-stdlib deprecation messages.
 youtrack.jetbrains.com
+# www.bouncycastle.org: licence and provider description text inside BouncyCastle.
+www.bouncycastle.org
