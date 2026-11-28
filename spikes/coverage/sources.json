@@ -1,0 +1,106 @@
+{
+  "retrieved": "2026-11-28",
+  "note": "Paths are relative to the download directory. The published fingerprints are the issuing authority's own statement on the page named in fingerprint_page; we compare the downloaded trust-anchor certificate against them.",
+  "sources": [
+    {
+      "id": "DE-BSI",
+      "label": "German BSI CSCA master list (issued 2026-10-01)",
+      "page": "https://www.bsi.bund.de/SharedDocs/Downloads/DE/BSI/ElekAusweise/CSCA/GermanMasterList.html",
+      "url": "https://www.bsi.bund.de/SharedDocs/Downloads/DE/BSI/ElekAusweise/CSCA/GermanMasterList.zip?__blob=publicationFile&v=112",
+      "archive": "de/GermanMasterList.zip",
+      "file": "de/x/DE_ML_2026-10-01-11-50-52.ml",
+      "terms": "Commercial use allowed; must not be used for advertising and must not give the appearance of cooperation with the BSI",
+      "claimed_certs": 609,
+      "trust_anchors": [
+        {
+          "path": "de/csca-germany_10-2024_self_signed/[ROOT-CA]_CSCA07.cer",
+          "published_fingerprint": {
+            "sha256": "2084aed7a991b3158e63ad750d3dc38bc6c9dcf5958f28d1162f49884e91ada8"
+          },
+          "fingerprint_page": "https://www.bsi.bund.de/EN/Themen/Oeffentliche-Verwaltung/Elektronische-Identitaeten/Public-Key-Infrastrukturen/CSCA/Root_Cert_Germany/Zertifikate_der_CSCA-PKI.html",
+          "url": "https://www.bsi.bund.de/SharedDocs/Downloads/DE/BSI/ElekAusweise/CSCA/csca-germany_10-2024_self_signed.zip?__blob=publicationFile&v=2"
+        }
+      ],
+      "retrieved_file_sha256": "2bc0f28b35d83f2fc2d1495b1c715add358dfb9ba343e9788bc27a19ced13a9f",
+      "retrieved_archive_sha256": "a0d2b448d8a2ef383c66991897c970ab2f0494173d33ef0d55195127dae08a6a"
+    },
+    {
+      "id": "NL-NPKD",
+      "label": "Dutch CSCA master list (signed 2026-11-09)",
+      "page": "https://www.npkd.nl/masterlist.html",
+      "url": "https://www.npkd.nl/files/ml/NL_MASTERLIST.mls",
+      "file": "nl/NL_MASTERLIST.mls",
+      "terms": "CC BY 4.0 (https://www.npkd.nl/masterlist-terms-and-conditions.html); name npkd.nl and retrieval date when redistributing; signed objects unaltered",
+      "claimed_certs": 428,
+      "published_file_sha256": "8cdd0681753b73bde490960d7d7011f92375d58ae100f0ef12c23f1b5d38edab",
+      "trust_anchors": [
+        {
+          "path": "nl/nl_selfsigned.cer",
+          "published_fingerprint": {
+            "sha256": "411356d206b99da15efadf4b84149f8600ee6260c6727cd6bc230d6b6e151a24"
+          },
+          "fingerprint_page": "https://www.npkd.nl/",
+          "url": "https://www.npkd.nl/files/certificates/nl-csca-certificates/(240621000000Z-370630000000Z)%20Serialnumber=7,CN=CSCA%20NL,OU=Kingdom%20of%20the%20Netherlands,O=Kingdom%20of%20the%20Netherlands,C=NL.cer"
+        }
+      ],
+      "retrieved_file_sha256": "8cdd0681753b73bde490960d7d7011f92375d58ae100f0ef12c23f1b5d38edab"
+    },
+    {
+      "id": "IT-MININT",
+      "label": "Italian CSCA master list (file dated 2026-09-11)",
+      "page": "https://csca-ita.interno.gov.it/html/csca.html",
+      "url": "https://csca-ita.interno.gov.it/certificatiCSCA/IT_MasterListCSCA.zip",
+      "archive": "it/IT_MasterListCSCA.zip",
+      "file": "it/x/IT_MasterListCSCA.ml",
+      "terms": "none stated on the page",
+      "trust_anchors": [
+        {
+          "path": "it/CSCA05.cer",
+          "published_fingerprint": {
+            "sha1": "e8e99576f6e770250b47c663d86e0a0285c9d263"
+          },
+          "fingerprint_page": "https://csca-ita.interno.gov.it/html/csca.html",
+          "url": "https://csca-ita.interno.gov.it/certificatiCSCA/CSCA05.cer"
+        }
+      ],
+      "retrieved_file_sha256": "70eeab7edd6cd41d1109de5986746562d00c541e235a48b4959a758f5983814e",
+      "retrieved_archive_sha256": "ac24e40f5595c43c0d3a685dcde033ea616a3c7e2feb37b3ae387c8948876e2b"
+    },
+    {
+      "id": "SE-POLISEN",
+      "label": "Swedish Police CSCA master list (file generated 2026-11-28)",
+      "page": "http://cert.polisen.se/CSCA/",
+      "url": "http://cert.polisen.se/CSCA/SWE.ml",
+      "file": "se/SWE.ml",
+      "terms": "none stated on the page",
+      "published_file_sha1": "0386b9b0bd9176403fce0b2e4066b844606bf439",
+      "trust_anchors": [
+        {
+          "path": "se/SE_CSCA_0737FED492F1EDB7.der",
+          "published_fingerprint": {
+            "sha1": "f7fd7b82d07b369f9732a636d727152ceb427fdb"
+          },
+          "fingerprint_page": "http://cert.polisen.se/CSCA/",
+          "url": "http://cert.polisen.se/CSCA/SE_CSCA_0737FED492F1EDB7.der"
+        }
+      ],
+      "retrieved_file_sha256": "cc85877c7befbf542cd499045d6206af8e4cbdba9f917a0faedb763bd8100f40"
+    }
+  ],
+  "other_inputs": {
+    "self_dsc_keys": {
+      "url": "https://raw.githubusercontent.com/selfxyz/self/8caba40bb6638f1a57d92d877695292be246a231/common/pubkeys/public_keys_parsed.json",
+      "sha256_of_raw_file": "1aa3fa54d1ee55ad354315b888fc2fdb843d6eac5ccf0a9018166452ad4a74ee",
+      "local": "self/public_keys_parsed.json.gz (gzip -9 of the raw file)"
+    },
+    "zkpassport_certificate_registry": {
+      "url": "https://certificates.zkpassport.id/mainnet/0x103662fb872f5dba268c67fdc7600243b4741215d7442657539b4c39e461876c.json",
+      "sha256_of_download": "140b99ca9bf26273103baea426a9716c421f909d508fa77ab4561bb558cf9176",
+      "local": "zkp/certs.unz.json (gunzipped; the server sends gzip with content-type json)"
+    },
+    "world_bank_population_2023": {
+      "url": "https://api.worldbank.org/v2/country/all/indicator/SP.POP.TOTL?date=2023&format=json&per_page=400",
+      "local": "misc/wb_pop.json"
+    }
+  }
+}
