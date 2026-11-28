@@ -1,0 +1,21 @@
+# Every version is exact. No ranges, no "+", no "latest" (R13).
+[versions]
+agp = "8.13.2"
+kotlin = "2.2.21"
+bouncycastle = "1.87"
+jmrtd = "0.8.10"
+scuba = "0.1.0"
+junit = "4.13.2"
+
+[libraries]
+bouncycastle-bcprov = { module = "org.bouncycastle:bcprov-jdk18on", version.ref = "bouncycastle" }
+bouncycastle-bcutil = { module = "org.bouncycastle:bcutil-jdk18on", version.ref = "bouncycastle" }
+jmrtd = { module = "org.jmrtd:jmrtd", version.ref = "jmrtd" }
+scuba-smartcards = { module = "net.sf.scuba:scuba-smartcards", version.ref = "scuba" }
+scuba-sc-android = { module = "net.sf.scuba:scuba-sc-android", version.ref = "scuba" }
+junit = { module = "junit:junit", version.ref = "junit" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
