@@ -1,0 +1,70 @@
+# Build and test the canisters (canisters/README.md): the Rust verifier, the Basilisk registry, PocketIC tests.
+# Everything runs on a local PocketIC; nothing is deployed. Tools are pinned and checksummed in
+# canisters/scripts/fetch-tools.sh; Rust builds use --locked.
+name: canisters
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - "canisters/**"
+      - "crypto-py/**"
+      - "circuits/fixtures/**"
+      - ".github/workflows/canisters.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: canisters-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      IPP_BUILD: ${{ github.workspace }}/../ipp-build
+      IPP_MEASUREMENTS: ${{ github.workspace }}/../ipp-build/measurements.jsonl
+      IPP_PYTHON: python3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      - name: Rust toolchain (canisters/rust-toolchain.toml)
+        working-directory: canisters
+        run: rustup toolchain install && rustup show active-toolchain
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ${{ github.workspace }}/../ipp-build/target
+          key: canisters-cargo-${{ hashFiles('canisters/Cargo.lock', 'canisters/rust-toolchain.toml') }}
+
+      - name: Fetch pinned tools (PocketIC, Basilisk, Hypothesis)
+        run: canisters/scripts/fetch-tools.sh
+
+      - name: Build canisters
+        run: canisters/scripts/build.sh
+
+      - name: Test
+        run: canisters/scripts/test.sh
+
+      - name: Measurements
+        if: always()
+        run: cat "$IPP_MEASUREMENTS" 2>/dev/null || echo "no measurements"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: canister-measurements
+          path: ${{ github.workspace }}/../ipp-build/measurements.jsonl
+          if-no-files-found: ignore
