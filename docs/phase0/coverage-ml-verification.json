@@ -1,0 +1,352 @@
+{
+ "DE-BSI": {
+  "content_type": "signed_data",
+  "cms_version": "v3",
+  "econtent_type_oid": "2.23.136.1.1.2",
+  "ml_version": 0,
+  "n_certs_in_payload": 609,
+  "cms_embedded_certs": [
+   {
+    "subject": "Common Name: CSCA Master List Signer, Serial Number: 0039, Organizational Unit: bsi, Organization: bund, Country: DE",
+    "issuer": "Common Name: csca-germany, Organizational Unit: bsi, Organization: bund, Country: DE",
+    "serial": "0x4d5",
+    "sha256": "3305905a014daeb0eabd8449875508f4611a992db331c08117f35654a6e4fc81",
+    "sig": "ECDSA/sha512",
+    "key": "EC brainpoolP256r1",
+    "not_before": "2024-10-17T09:15:37+00:00",
+    "not_after": "2028-10-17T23:59:59+00:00"
+   },
+   {
+    "subject": "Common Name: csca-germany, Organizational Unit: bsi, Organization: bund, Country: DE",
+    "issuer": "Common Name: csca-germany, Organizational Unit: bsi, Organization: bund, Country: DE",
+    "serial": "0x4cd",
+    "sha256": "2084aed7a991b3158e63ad750d3dc38bc6c9dcf5958f28d1162f49884e91ada8",
+    "sig": "ECDSA/sha512",
+    "key": "EC brainpoolP512r1",
+    "not_before": "2024-10-01T05:17:55+00:00",
+    "not_after": "2039-01-01T23:59:59+00:00"
+   }
+  ],
+  "signers": [
+   {
+    "signer_subject": "Common Name: CSCA Master List Signer, Serial Number: 0039, Organizational Unit: bsi, Organization: bund, Country: DE",
+    "signer_issuer": "Common Name: csca-germany, Organizational Unit: bsi, Organization: bund, Country: DE",
+    "signer_sha256": "3305905a014daeb0eabd8449875508f4611a992db331c08117f35654a6e4fc81",
+    "signer_key": "EC brainpoolP256r1",
+    "signer_valid": [
+     "2024-10-17T09:15:37+00:00",
+     "2028-10-17T23:59:59+00:00"
+    ],
+    "digest_alg": "sha256",
+    "signature_alg": "ECDSA/sha256",
+    "signing_time": "2026-10-01T09:50:52+00:00",
+    "digest_matches_content": true,
+    "cms_signature_valid": true,
+    "chain": [
+     {
+      "cert": "Common Name: CSCA Master List Signer, Serial Number: 0039, Organizational Unit: bsi, Organization: bund, Country: DE",
+      "verified_by": "Common Name: csca-germany, Organizational Unit: bsi, Organization: bund, Country: DE",
+      "issuer_sha256": "2084aed7a991b3158e63ad750d3dc38bc6c9dcf5958f28d1162f49884e91ada8",
+      "issuer_is_trust_anchor": true,
+      "issuer_valid": [
+       "2024-10-01T05:17:55+00:00",
+       "2039-01-01T23:59:59+00:00"
+      ]
+     }
+    ],
+    "chain_to_trust_anchor": true
+   }
+  ],
+  "id": "DE-BSI",
+  "label": "German BSI CSCA master list (issued 2026-10-01)",
+  "file": "de/x/DE_ML_2026-10-01-11-50-52.ml",
+  "file_sha256": "2bc0f28b35d83f2fc2d1495b1c715add358dfb9ba343e9788bc27a19ced13a9f",
+  "file_bytes": 934771,
+  "url": "https://www.bsi.bund.de/SharedDocs/Downloads/DE/BSI/ElekAusweise/CSCA/GermanMasterList.zip?__blob=publicationFile&v=112",
+  "page": "https://www.bsi.bund.de/SharedDocs/Downloads/DE/BSI/ElekAusweise/CSCA/GermanMasterList.html",
+  "terms": "Commercial use allowed; must not be used for advertising and must not give the appearance of cooperation with the BSI",
+  "claimed_certs": 609,
+  "trust_anchors": [
+   {
+    "path": "de/csca-germany_10-2024_self_signed/[ROOT-CA]_CSCA07.cer",
+    "subject": "Common Name: csca-germany, Organizational Unit: bsi, Organization: bund, Country: DE",
+    "sha256": "2084aed7a991b3158e63ad750d3dc38bc6c9dcf5958f28d1162f49884e91ada8",
+    "self_signed_valid": true,
+    "fingerprint_check": {
+     "sha256": {
+      "published": "2084aed7a991b3158e63ad750d3dc38bc6c9dcf5958f28d1162f49884e91ada8",
+      "computed": "2084aed7a991b3158e63ad750d3dc38bc6c9dcf5958f28d1162f49884e91ada8",
+      "match": true
+     }
+    },
+    "fingerprint_page": "https://www.bsi.bund.de/EN/Themen/Oeffentliche-Verwaltung/Elektronische-Identitaeten/Public-Key-Infrastrukturen/CSCA/Root_Cert_Germany/Zertifikate_der_CSCA-PKI.html",
+    "not_after": "2039-01-01T23:59:59+00:00",
+    "also_in_other_lists": [
+     "IT-MININT",
+     "NL-NPKD",
+     "SE-POLISEN"
+    ]
+   }
+  ],
+  "archive_sha256": "a0d2b448d8a2ef383c66991897c970ab2f0494173d33ef0d55195127dae08a6a",
+  "n_distinct_in_payload": 609
+ },
+ "NL-NPKD": {
+  "content_type": "signed_data",
+  "cms_version": "v3",
+  "econtent_type_oid": "2.23.136.1.1.2",
+  "ml_version": 0,
+  "n_certs_in_payload": 428,
+  "cms_embedded_certs": [
+   {
+    "subject": "Serial Number: 8, Common Name: Masterlist Signer NL, Organizational Unit: Kingdom of the Netherlands, Organization: Kingdom of the Netherlands, Country: NL",
+    "issuer": "Serial Number: 7, Common Name: CSCA NL, Organizational Unit: Kingdom of the Netherlands, Organization: Kingdom of the Netherlands, Country: NL",
+    "serial": "0x69005e1c",
+    "sha256": "ab43474afd498120299952560e3d9f075f5dc0d500f38a3734e632394f426506",
+    "sig": "RSA-PKCS1v1.5/sha256",
+    "key": "RSA 4096",
+    "not_before": "2024-09-10T14:47:37+00:00",
+    "not_after": "2037-06-30T00:00:00+00:00"
+   }
+  ],
+  "signers": [
+   {
+    "signer_subject": "Serial Number: 8, Common Name: Masterlist Signer NL, Organizational Unit: Kingdom of the Netherlands, Organization: Kingdom of the Netherlands, Country: NL",
+    "signer_issuer": "Serial Number: 7, Common Name: CSCA NL, Organizational Unit: Kingdom of the Netherlands, Organization: Kingdom of the Netherlands, Country: NL",
+    "signer_sha256": "ab43474afd498120299952560e3d9f075f5dc0d500f38a3734e632394f426506",
+    "signer_key": "RSA 4096",
+    "signer_valid": [
+     "2024-09-10T14:47:37+00:00",
+     "2037-06-30T00:00:00+00:00"
+    ],
+    "digest_alg": "sha256",
+    "signature_alg": "RSA-PKCS1v1.5/sha256",
+    "signing_time": "2026-11-09T10:50:48+00:00",
+    "digest_matches_content": true,
+    "cms_signature_valid": true,
+    "chain": [
+     {
+      "cert": "Serial Number: 8, Common Name: Masterlist Signer NL, Organizational Unit: Kingdom of the Netherlands, Organization: Kingdom of the Netherlands, Country: NL",
+      "verified_by": "Serial Number: 7, Common Name: CSCA NL, Organizational Unit: Kingdom of the Netherlands, Organization: Kingdom of the Netherlands, Country: NL",
+      "issuer_sha256": "411356d206b99da15efadf4b84149f8600ee6260c6727cd6bc230d6b6e151a24",
+      "issuer_is_trust_anchor": true,
+      "issuer_valid": [
+       "2024-06-21T00:00:00+00:00",
+       "2037-06-30T00:00:00+00:00"
+      ]
+     }
+    ],
+    "chain_to_trust_anchor": true
+   }
+  ],
+  "id": "NL-NPKD",
+  "label": "Dutch CSCA master list (signed 2026-11-09)",
+  "file": "nl/NL_MASTERLIST.mls",
+  "file_sha256": "8cdd0681753b73bde490960d7d7011f92375d58ae100f0ef12c23f1b5d38edab",
+  "file_bytes": 648527,
+  "url": "https://www.npkd.nl/files/ml/NL_MASTERLIST.mls",
+  "page": "https://www.npkd.nl/masterlist.html",
+  "terms": "CC BY 4.0 (https://www.npkd.nl/masterlist-terms-and-conditions.html); name npkd.nl and retrieval date when redistributing; signed objects unaltered",
+  "claimed_certs": 428,
+  "trust_anchors": [
+   {
+    "path": "nl/nl_selfsigned.cer",
+    "subject": "Serial Number: 7, Common Name: CSCA NL, Organizational Unit: Kingdom of the Netherlands, Organization: Kingdom of the Netherlands, Country: NL",
+    "sha256": "411356d206b99da15efadf4b84149f8600ee6260c6727cd6bc230d6b6e151a24",
+    "self_signed_valid": true,
+    "fingerprint_check": {
+     "sha256": {
+      "published": "411356d206b99da15efadf4b84149f8600ee6260c6727cd6bc230d6b6e151a24",
+      "computed": "411356d206b99da15efadf4b84149f8600ee6260c6727cd6bc230d6b6e151a24",
+      "match": true
+     }
+    },
+    "fingerprint_page": "https://www.npkd.nl/",
+    "not_after": "2037-06-30T00:00:00+00:00",
+    "also_in_other_lists": [
+     "DE-BSI",
+     "IT-MININT",
+     "SE-POLISEN"
+    ]
+   }
+  ],
+  "published_file_sha256": "8cdd0681753b73bde490960d7d7011f92375d58ae100f0ef12c23f1b5d38edab",
+  "published_file_sha256_match": true,
+  "n_distinct_in_payload": 428
+ },
+ "IT-MININT": {
+  "content_type": "signed_data",
+  "cms_version": "v3",
+  "econtent_type_oid": "2.23.136.1.1.2",
+  "ml_version": 0,
+  "n_certs_in_payload": 670,
+  "cms_embedded_certs": [
+   {
+    "subject": "Common Name: MasterListSigner, Serial Number: 004, Organizational Unit: National Electronic Center of Italian National Police, Organization: Ministry of Interior, Country: IT",
+    "issuer": "Common Name: Italian Country Signer CA, Organizational Unit: National Electronic Center of Italian National Police, Organization: Ministry of Interior, Country: IT",
+    "serial": "0x577b0917bc21fc61",
+    "sha256": "26594356b373511c7188d3e77fcb3b3037b85f3e37db7e33d1d6444d22fbbb65",
+    "sig": "RSASSA-PSS/sha512/MGF1-sha512/salt64",
+    "key": "RSA 2048",
+    "not_before": "2026-06-08T09:36:45+00:00",
+    "not_after": "2029-06-07T09:36:44+00:00"
+   }
+  ],
+  "signers": [
+   {
+    "signer_subject": "Common Name: MasterListSigner, Serial Number: 004, Organizational Unit: National Electronic Center of Italian National Police, Organization: Ministry of Interior, Country: IT",
+    "signer_issuer": "Common Name: Italian Country Signer CA, Organizational Unit: National Electronic Center of Italian National Police, Organization: Ministry of Interior, Country: IT",
+    "signer_sha256": "26594356b373511c7188d3e77fcb3b3037b85f3e37db7e33d1d6444d22fbbb65",
+    "signer_key": "RSA 2048",
+    "signer_valid": [
+     "2026-06-08T09:36:45+00:00",
+     "2029-06-07T09:36:44+00:00"
+    ],
+    "digest_alg": "sha512",
+    "signature_alg": "RSA-PSS/sha512/MGF1-sha512/salt64",
+    "signing_time": "2026-09-07T06:07:23+00:00",
+    "digest_matches_content": true,
+    "cms_signature_valid": true,
+    "chain": [
+     {
+      "cert": "Common Name: MasterListSigner, Serial Number: 004, Organizational Unit: National Electronic Center of Italian National Police, Organization: Ministry of Interior, Country: IT",
+      "verified_by": "Common Name: Italian Country Signer CA, Organizational Unit: National Electronic Center of Italian National Police, Organization: Ministry of Interior, Country: IT",
+      "issuer_sha256": "615bd40cd7bc63aeb572cf168ccb78162003b31cd98130dd71f7d2d69c83fa3a",
+      "issuer_is_trust_anchor": true,
+      "issuer_valid": [
+       "2024-04-17T09:13:22+00:00",
+       "2039-07-13T09:13:21+00:00"
+      ]
+     }
+    ],
+    "chain_to_trust_anchor": true
+   }
+  ],
+  "id": "IT-MININT",
+  "label": "Italian CSCA master list (file dated 2026-09-11)",
+  "file": "it/x/IT_MasterListCSCA.ml",
+  "file_sha256": "70eeab7edd6cd41d1109de5986746562d00c541e235a48b4959a758f5983814e",
+  "file_bytes": 1024451,
+  "url": "https://csca-ita.interno.gov.it/certificatiCSCA/IT_MasterListCSCA.zip",
+  "page": "https://csca-ita.interno.gov.it/html/csca.html",
+  "terms": "none stated on the page",
+  "claimed_certs": null,
+  "trust_anchors": [
+   {
+    "path": "it/CSCA05.cer",
+    "subject": "Common Name: Italian Country Signer CA, Organizational Unit: National Electronic Center of Italian National Police, Organization: Ministry of Interior, Country: IT",
+    "sha256": "615bd40cd7bc63aeb572cf168ccb78162003b31cd98130dd71f7d2d69c83fa3a",
+    "self_signed_valid": true,
+    "fingerprint_check": {
+     "sha1": {
+      "published": "e8e99576f6e770250b47c663d86e0a0285c9d263",
+      "computed": "e8e99576f6e770250b47c663d86e0a0285c9d263",
+      "match": true
+     }
+    },
+    "fingerprint_page": "https://csca-ita.interno.gov.it/html/csca.html",
+    "not_after": "2039-07-13T09:13:21+00:00",
+    "also_in_other_lists": [
+     "DE-BSI",
+     "NL-NPKD",
+     "SE-POLISEN"
+    ]
+   }
+  ],
+  "archive_sha256": "ac24e40f5595c43c0d3a685dcde033ea616a3c7e2feb37b3ae387c8948876e2b",
+  "n_distinct_in_payload": 670
+ },
+ "SE-POLISEN": {
+  "content_type": "signed_data",
+  "cms_version": "v3",
+  "econtent_type_oid": "2.23.136.1.1.2",
+  "ml_version": 0,
+  "n_certs_in_payload": 652,
+  "cms_embedded_certs": [
+   {
+    "subject": "Common Name: Swedish Master List Signer, Organization: Polismyndigheten, Country: SE",
+    "issuer": "Common Name: Swedish Country Signing CA v2, Organization: Polismyndigheten, Country: SE",
+    "serial": "0x2f1fe08e4839d54b",
+    "sha256": "56969ee2ae456a8b2def38c18017daf84dd18b4303fa87cef634164d57036088",
+    "sig": "ECDSA/sha256",
+    "key": "EC brainpoolP256r1",
+    "not_before": "2026-03-11T12:33:12+00:00",
+    "not_after": "2031-03-10T12:33:11+00:00"
+   },
+   {
+    "subject": "Common Name: Swedish Country Signing CA v2, Organization: Polismyndigheten, Country: SE",
+    "issuer": "Common Name: Swedish Country Signing CA v2, Organization: Polismyndigheten, Country: SE",
+    "serial": "0x737fed492f1edb7",
+    "sha256": "353bd3863bb526a3f8a0a36eade08365eccba03ff13a5f7ac8fac539a7db17ff",
+    "sig": "ECDSA/sha512",
+    "key": "EC brainpoolP512r1",
+    "not_before": "2024-11-05T08:58:26+00:00",
+    "not_after": "2038-11-02T08:58:25+00:00"
+   }
+  ],
+  "signers": [
+   {
+    "signer_subject": "Common Name: Swedish Master List Signer, Organization: Polismyndigheten, Country: SE",
+    "signer_issuer": "Common Name: Swedish Country Signing CA v2, Organization: Polismyndigheten, Country: SE",
+    "signer_sha256": "56969ee2ae456a8b2def38c18017daf84dd18b4303fa87cef634164d57036088",
+    "signer_key": "EC brainpoolP256r1",
+    "signer_valid": [
+     "2026-03-11T12:33:12+00:00",
+     "2031-03-10T12:33:11+00:00"
+    ],
+    "digest_alg": "sha256",
+    "signature_alg": "ECDSA/sha256",
+    "signing_time": "2026-09-29T08:09:10+00:00",
+    "digest_matches_content": true,
+    "cms_signature_valid": true,
+    "chain": [
+     {
+      "cert": "Common Name: Swedish Master List Signer, Organization: Polismyndigheten, Country: SE",
+      "verified_by": "Common Name: Swedish Country Signing CA v2, Organization: Polismyndigheten, Country: SE",
+      "issuer_sha256": "353bd3863bb526a3f8a0a36eade08365eccba03ff13a5f7ac8fac539a7db17ff",
+      "issuer_is_trust_anchor": true,
+      "issuer_valid": [
+       "2024-11-05T08:58:26+00:00",
+       "2038-11-02T08:58:25+00:00"
+      ]
+     }
+    ],
+    "chain_to_trust_anchor": true
+   }
+  ],
+  "id": "SE-POLISEN",
+  "label": "Swedish Police CSCA master list (file generated 2026-11-28)",
+  "file": "se/SWE.ml",
+  "file_sha256": "cc85877c7befbf542cd499045d6206af8e4cbdba9f917a0faedb763bd8100f40",
+  "file_bytes": 998968,
+  "url": "http://cert.polisen.se/CSCA/SWE.ml",
+  "page": "http://cert.polisen.se/CSCA/",
+  "terms": "none stated on the page",
+  "claimed_certs": null,
+  "trust_anchors": [
+   {
+    "path": "se/SE_CSCA_0737FED492F1EDB7.der",
+    "subject": "Common Name: Swedish Country Signing CA v2, Organization: Polismyndigheten, Country: SE",
+    "sha256": "353bd3863bb526a3f8a0a36eade08365eccba03ff13a5f7ac8fac539a7db17ff",
+    "self_signed_valid": true,
+    "fingerprint_check": {
+     "sha1": {
+      "published": "f7fd7b82d07b369f9732a636d727152ceb427fdb",
+      "computed": "f7fd7b82d07b369f9732a636d727152ceb427fdb",
+      "match": true
+     }
+    },
+    "fingerprint_page": "http://cert.polisen.se/CSCA/",
+    "not_after": "2038-11-02T08:58:25+00:00",
+    "also_in_other_lists": [
+     "DE-BSI",
+     "IT-MININT",
+     "NL-NPKD"
+    ]
+   }
+  ],
+  "published_file_sha1": "0386b9b0bd9176403fce0b2e4066b844606bf439",
+  "published_file_sha1_match": true,
+  "n_distinct_in_payload": 652
+ }
+}
