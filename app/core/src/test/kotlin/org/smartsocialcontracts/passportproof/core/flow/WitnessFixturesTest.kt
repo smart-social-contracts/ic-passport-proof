@@ -53,9 +53,8 @@ class WitnessFixturesTest {
         }
     }
 
-    private class Profile(val name: String, val dir: File, val manifest: Map<*, *>) {
-        fun file(name: String) = File(dir, "documents/$name".let { "../../../tools/synthetic-passport/$it" }).takeIf { it.isFile }
-    }
+    /** The registry's trust anchors in the fixtures' scenario, for other tests. */
+    fun anchorsForTests(): List<CscaEntry> = anchors
 
     private fun manifest(profile: String) = MiniJson.parse(File(fixtures, "$profile.json").readText()) as Map<*, *>
 

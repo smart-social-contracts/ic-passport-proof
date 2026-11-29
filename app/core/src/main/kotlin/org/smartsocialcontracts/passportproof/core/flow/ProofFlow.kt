@@ -57,11 +57,15 @@ class ProofFlow(
         val stored = store.load()?.takeIf { it.isFor(chip) }
         val opening = stored ?: DocumentOpening.from(chip, random)
 
+        // The tree is read now, not remembered from an earlier run or from this phone's own registration: a proof made
+        // against an old root would show that this document was registered at that time, and all its requests would carry
+        // the same root. The latest root is the one everyone else's proofs carry too.
         onEvent(FlowEvent.ReadingTree)
         var tree = Tree.download(registry, pageSize)
         var index = tree.indexOf(opening.leaf)
         if (index < 0) {
             register(chip, opening, onEvent)
+            // Registering takes a while and changes the tree: read it again before proving the request.
             tree = Tree.download(registry, pageSize)
             index = tree.indexOf(opening.leaf)
             if (index < 0) throw FlowException("The registry did not add the document. Try again.")

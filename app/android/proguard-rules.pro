@@ -15,3 +15,6 @@
 -keep class com.googlecode.tesseract.android.** { *; }
 -keep class com.googlecode.leptonica.android.** { *; }
 -dontwarn androidx.annotation.**
+
+# JNI finds a native method by its class and method name (prover/NativeProver.kt).
+-keepclasseswithmembernames class * { native <methods>; }

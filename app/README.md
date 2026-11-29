@@ -161,6 +161,14 @@ signature (the registry lists keys, not certificates; RSA exponents 65537 and 3 
 circuit that does not exist yet, or whose CSCA the registry does not list, is refused before any work, with the name of what
 is missing.
 
+**Two privacy rules** (from the circuit review), with tests in `PrivacyTest`. Every blinding value (`salt_1`, `salt_2`, the leaf
+salt) is a uniform element of the field from a `SecureRandom`, by rejection sampling: a salt that anyone can guess (a constant,
+or derived from the document) would let whoever has the document signer certificate or the chip data recompute the document's
+commitments and find it in the registry. The tests fail on a constant or repeated salt (checked by temporarily making
+`randomSalt` constant: four of them fail), on a salt shared between registrations, and on one equal to the document's own
+data. And a request proof uses the registry's latest root, read just before proving and again after a registration; nothing
+about a tree is kept between runs, so the root of the phone's own registration does not reappear in its requests.
+
 **Circuit files.** `circuits/scripts/build-app-assets <dir>` (nargo 1.0.0 and bb 5.2.1 from `circuits/TOOLCHAIN`) compiles every
 circuit twice from source and writes `<circuit id>.json` (what the prover reads) and `.vk`; the Gradle build takes the
 directory `app/circuit-assets` (or `-Pipp.circuitAssets=<dir>`), checks every file against the committed
