@@ -37,6 +37,14 @@ This product includes or adapts third-party work. Each item keeps its own licenc
   German (BSI), Italian (Ministry of the Interior), Dutch (npkd.nl, CC BY 4.0, see above) and Swedish (Police
   Authority) master lists, as tools/csca-update merged them on 28 Nov 2026. Used only to measure and test the
   registry; not affiliated with or endorsed by any of these publishers.
+- Tesseract 5.5.1 (Apache-2.0), Leptonica 1.85.0 (BSD-style), libjpeg v9f (IJG licence) and libpng 1.6.48 (libpng licence),
+  with the JNI glue and Java API of Tesseract4Android (https://github.com/adaptech-cz/Tesseract4Android, Apache-2.0,
+  Copyright Adaptech s.r.o.): built from source at commit 15c534717b1cb58261b58d4e4c1200c7f81f668c for the Android app's
+  MRZ camera reader. The MRZ language data (mrz.traineddata, tessdata_best) of DoubangoTelecom/tesseractMRZ
+  (https://github.com/DoubangoTelecom/tesseractMRZ, BSD 3-Clause, Copyright (c) 2019 DoubangoTelecom), commit
+  1e7adfecda5f3c9ae1fb12cf6b4b8c3958c63e46, sha256 e44f5b7a6bdd3f382ef3bfa84ee0057f5897946a84a094c26910e0a124f3a9bd.
+  The licence texts are in the app (app/android/src/main/assets/licenses). Not copied into the repository: fetched
+  and checked by app/tools/fetch-tesseract.sh.
 - The on-device prover (app/prover-native) is built from these sources and contains code from them; none is
   vendored in this repository. app/prover-native/sources.lock and Cargo.lock name every one with its commit or
   checksum.

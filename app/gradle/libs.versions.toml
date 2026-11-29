@@ -6,6 +6,7 @@ bouncycastle = "1.87"
 jmrtd = "0.8.10"
 scuba = "0.1.0"
 junit = "4.13.2"
+androidx-annotation = "1.3.0"
 
 [libraries]
 bouncycastle-bcprov = { module = "org.bouncycastle:bcprov-jdk18on", version.ref = "bouncycastle" }
@@ -14,8 +15,11 @@ jmrtd = { module = "org.jmrtd:jmrtd", version.ref = "jmrtd" }
 scuba-smartcards = { module = "net.sf.scuba:scuba-smartcards", version.ref = "scuba" }
 scuba-sc-android = { module = "net.sf.scuba:scuba-sc-android", version.ref = "scuba" }
 junit = { module = "junit:junit", version.ref = "junit" }
+# Annotations only, compile time only: Tesseract4Android's Java sources use them. Not in the APK.
+androidx-annotation = { module = "androidx.annotation:annotation", version.ref = "androidx-annotation" }
 
 [plugins]
+android-library = { id = "com.android.library", version.ref = "agp" }
 android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }

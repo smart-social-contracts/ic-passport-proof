@@ -1,2 +1,7 @@
 # Native libraries the APK may contain: one file name per line. Only libraries our pipeline builds from source (R12).
 libippprover.so
+# Tesseract and Leptonica for the MRZ camera, built from source by :tesseract (tools/fetch-tesseract.sh pins the sources)
+libjpeg.so
+libpngx.so
+libleptonica.so
+libtesseract.so
