@@ -33,7 +33,7 @@ against in [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md).
 | [circuits/](circuits/README.md) | Noir circuits (48: registration per algorithm, requests with and without AA), proven with Barretenberg 5.2.1 |
 | [canisters/](canisters/README.md) | The registry canister (Rust), which also verifies the proofs; PocketIC tests; `scripts/deploy-local.sh`, `scripts/deploy.sh` |
 | [app/](app/README.md) | The Android app (Kotlin, JMRTD), its IC client, and the on-device prover built from source ([app/prover-native](app/prover-native/README.md)) |
-| [crypto-py/](crypto-py/README.md) | Reference encodings (Poseidon2, trees, leaves, identifiers) shared by the registry and the tests |
+| [crypto-py/](crypto-py/README.md) | Reference encodings (Poseidon2, trees, leaves, identifiers): the values the canister, the app and the tests are held to |
 | [sdk/](sdk/README.md) | The requester side: a TypeScript client (`sdk/js`) and a web component for the QR code and status (`sdk/widget`); how to use them: [docs/INTEGRATING.md](docs/INTEGRATING.md) |
 | [tools/csca-update/](tools/csca-update/README.md) | Builds trust-anchor updates from official master lists, in CI |
 | [tools/synthetic-passport/](tools/synthetic-passport/) | Synthetic test passports for every supported algorithm family |
@@ -43,7 +43,7 @@ against in [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md).
 
 ## Try it
 
-- **The canisters, end to end with real proofs:** `canisters/sandbox.sh bash canisters/scripts/test.sh` (see
+- **The canister, end to end with real proofs:** `canisters/sandbox.sh bash canisters/scripts/test.sh` (see
   [canisters/README.md](canisters/README.md)).
 - **A local IC with the canister and synthetic trust anchors:** `canisters/scripts/deploy-local.sh`.
 - **Rebuild a release and compare it with the published APK:** `build/rebuild.sh <tag> [release.apk]`
