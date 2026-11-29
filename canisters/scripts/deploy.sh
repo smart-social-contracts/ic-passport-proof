@@ -8,7 +8,8 @@
 #                     allowlist and reads everything back. Then the one command is printed that the final
 #                     controller runs to remove the setup identity: its only signature.
 #   deploy.sh check   After that command: the final controller is the only controller, and the canister is still
-#                     what was set up. Then the deployment folder, with the setup identity's key, can be deleted.
+#                     what was set up (also: its trust-anchor root and the length of its change log are the ones
+#                     `setup` saw last). Then the deployment folder, with the setup identity's key, can be deleted.
 #
 # `setup` can be run again after an interruption: it finds the canister it created and does only what is missing.
 # It never reinstalls or upgrades, and it stops at the first thing that is not as expected.
@@ -21,7 +22,7 @@
 #                          registry, which takes requests from nobody until a controller calls add_requester
 #   IPP_DEPLOY_DIR         this deployment's folder: the setup identity, the canister id (default
 #                          $IPP_BUILD/deploy/<network>). Keep it until `check` has passed
-#   IPP_WASM               default $IPP_BUILD/wasm/ipp_registry.wasm (scripts/build.sh)
+#   IPP_WASM               default $IPP_BUILD/wasm/ipp_registry.wasm (scripts/build.sh). A plain .wasm only
 #   IPP_VK_DIR             default circuits/fixtures/vk: every <circuit_id>.vk in it is loaded
 #   IPP_TEST_MODE          1 installs a TEST-MODE registry (synthetic trust anchors, results marked "test"); default 0
 #   IPP_CANISTER_ID        use this canister instead of creating one: it must be empty and controlled by exactly the
@@ -46,12 +47,14 @@ NET="${IPP_NETWORK:-}"
 FINAL="${IPP_FINAL_CONTROLLER:-}"
 [ -n "$NET" ] || die "IPP_NETWORK is not set: ic, or the URL of a local IC's gateway"
 [ -n "$FINAL" ] || die "IPP_FINAL_CONTROLLER is not set: the principal that controls the canister in the end"
+[ "$FINAL" != 2vxsx-fae ] || die "IPP_FINAL_CONTROLLER is the anonymous principal: anyone could then control the canister"
 D="${IPP_DEPLOY_DIR:-$B/deploy/$(printf %s "$NET" | tr -c 'A-Za-z0-9.-' _)}"
 WASM="${IPP_WASM:-$B/wasm/ipp_registry.wasm}"
 VK_DIR="${IPP_VK_DIR:-$R/circuits/fixtures/vk}"
 PROPOSAL="${IPP_CSCA_PROPOSAL:-}"
 TEST_MODE=false
-[ "${IPP_TEST_MODE:-0}" = 1 ] && TEST_MODE=true
+ENVIRONMENT=production
+if [ "${IPP_TEST_MODE:-0}" = 1 ]; then TEST_MODE=true; ENVIRONMENT=test; fi
 read -r -a REQUESTERS <<< "$(printf %s "${IPP_REQUESTERS:-}" | tr ',' ' ')"
 command -v dfx >/dev/null || die "dfx is not on PATH (IPP_WITH_DFX=1 scripts/fetch-tools.sh fetches it)"
 command -v jq >/dev/null || die "jq is not on PATH"
@@ -73,7 +76,7 @@ dfx_q() { dfx "$@" 2>"$D/dfx.err" || { cat "$D/dfx.err" >&2; die "dfx $1 $2 fail
 setup_principal() { dfx_q identity get-principal --identity "$SETUP_NAME"; }
 # call <method> <candid argument file> : an update call by the setup identity; prints the reply as JSON
 call() { dfx_q canister call --network "$NET" --identity "$SETUP_NAME" --update --output json --argument-file "$2" "$CANISTER" "$1"; }
-# read <method> : a call without arguments. It is sent as an update, so that the answer is certified.
+# read_back <method> : a call without arguments. It is sent as an update, so that the answer is certified.
 read_back() { echo '()' > "$D/args/empty"; call "$1" "$D/args/empty"; }
 sha256_of() { sha256sum "$1" | cut -d' ' -f1; }
 # The hex of a blob in dfx's JSON output (a list of bytes); nothing for no input.
@@ -82,10 +85,30 @@ blob_literal() { od -An -v -tx1 "$1" | tr -d ' \n' | sed 's/../\\&/g'; }
 controllers() { dfx_q canister info --network "$NET" "$CANISTER" | sed -n 's/^Controllers: //p' | tr ' ' '\n' | sort | tr '\n' ' ' | sed 's/ $//'; }
 module_hash() { dfx_q canister info --network "$NET" "$CANISTER" | sed -n 's/^Module hash: \(0x\)\{0,1\}//p'; }
 sorted() { printf '%s\n' "$@" | sed '/^$/d' | sort | tr '\n' ' ' | sed 's/ $//'; }
+# The change log, which a new deployment fills with far fewer entries than one page holds.
+change_log() { echo '(0 : nat64, 1000 : nat32)' > "$D/args/log"; call change_log "$D/args/log"; }
+
+FAILED=0
+check() { if [ "$2" = "$3" ]; then echo "  ok   $1: $2"; else echo "  FAIL $1: is '$2', expected '$3'"; FAILED=1; fi; }
+# What the installed code says it is: the module that was built, a build that verifies proofs, in the wanted mode.
+check_build() {
+  local status version
+  status="$(read_back status)"
+  check "module hash" "$(module_hash)" "$WASM_SHA"
+  version="$(jq -r .version <<< "$status")"
+  case "$version" in
+    *mock*) echo "  FAIL version: $version is the test double that verifies no proof"; FAILED=1 ;;
+    *) echo "  ok   version: $version" ;;
+  esac
+  check "environment" "$(jq -r .environment <<< "$status")" "$ENVIRONMENT"
+  check "proofs are verified by" "$(jq -r .verifier <<< "$status")" "$CANISTER"
+}
 
 # ---- what is to be installed ----------------------------------------------------------------------------------------
 [ -f "$WASM" ] || die "$WASM not found: run scripts/build.sh"
-if grep -a -q 'mock-verifier: TEST DOUBLE' "$WASM"; then
+# Only a plain module is taken: its hash is what the IC reports, and the mark of the test double can be looked for.
+[ "$(head -c 4 "$WASM" | od -An -tx1 | tr -d ' \n')" = 0061736d ] || die "$WASM is not a plain wasm module (a compressed one is not taken: it could not be checked here)"
+if grep -a -q 'mock-verifier' "$WASM"; then
   die "$WASM is the test double that verifies no proof; deploy ipp_registry.wasm"
 fi
 WASM_SHA="$(sha256_of "$WASM")"
@@ -133,6 +156,10 @@ if [ "$COMMAND" = setup ]; then
   elif [ "$INSTALLED" != "$WASM_SHA" ]; then
     die "$CANISTER already holds another module ($INSTALLED); this script installs into an empty canister only"
   fi
+  # Before anything is loaded into it: is it the build, and in the mode, that was asked for?
+  step "what was installed"
+  check_build
+  [ "$FAILED" = 0 ] || die "the installed code is not what was to be installed: see FAIL above. Nothing was loaded into it."
 
   # ---- the verification keys --------------------------------------------------------------------------------------
   HAVE="$(read_back vkeys)"
@@ -148,10 +175,9 @@ if [ "$COMMAND" = setup ]; then
   done
 
   # ---- the trust anchors ------------------------------------------------------------------------------------------
-  echo '(0 : nat64, 1000 : nat32)' > "$D/args/log"
   for proposal in "${PROPOSALS[@]}"; do
     want="$(sha256_of "$proposal")"
-    applied="$(call change_log "$D/args/log" | jq -c '.[] | select(.kind == "csca_update") | .proposal_sha256' | while read -r b; do hex_of <<< "$b"; echo; done)"
+    applied="$(change_log | jq -c '.[] | select(.kind == "csca_update") | .proposal_sha256' | while read -r b; do hex_of <<< "$b"; echo; done)"
     if grep -qx "$want" <<< "$applied"; then continue; fi
     step "propose_update and apply_update: $(basename "$proposal")"
     # the proposal as a Candid text: it is ASCII, so only the backslash, the quote and the final newline are escaped
@@ -178,19 +204,7 @@ fi
 
 # ---- reading everything back ----------------------------------------------------------------------------------------
 step "reading back"
-FAILED=0
-check() { if [ "$2" = "$3" ]; then echo "  ok   $1: $2"; else echo "  FAIL $1: is '$2', expected '$3'"; FAILED=1; fi; }
-STATUS="$(read_back status)"
-ENVIRONMENT=production
-[ "$TEST_MODE" = true ] && ENVIRONMENT=test
-check "module hash" "$(module_hash)" "$WASM_SHA"
-VERSION="$(jq -r .version <<< "$STATUS")"
-case "$VERSION" in
-  *mock*) echo "  FAIL version: $VERSION is the test double that verifies no proof"; FAILED=1 ;;
-  *) echo "  ok   version: $VERSION" ;;
-esac
-check "environment" "$(jq -r .environment <<< "$STATUS")" "$ENVIRONMENT"
-check "proofs are verified by" "$(jq -r .verifier <<< "$STATUS")" "$CANISTER"
+check_build
 HAVE="$(read_back vkeys)"
 check "verification keys" "$(jq 'length' <<< "$HAVE")" "${#KEYS[@]}"
 for key in "${KEYS[@]}"; do
@@ -200,21 +214,30 @@ for key in "${KEYS[@]}"; do
 done
 CSCA_ROOT="$(read_back csca_root | hex_of)"
 check "csca_root" "$CSCA_ROOT" "${IPP_EXPECT_CSCA_ROOT:-$CSCA_ROOT}"
-ADDED="$(cat "${PROPOSALS[@]}" | grep -o '"der_b64"' | wc -l)"
+ANCHORS="$(read_back status | jq -r .trust_anchors)"
 if cat "${PROPOSALS[@]}" | grep -q '"cert_sha256"'; then
-  echo "  --   trust anchors: $(jq -r .trust_anchors <<< "$STATUS") (the proposals also remove certificates, so the number is not checked)"
+  echo "  --   trust anchors: $ANCHORS (the proposals also remove certificates, so the number is not checked)"
 else
-  check "trust anchors" "$(jq -r .trust_anchors <<< "$STATUS")" "$ADDED"
+  check "trust anchors" "$ANCHORS" "$(cat "${PROPOSALS[@]}" | grep -o '"der_b64"' | wc -l)"
 fi
 check "requesters" "$(sorted $(read_back requesters | jq -r '.[]'))" "$(sorted "${REQUESTERS[@]}")"
+LOG_LENGTH="$(change_log | jq 'length')"
+[ "$LOG_LENGTH" -lt 1000 ] || die "the change log has 1000 entries or more: this is not a canister this script has just set up"
 if [ "$COMMAND" = setup ]; then
   check "controllers" "$(controllers)" "$(sorted "$FINAL" "$SETUP")"
+  echo "  --   change log: $LOG_LENGTH entries"
 else
   check "controllers" "$(controllers)" "$FINAL"
+  # Nothing may have changed between the end of `setup` and the hand-over: not by the setup key, not by anyone.
+  [ -f "$D/set_up" ] || die "$D has no record of a finished setup: run setup first"
+  check "csca_root, as setup left it" "$CSCA_ROOT" "$(sed -n 1p "$D/set_up")"
+  check "change log entries, as setup left them" "$LOG_LENGTH" "$(sed -n 2p "$D/set_up")"
 fi
 [ "$FAILED" = 0 ] || die "the canister is not as it should be: see FAIL above. Nothing was undone."
 
 if [ "$COMMAND" = setup ]; then
+  # what `check` compares with, after the final controller's command
+  printf '%s\n%s\n' "$CSCA_ROOT" "$LOG_LENGTH" > "$D/set_up"
   cat <<EOF
 
 The canister is set up. The setup identity $SETUP is still a controller.
@@ -225,9 +248,17 @@ The final controller now runs this one command, with its own dfx identity (its o
 Then check and clean up:
 
   IPP_NETWORK=$NET IPP_FINAL_CONTROLLER=$FINAL ... $0 check     (with the same variables as for setup)
-  rm -rf $D
 EOF
 else
-  echo
-  echo "Done: $FINAL is the only controller of $CANISTER. The setup identity can do nothing any more: delete $D."
+  cat <<EOF
+
+Done: $FINAL is the only controller of $CANISTER. The setup identity can do nothing to it any more.
+The key of the setup identity $SETUP is in $D and goes with that folder.
+If cycles were sent to it (on the IC, to create the canister), what is left of them is lost with the key: look first,
+and move it if it is worth it:
+
+  DFX_CONFIG_ROOT=$D/dfx dfx cycles balance --network $NET --identity $SETUP_NAME
+
+Then: rm -rf $D
+EOF
 fi

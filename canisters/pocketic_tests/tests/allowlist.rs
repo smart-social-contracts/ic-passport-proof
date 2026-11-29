@@ -127,6 +127,63 @@ fn a_call_that_would_be_refused_is_dropped_at_the_door_and_costs_nothing() {
 }
 
 #[test]
+fn the_door_lets_in_only_what_a_method_would_act_on() {
+    // The canister pays for every ingress message it accepts, by the byte, so whatever a method would refuse without
+    // spending anything is turned away before: a reject with the reason, and no cycles.
+    let r = ready();
+    let (stranger, anyone) = (principal("stranger"), Principal::anonymous());
+    let refused = |who: Principal, method: &str, arg: Vec<u8>, reason: &str| {
+        r.env.pic.tick();
+        r.env.pic.tick();
+        let before = r.env.pic.cycle_balance(r.id);
+        let e = r.env.pic.update_call(r.id, who, method, arg).expect_err(method).reject_message;
+        assert!(e.contains(reason), "{method}: {e}");
+        assert_eq!(r.env.pic.cycle_balance(r.id), before, "{method} cost cycles");
+    };
+    let megabyte = "x".repeat(1_000_000);
+
+    // the controllers' methods, from anyone else, whatever the size
+    for who in [stranger, r.requester, anyone] {
+        refused(who, "propose_update", encode_one(megabyte.clone()).unwrap(), "not authorised");
+        refused(who, "apply_update", encode_one(1u64).unwrap(), "not authorised");
+        refused(who, "add_requester", encode_one(who).unwrap(), "not authorised");
+        refused(who, "remove_requester", encode_one(r.requester).unwrap(), "not authorised");
+        refused(who, "set_vk", candid::encode_args(("c", ByteBuf::from(vec![0; 2000]), Flavour::Zk)).unwrap(), "not authorised");
+        refused(who, "remove_vk", encode_one("c").unwrap(), "not authorised");
+        refused(who, "verify", candid::encode_args(("c", ByteBuf::from(vec![0; 9000]), ByteBuf::new())).unwrap(), "not authorised");
+    }
+    assert_eq!(kinds(&r), ["init", "requester_add", "propose", "csca_update"], "nothing was changed or logged");
+
+    // a method that does not exist, and a query with more than it can need
+    refused(anyone, "no_such_method", encode_one(megabyte.clone()).unwrap(), "has no method");
+    refused(anyone, "vk", encode_one(megabyte.clone()).unwrap(), "at most 1024");
+    refused(anyone, "request_info", candid::encode_args((1u64, megabyte.clone())).unwrap(), "at most 1024");
+
+    // a proof that its method would not verify: for no request, not decodable, too large, or for an answered request
+    let rid = r.create("vote", 0, 0, 600).unwrap();
+    let proof = request_proof(&r.inputs(rid, nul("door"), 0, None));
+    refused(anyone, "submit_proof", candid::encode_args((rid ^ 1, proof.clone())).unwrap(), "unknown request");
+    refused(anyone, "submit_proof", encode_one(megabyte.clone()).unwrap(), "at most");
+    refused(anyone, "submit_proof", encode_one("not a proof").unwrap(), "do not decode");
+    refused(anyone, "register_document", candid::encode_args((rid, megabyte.clone())).unwrap(), "at most");
+    refused(anyone, "register_document", candid::encode_args((rid, vec![proof.clone()])).unwrap(), "takes 3 proofs");
+    let mut wrong_date = r.inputs(rid, nul("door"), 0, None);
+    wrong_date.current_date = 20200101;
+    refused(anyone, "submit_proof", candid::encode_args((rid, request_proof(&wrong_date))).unwrap(), "current_date");
+    assert_eq!((r.info(rid).attempts, calls_of(&r, "submit_proof")), (0, 0));
+    r.submit(rid, proof.clone()).unwrap();
+    refused(anyone, "submit_proof", candid::encode_args((rid, proof)).unwrap(), "already been answered");
+
+    // what the door lets in is unchanged: a query as a replicated call (the app reads request_info that way), and
+    // every call of a controller
+    let info: Option<RequestInfo> = r.env.update(r.id, anyone, "request_info", (rid,)).unwrap();
+    assert_eq!(info.unwrap().status, RequestStatus::Verified);
+    let listed: Vec<Principal> = r.env.update(r.id, stranger, "requesters", ()).unwrap();
+    assert_eq!(listed, vec![r.requester]);
+    r.add_requester(r.env.controller, stranger).unwrap();
+}
+
+#[test]
 fn registration_needs_an_open_request_of_an_allowed_requester() {
     let r = ready();
     let leaf = |n: &str| r.registration(word_from_seed(n));

@@ -2,7 +2,8 @@
 //! state and a [`Ctx`] (the time, the caller), so that they run in host tests as they run in the canister.
 //!
 //! A proof is verified inside the call, between a `check_*` and a `finish_*`:
-//! `check_*` only reads and refuses everything that needs no verification; lib.rs then runs the verifier; `finish_*`
+//! `check_*` only reads and refuses everything that needs no verification (so `inspect_message` runs it too, to turn
+//! such a call away before it costs anything: door.rs); lib.rs then runs the verifier; `finish_*`
 //! records the outcome. A refusal returns `Err` and has changed nothing, except that what the verifier rejected is
 //! counted: as an attempt of the request, or as one of its registrations and against the bucket of failed ones.
 use candid::Principal;
@@ -196,7 +197,7 @@ pub fn requesters(s: &State) -> Vec<Principal> {
     s.requesters.iter().map(|e| *e.key()).collect()
 }
 
-/// Refuses unless `caller` may create requests. Only reads, so inspect_message uses it too.
+/// Refuses unless `caller` may create requests.
 pub fn check_requester(s: &State, caller: &Principal) -> ApiResult<()> {
     if *caller == Principal::anonymous() {
         return Err("the anonymous principal cannot create requests".into());
@@ -581,7 +582,7 @@ fn charge(s: &mut State, now: u64, tokens: i64) {
 }
 
 /// The request a registration is for. It must be open, belong to a requester that is still allowed, and have
-/// registrations left. Only reads, so inspect_message uses it too.
+/// registrations left.
 pub fn check_registration_request(s: &State, now: u64, id: u64) -> ApiResult<Request> {
     let r = stored_request(s, id).ok_or("unknown request")?;
     let status = status_of(s, id, &r, now);

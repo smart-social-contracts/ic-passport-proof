@@ -72,8 +72,9 @@ rules, which were 2,700 lines of Python with 102 host tests, had to be ported (b
 - **`Verifying` is never observed**, and `status().verifier` is the registry's own id. Both stay in the interface so
   that clients written for two canisters still decode the answers.
 - **A trap during verification undoes the whole call**, the counted attempt included. With two canisters a trap of
-  the verifier counted as an attempt. The verifier returns errors for malformed proofs (tested by changing every word
-  of a valid proof); the residual risk is in docs/THREAT_MODEL.md, T8.
+  the verifier counted as an attempt. So if a proof existed that makes the verifier trap, sending it would be free
+  and unlimited for any open request. The verifier returns errors for malformed proofs (tested by changing every word
+  of a valid proof), and no such proof is known; the residual risk is in docs/THREAT_MODEL.md, T8.
 - **Poseidon2's permutation is Noir's code, copied, not Noir's crate.** The crate (`bn254_blackbox_solver` 1.0.0, the
   one nargo 1.0.0 uses) cannot be linked into a canister: through the ECDSA curves of the ACVM it depends on, it
   brings `getrandom`'s browser backend, whose wasm-bindgen imports the IC refuses at install, and over a hundred

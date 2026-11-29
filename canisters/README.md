@@ -11,6 +11,7 @@ two canisters, a registry in Basilisk (Python) and a verifier in Rust;
 |---|---|
 | `lib.rs` | the Candid interface and the glue to the IC |
 | `rules.rs`, `anchors.rs` | the rules: requests, proofs, registrations, who may ask; trust anchors |
+| `door.rs` | which ingress calls are let in at all (`inspect_message`) |
 | `state.rs` | all state, in stable memory, with the memory layout |
 | `verifier.rs` | verification keys and proof verification (zkVerify's `ultrahonk-no-std`) |
 | `crypto/` | the encodings shared with the circuits: Poseidon2, the trees, the CSCA leaf, the request identifiers |
@@ -25,7 +26,8 @@ ones and 68 proposals, recorded before it was removed). The Poseidon2 permutatio
 
 `pocketic_tests/` holds the PocketIC tests. The tests of the rules need proofs for any public inputs, so they run
 against a second build of the same code, `ipp_registry_mock_verifier.wasm` (cargo feature `mock-verifier`): a test
-double that accepts a sha256 commitment instead of a proof. It is never deployed: its `status` says so, and
+double that accepts a sha256 commitment instead of a proof. It is never deployed, and it cannot run as a production
+registry: outside test mode it traps at install and at upgrade. Its `status` says what it is, and
 `scripts/deploy.sh` refuses it.
 
 ## API ([registry/registry.did](registry/registry.did), protocol section 8)
@@ -44,11 +46,22 @@ writing `requesters = vec {}`). Controllers change the list; every change is an 
 - A removed requester's open requests stay stored and readable, but nothing that spends cycles goes through for them
   any more: `register_document` and `submit_proof` refuse them. What was answered stays readable to its requester.
   Adding the principal again revives them.
-- `inspect_message` drops an ingress call to `create_request` from a principal that is not listed, and one to
-  `register_document` for a request that would refuse it (unknown, not open, requester no longer listed, or its three
-  registrations used), before the call runs: it costs the registry no cycles and the caller sees the reason. This is an
-  optimisation, not the check: the IC does not run it for calls from other canisters, and the methods check everything
-  again. It only drops a call it understood, so a call it cannot read goes on to the method.
+- **The door** (`inspect_message`, [registry/src/door.rs](registry/src/door.rs)). The IC charges a canister for
+  every ingress message it accepts, by the byte, whatever the method then answers. So an ingress call is let in only
+  if its method would act on it:
+  - the controllers' methods (`propose_update`, `apply_update`, `add_requester`, `remove_requester`, `set_vk`,
+    `remove_vk`, `verify`) only from a controller;
+  - `create_request` only from a listed requester;
+  - `submit_proof` and `register_document` only if they pass every check that needs no verification, and are no
+    larger than the largest proofs. A proof for an unknown, answered, failed or expired request, with other values
+    than the request's, or a registration for a request whose three are used, does not get in;
+  - a query sent as a replicated call, for a certified answer (the app reads `request_info` that way), with at most
+    1 KiB of arguments;
+  - no other method name.
+
+  A call that is turned away costs the registry no cycles, and the caller gets the reason as a reject of the call
+  instead of an `Err`. This is an optimisation, not the check: the IC does not run it for calls from other canisters,
+  and the methods check everything again.
 
 **Requests** (the app calls as anonymous)
 
@@ -203,7 +216,9 @@ canisters/sandbox.sh bash scripts/deploy.sh setup
    (`IPP_CYCLES`): the first run shows the setup principal and stops at the creation; send that principal the cycles
    and run `setup` again. Or create an empty canister with both controllers yourself and name it in `IPP_CANISTER_ID`.
 3. **The wasm** is installed with `record { test_mode = false; requesters = vec { ... } }` (`IPP_TEST_MODE=1` for a
-   test-mode registry, which accepts synthetic trust anchors and marks its results `test`).
+   test-mode registry, which accepts synthetic trust anchors and marks its results `test`). Only a plain `.wasm` is
+   taken. Right after the install, before anything is loaded, `status` is read: the module hash is the file's, it is
+   not the test double, and the mode is the one asked for.
 4. **Every key** of `circuits/fixtures/vk/` is stored with `set_vk(circuit_id, vk, variant { zk })` (the file name
    without `.vk` is the `circuit_id`), also those of circuits no one uses yet.
 5. **The trust anchors**: for each `proposal-*.json` in name order, `propose_update(text)` and `apply_update(id)`.
@@ -219,8 +234,10 @@ canisters/sandbox.sh bash scripts/deploy.sh setup
    one call). `--remove-controller` would be two, because dfx first asks for the current controllers. If the network
    does not answer the call within a few seconds, dfx asks again for its result, and each of those requests is signed
    too.
-9. `deploy.sh check`, with the same variables: the final controller is the only controller, and everything of step 7
-   still holds. Then delete the deployment folder, which holds the setup identity's key.
+9. `deploy.sh check`, with the same variables: the final controller is the only controller, everything of step 7
+   still holds, and `csca_root` and the number of change-log entries are what `setup` saw last, so nothing was changed
+   in between. Then delete the deployment folder, which holds the setup identity's key (if cycles are left on that
+   identity, `check` says how to look: they go with the key).
 
 `setup` can be run again after an interruption: it finds its canister and does only what is missing. It never
 reinstalls or upgrades. Afterwards give the canister id to the app build
@@ -256,15 +273,18 @@ counter 1) or of one verification. Cycles are the drop in the canister's balance
 | `submit_proof`, `request_aa_rsa` | 217M | **0.24B** | $0.0003 | 0.30B |
 | `create_request` (incl. `raw_rand`) | 2.1M | 14M | $0.00002 | 48M |
 | `request_info` as a replicated call | – | 7.5M | $0.00001 | 16M |
-| an update call that is refused at once | – | 7.2M | $0.00001 | |
+| an update call that its method refuses at once | – | 7.2M | $0.00001 | |
+| a call that is turned away at the door, of any size | – | 0 | | 0.21B per 100 KB |
 | `propose_update`, 150 real CSCA certificates (326 KB) | 0.88B | 1.53B | $0.0021 | 12.7B |
 | `apply_update` of those, tree of 150 leaves | 0.20B | 0.21B | $0.0003 | 1.5B |
 
 - The three verifications are 94% of a registration, and one is nearly all of a request. What is left of a
   registration is about 40M instructions: the 50 or so Poseidon2 hashes of appending a leaf and computing the root,
   about 0.9M each (8M in CPython on Wasm).
-- A large argument costs by itself: 0.65B of the 1.53B of that `propose_update` is the ingress fee for its 326 KB. A
-  call that is refused at once still pays it (measured: 0.21B for a 100 KB argument).
+- A large argument costs by itself: 0.65B of the 1.53B of that `propose_update` is the ingress fee for its 326 KB.
+  That fee is charged for every ingress message the canister accepts, which is why the door turns away what no method
+  would act on: a stranger's 100 KB `propose_update` cost 0.21B cycles while only the method refused it, and costs
+  nothing now. A replayed proof and a second registration of the same leaf cost nothing either.
 - The full bootstrap (697 certificates, 1.5 MB) goes in 5 parts of at most 150. By the numbers above that is about
   10B cycles, ≈ $0.014, once (the whole was applied to a local IC with `deploy.sh`, but its cycles were not measured).
 - The wasm is 3.3 MB (the two canisters were 6.0 MB and 2.6 MB).
@@ -294,13 +314,15 @@ counter 1) or of one verification. Cycles are the drop in the canister's balance
 - **Results** stay readable for 30 days after a request expires; then the request and its result are deleted (a few
   per `create_request`). Nullifiers are kept for ever.
 - **A trap during verification.** `submit_proof` and `register_document` are one message each, so a trap undoes the
-  whole call: the attempt, or the registration and its tokens, are not counted, while the instructions up to the trap
-  are paid. A proof that made the verifier trap could therefore be sent again and again for one request. The verifier
-  returns an error for every malformed proof we know of (a test changes every word of a valid proof in five ways and
-  cuts and extends it: all are rejected, none traps), and the damage is bounded like garbage with fresh request ids
-  is: by what a listed requester can cause. With two canisters a trap of the verifier counted as an attempt.
-- **Ingress bytes are paid before any check.** The IC charges the canister for the bytes of every ingress message it
-  accepts, also when the method then refuses the caller: a stranger's `propose_update` with 100 KB cost 0.21B cycles
-  in the test, so the 2 MB an ingress message may have cost about 4B. `inspect_message` drops only the two calls named
-  above. Dropping calls of non-controllers to the controllers' methods, and oversized arguments to the anonymous
-  ones, would close this; it is not done here (it was the same with two canisters).
+  whole call: the attempt is not counted, nor the registration, and the bucket is not charged, while the canister
+  pays the instructions up to the trap (at most a verification, about 0.25B cycles). **If a proof existed that makes
+  the verifier trap, sending it would be free and unlimited**: anyone who sees the id of an open request (it is in
+  the QR code) could send it again and again until the request expires, up to 24 hours later, and none of the limits
+  above would count it. We believe there is no such proof: the verifier crate reads a proof as fixed-size words after
+  checking its length and returns an error for whatever is malformed (its remaining `expect`s follow those checks or
+  are on its own constants), and a test changes every word of a valid proof in five ways and cuts and extends it: all
+  are rejected, none traps. That is evidence, not a proof. With two canisters a trap of the verifier counted as an
+  attempt.
+- **What anyone can still make the canister pay.** A call that the door lets in costs about 7M cycles even if it does
+  nothing: a query sent as a replicated call, which the app needs for `request_info`. Nothing limits those but the
+  network.

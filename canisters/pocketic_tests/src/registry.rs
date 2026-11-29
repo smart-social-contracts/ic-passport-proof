@@ -177,7 +177,9 @@ pub fn hex(s: &str) -> Vec<u8> {
     (0..s.len()).step_by(2).map(|i| u8::from_str_radix(&s[i..i + 2], 16).unwrap()).collect()
 }
 
-/// A registry (test mode or not) built with the mock verifier. `requester` is the one principal it allows to ask.
+/// A registry and the one principal it allows to ask. In test mode it is the build with the mock verifier, so the
+/// tests can make "proofs" for any public inputs. That build refuses to run outside test mode, so a production-mode
+/// registry is the real canister (its tests need no proof).
 pub struct Reg {
     pub env: Env,
     pub id: Principal,
@@ -199,16 +201,20 @@ impl Reg {
     fn install(test_mode: bool, requesters: Vec<Principal>) -> Self {
         let env = Env::new();
         let arg = encode_one(InitArgs { test_mode, requesters }).unwrap();
-        let id = env.install(wasm("IPP_REGISTRY_MOCK_WASM"), arg);
+        let id = env.install(wasm(if test_mode { "IPP_REGISTRY_MOCK_WASM" } else { "IPP_REGISTRY_WASM" }), arg);
         Reg { env, id, verifier: id, requester: crate::principal("ipp-test-requester") }
     }
 
+    // A call the registry will refuse may be turned away at the door (inspect_message), which is a reject of the
+    // ingress message, or by the method, which answers Err. Both are a refusal with the reason in the text, and the
+    // helpers below fold them into Err, so the tests state what the API promises, not how a build reaches it.
+
     pub fn propose(&self, sender: Principal, text: &str) -> ApiResult<u64> {
-        self.env.update(self.id, sender, "propose_update", (text.to_string(),)).unwrap()
+        self.env.update(self.id, sender, "propose_update", (text.to_string(),)).unwrap_or_else(Err)
     }
 
     pub fn apply(&self, sender: Principal, pid: u64) -> ApiResult<LogEntry> {
-        self.env.update(self.id, sender, "apply_update", (pid,)).unwrap()
+        self.env.update(self.id, sender, "apply_update", (pid,)).unwrap_or_else(Err)
     }
 
     pub fn add_anchor(&self, fixture_name: &str) -> LogEntry {
@@ -236,8 +242,6 @@ impl Reg {
             min_age,
             expires_at_ns: self.env.now_ns() + ttl_secs * 1_000_000_000,
         };
-        // A caller the registry will refuse may be turned away at the door (inspect_message), which is a reject of the
-        // ingress message, or by the method, which answers Err. Both are a refusal with the reason in the text.
         self.env.update(self.id, who, "create_request", (spec,)).unwrap_or_else(Err)
     }
 
@@ -275,7 +279,6 @@ impl Reg {
     }
 
     pub fn register_for(&self, rid: u64, proofs: Vec<Proof>) -> ApiResult<LeafInfo> {
-        // as for create_request, a refusal at the door counts as an Err
         self.env.update(self.id, Principal::anonymous(), "register_document", (rid, proofs)).unwrap_or_else(Err)
     }
 
@@ -284,11 +287,11 @@ impl Reg {
     }
 
     pub fn add_requester(&self, sender: Principal, who: Principal) -> ApiResult<LogEntry> {
-        self.env.update(self.id, sender, "add_requester", (who,)).unwrap()
+        self.env.update(self.id, sender, "add_requester", (who,)).unwrap_or_else(Err)
     }
 
     pub fn remove_requester(&self, sender: Principal, who: Principal) -> ApiResult<LogEntry> {
-        self.env.update(self.id, sender, "remove_requester", (who,)).unwrap()
+        self.env.update(self.id, sender, "remove_requester", (who,)).unwrap_or_else(Err)
     }
 
     /// Request-circuit inputs for request `rid` against the current tree root, as an honest prover would make them.
@@ -309,7 +312,7 @@ impl Reg {
     }
 
     pub fn submit(&self, rid: u64, proof: Proof) -> ApiResult<Verified> {
-        self.env.update(self.id, Principal::anonymous(), "submit_proof", (rid, proof)).unwrap()
+        self.env.update(self.id, Principal::anonymous(), "submit_proof", (rid, proof)).unwrap_or_else(Err)
     }
 
     /// How many proofs were verified (the `verify` row of `metrics`).

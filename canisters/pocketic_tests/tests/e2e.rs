@@ -92,7 +92,16 @@ impl E2e {
     fn submit(&self, rid: u64, proof: &Proof, label: &str) -> ApiResult<Verified> {
         let (res, cycles) = self.env.update_measured::<_, ApiResult<Verified>>(
             self.registry, Principal::anonymous(), "submit_proof", (rid, proof.clone()), &[self.registry]);
-        let res = res.unwrap();
+        // a proof the registry will not verify is turned away at the door: a reject, which costs the registry nothing
+        let res = match res {
+            Ok(answer) => answer,
+            Err(reject) => {
+                assert_eq!(cycles[0], 0, "{label}");
+                record_measurement(json!({"canister": "registry", "call": "submit_proof refused at the door",
+                    "case": label, "cycles": cycles[0].to_string()}));
+                return Err(reject);
+            }
+        };
         if res.is_ok() {
             record_measurement(json!({"canister": "registry", "call": "submit_proof (real proof)",
                 "case": label, "circuit": proof.circuit_id, "proof_bytes": proof.proof.len(),
@@ -108,21 +117,23 @@ fn metric(env: &Env, registry: Principal, method: &str) -> Metric {
     ms.into_iter().find(|m| m.method == method).unwrap_or_else(|| panic!("no metric for {method}"))
 }
 
-/// What a call costs before it does anything: an update that is refused at once (a stranger's `remove_vk`), the
-/// same for a replicated query, and a refused update with a large argument (the canister pays for the bytes of an
-/// ingress message it accepts, whatever the method then says). The measured calls of this test carry this overhead.
+/// What a call costs before it does anything: an update that its method refuses at once (a controller's `remove_vk`
+/// of a key that is not there), and a replicated query. The measured calls of this test carry this overhead too.
+/// And what a call costs that is turned away at the door: nothing, whatever its size. (The canister pays for the bytes
+/// of every ingress message it accepts: before the door refused strangers, this 100 KB call cost 0.21B cycles.)
 fn record_empty_call(env: &Env, registry: Principal) {
     let stranger = principal("e2e-stranger");
     let (res, cycles) =
-        env.update_measured::<_, UnitResult>(registry, stranger, "remove_vk", ("none".to_string(),), &[registry]);
-    assert!(res.unwrap().unwrap_err().contains("not authorised"));
-    record_measurement(json!({"canister": "registry", "call": "empty update (refused remove_vk)", "cycles": cycles[0].to_string()}));
+        env.update_measured::<_, UnitResult>(registry, env.controller, "remove_vk", ("none".to_string(),), &[registry]);
+    assert!(res.unwrap().unwrap_err().contains("unknown circuit_id"));
+    record_measurement(json!({"canister": "registry", "call": "empty update (remove_vk of no key)", "cycles": cycles[0].to_string()}));
     let (_, cycles) = env.update_measured::<_, Vec<Principal>>(registry, stranger, "requesters", (), &[registry]);
     record_measurement(json!({"canister": "registry", "call": "empty replicated query (requesters)", "cycles": cycles[0].to_string()}));
     let (res, cycles) =
         env.update_measured::<_, ApiResult<u64>>(registry, stranger, "propose_update", ("x".repeat(100_000),), &[registry]);
-    assert!(res.unwrap().unwrap_err().contains("not authorised"));
-    record_measurement(json!({"canister": "registry", "call": "refused update with a 100 KB argument (propose_update)",
+    assert!(res.unwrap_err().contains("not authorised"));
+    assert_eq!(cycles[0], 0, "a call that is turned away at the door costs nothing");
+    record_measurement(json!({"canister": "registry", "call": "propose_update with 100 KB by a stranger, refused at the door",
         "cycles": cycles[0].to_string()}));
 }
 
@@ -187,9 +198,13 @@ fn real_proofs_end_to_end() {
         record_measurement(json!({"canister": "registry", "call": "register_document (real proofs)",
             "profile": profile, "instructions": metric(&env, registry, "register_document").last_instructions,
             "cycles": cycles[0].to_string()}));
-        let again: ApiResult<LeafInfo> =
-            env.update(registry, Principal::anonymous(), "register_document", (rid, proofs)).unwrap();
+        // the second registration of the same leaf is turned away at the door, which costs the registry nothing
+        let (again, cycles) = env.update_measured::<_, ApiResult<LeafInfo>>(
+            registry, Principal::anonymous(), "register_document", (rid, proofs), &[registry]);
         assert!(again.unwrap_err().contains("already in the document tree"), "{profile}");
+        assert_eq!(cycles[0], 0, "{profile}");
+        record_measurement(json!({"canister": "registry", "call": "register_document refused at the door (leaf already in the tree)",
+            "profile": profile, "cycles": cycles[0].to_string()}));
     }
 
     let prover = std::env::var("IPP_REQUEST_PROVER").map(PathBuf::from)

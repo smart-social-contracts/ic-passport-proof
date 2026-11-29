@@ -19,6 +19,7 @@ pub mod anchors;
 pub mod crypto;
 pub mod dates;
 pub mod der;
+pub mod door;
 pub mod proposals;
 pub mod rules;
 pub mod state;
@@ -63,8 +64,17 @@ fn verify_and_count(circuit_id: &str, proof: &[u8], public_inputs: &[u8]) -> Res
 
 // ---- lifecycle ---------------------------------------------------------------------------------------------------
 
+/// The `mock-verifier` build is a test double that verifies no proof. It runs in test mode only, where every result
+/// is marked "test": installed or upgraded as a production registry it traps, so it can never answer as one.
+fn refuse_the_test_double_in_production(test_mode: bool) {
+    if cfg!(feature = "mock-verifier") && !test_mode {
+        ic_cdk::trap("this is the mock-verifier build, a test double that verifies no proof: it runs in test mode only");
+    }
+}
+
 #[ic_cdk::init]
 fn init(args: InitArgs) {
+    refuse_the_test_double_in_production(args.test_mode);
     if let Err(reason) = change(|s| rules::install(s, &ctx(), &args)) {
         ic_cdk::trap(&reason);
     }
@@ -72,28 +82,18 @@ fn init(args: InitArgs) {
 
 #[ic_cdk::post_upgrade]
 fn post_upgrade() {
+    refuse_the_test_double_in_production(read(State::test_mode));
     change(|s| rules::upgraded(s, &ctx()));
 }
 
-/// The first argument of a call, if it is a nat64; None for anything else. inspect_message only ever drops a call it
-/// has understood.
-fn first_nat64_arg(arg: &[u8]) -> Option<u64> {
-    candid::de::IDLDeserialize::new(arg).ok()?.get_value::<u64>().ok()
-}
-
-/// Drops an ingress call that the method would refuse, before it runs, so that it costs no cycles. This is only an
-/// optimisation: the IC does not run it for calls from other canisters, and the methods check everything again.
+/// Lets an ingress call in only if door.rs says so: a call that is dropped here costs the canister nothing, and the
+/// caller sees the reason.
 #[ic_cdk::inspect_message]
 fn inspect_message() {
-    let refusal = match ic_cdk::api::msg_method_name().as_str() {
-        "create_request" => read(|s| rules::check_requester(s, &msg_caller())).err(),
-        "register_document" => first_nat64_arg(&ic_cdk::api::msg_arg_data())
-            .and_then(|id| read(|s| rules::check_registration_request(s, time(), id)).err()),
-        _ => None,
-    };
-    match refusal {
-        Some(reason) => ic_cdk::trap(&reason),
-        None => ic_cdk::api::accept_message(),
+    let (method, arg) = (ic_cdk::api::msg_method_name(), ic_cdk::api::msg_arg_data());
+    match read(|s| door::inspect(s, &ctx(), &method, &arg)) {
+        Ok(()) => ic_cdk::api::accept_message(),
+        Err(reason) => ic_cdk::trap(&reason),
     }
 }
 
@@ -312,18 +312,5 @@ mod tests {
         let exported = super::__export_service();
         service_equal(CandidSource::Text(&exported), CandidSource::File(&path))
             .unwrap_or_else(|e| panic!("registry.did and the code differ: {e}\nthe code exports:\n{exported}"));
-    }
-
-    #[test]
-    fn a_request_id_is_read_from_the_arguments_of_register_document() {
-        let proofs: Vec<super::Proof> = vec![];
-        let arg = candid::encode_args((1_234_567u64, proofs)).unwrap();
-        assert_eq!(super::first_nat64_arg(&arg), Some(1_234_567));
-        assert_eq!(super::first_nat64_arg(&candid::encode_args((5u64,)).unwrap()), Some(5));
-        // anything else is not read, so the call goes on to the method
-        for arg in [candid::encode_args(("text",)).unwrap(), candid::encode_args(()).unwrap(), b"DIDL".to_vec(), vec![]] {
-            assert_eq!(super::first_nat64_arg(&arg), None);
-        }
-        assert_eq!(super::first_nat64_arg(&candid::encode_args((candid::Nat::from(5u8),)).unwrap()), None);
     }
 }

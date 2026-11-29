@@ -223,10 +223,14 @@ lists. Without this anyone could make requests and registrations until the cycle
   request could otherwise run for up to 24 hours. The answered requests and their results are untouched, and the
   requester still reads them. Adding the principal again makes its open requests work again. (The alternative, ending
   those requests, would need an index of requests by requester that the registry does not keep.)
-- **`inspect_message`.** An ingress call to `create_request` from a principal that is not listed, or to
-  `register_document` for a request that would refuse it, is rejected before it runs, so it costs no cycles and the
-  caller gets the reason. It is only an optimisation: the IC does not run it for calls from other canisters, and the
-  methods check the same rules. It never drops a call it could not read. `submit_proof` is not inspected.
+- **`inspect_message`.** The IC charges a canister for every ingress message it accepts, by the byte, whatever the
+  method then answers. So an ingress call is let in only if its method would act on it: a controllers' method only
+  from a controller; `create_request` only from a listed requester; `submit_proof` and `register_document` only if
+  they pass every check of sections 5 and 6 that needs no verification, and are no larger than the largest proofs; a
+  query sent as a replicated call (the phone reads `request_info` that way) with at most 1 KiB of arguments; no other
+  method name. A call that is turned away costs no cycles, and the caller gets the reason as a reject instead of an
+  `Err`: a client must treat both as a refusal. It is only an optimisation: the IC does not run it for calls from
+  other canisters, and the methods check the same rules.
 
 ## 9. Request delivery to the phone
 

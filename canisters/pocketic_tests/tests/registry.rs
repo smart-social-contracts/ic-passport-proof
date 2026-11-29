@@ -422,3 +422,35 @@ fn upgrade_keeps_state() {
     assert!(r.submit(again, request_proof(&r.inputs(again, nul("u"), 0, None))).unwrap_err().contains("nullifier used"));
     r.register(r.registration(word_from_seed("after upgrade"))).unwrap();
 }
+
+#[test]
+fn the_test_double_runs_in_test_mode_only() {
+    // The build with the mock verifier verifies no proof. In test mode every result says "test"; as a production
+    // registry it refuses to start, so no production registry can be (re)installed with it or upgraded to it.
+    let mock = wasm("IPP_REGISTRY_MOCK_WASM");
+    let version = |r: &Reg| r.env.query::<_, Status>(r.id, Principal::anonymous(), "status", ()).version;
+    // The IC limits how fast code is installed into one canister: some rounds pass before the second time.
+    let some_rounds = |r: &Reg| (0..50).for_each(|_| r.env.pic.tick());
+
+    let r = Reg::new(false);
+    let before = (version(&r), r.log());
+    assert!(!before.0.contains("mock"), "{}", before.0);
+    some_rounds(&r);
+    let e = r.env.pic.upgrade_canister(r.id, mock.clone(), encode_one(()).unwrap(), Some(r.env.controller)).unwrap_err();
+    assert!(e.reject_message.contains("test double") && e.reject_message.contains("test mode only"), "{}", e.reject_message);
+    assert_eq!((version(&r), r.log()), before, "the registry is as it was");
+
+    let r = Reg::new(false);
+    let before = (version(&r), r.log());
+    some_rounds(&r);
+    let production = encode_one(InitArgs { test_mode: false, requesters: vec![r.requester] }).unwrap();
+    let e = r.env.pic.reinstall_canister(r.id, mock.clone(), production, Some(r.env.controller)).unwrap_err();
+    assert!(e.reject_message.contains("test double"), "{}", e.reject_message);
+    assert_eq!((version(&r), r.log()), before, "the registry is as it was");
+
+    // in test mode it installs, and says what it is
+    let test = Reg::new(true);
+    let status: Status = test.env.query(test.id, Principal::anonymous(), "status", ());
+    assert!(status.version.contains("mock-verifier: TEST DOUBLE"), "{}", status.version);
+    assert_eq!((status.environment.as_str(), status.test_mode), ("test", true));
+}

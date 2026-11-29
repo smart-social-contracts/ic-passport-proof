@@ -33,14 +33,21 @@ fn fx(name: &str) -> (Vec<u8>, Vec<u8>, Vec<u8>) {
     (verifier_fixture(name, "vk"), verifier_fixture(name, "proof"), verifier_fixture(name, "pubs"))
 }
 
+// A stranger's call to a controllers' method is turned away at the door (a reject of the ingress message); a
+// controller's call that the method refuses answers Err. The helpers fold both into Err.
+
 fn set_vk(v: &V, sender: Principal, cid: &str, vk: &[u8], fl: Flavour) -> BlobResult {
-    v.env.update(v.id, sender, "set_vk", (cid.to_string(), ByteBuf::from(vk.to_vec()), fl)).unwrap()
+    v.env.update(v.id, sender, "set_vk", (cid.to_string(), ByteBuf::from(vk.to_vec()), fl)).unwrap_or_else(Err)
+}
+
+fn remove_vk(v: &V, sender: Principal, cid: &str) -> UnitResult {
+    v.env.update(v.id, sender, "remove_vk", (cid.to_string(),)).unwrap_or_else(Err)
 }
 
 fn verify(v: &V, sender: Principal, cid: &str, proof: &[u8], pubs: &[u8]) -> UnitResult {
     v.env
         .update(v.id, sender, "verify", (cid.to_string(), ByteBuf::from(proof.to_vec()), ByteBuf::from(pubs.to_vec())))
-        .unwrap()
+        .unwrap_or_else(Err)
 }
 
 fn log(v: &V) -> Vec<LogEntry> {
@@ -57,8 +64,7 @@ fn keys_are_controller_only_and_logged() {
 
     // non-controllers can change nothing, and nothing is logged
     assert!(set_vk(&v, stranger, "request_noaa", &vk, Flavour::Zk).unwrap_err().contains("not authorised"));
-    let r: UnitResult = v.env.update(v.id, stranger, "remove_vk", ("request_noaa".to_string(),)).unwrap();
-    assert!(r.unwrap_err().contains("not authorised"));
+    assert!(remove_vk(&v, stranger, "request_noaa").unwrap_err().contains("not authorised"));
     assert_eq!(log(&v), before);
 
     // the controller can
@@ -72,8 +78,7 @@ fn keys_are_controller_only_and_logged() {
     let stored: Option<ByteBuf> = v.env.query(v.id, Principal::anonymous(), "vk", ("request_noaa".to_string(),));
     assert_eq!(stored.unwrap().to_vec(), vk);
 
-    let r: UnitResult = v.env.update(v.id, v.env.controller, "remove_vk", ("request_noaa".to_string(),)).unwrap();
-    r.unwrap();
+    remove_vk(&v, v.env.controller, "request_noaa").unwrap();
     let keys: Vec<VkInfo> = v.env.query(v.id, Principal::anonymous(), "vkeys", ());
     assert!(keys.is_empty());
 
@@ -101,8 +106,7 @@ fn rejects_bad_keys_and_ids() {
     assert!(set_vk(&v, c, "", &vk, Flavour::Zk).unwrap_err().contains("invalid circuit_id"));
     assert!(set_vk(&v, c, &"a".repeat(65), &vk, Flavour::Zk).unwrap_err().contains("invalid circuit_id"));
     assert!(set_vk(&v, c, "x", &vk[..100], Flavour::Zk).unwrap_err().contains("invalid verification key"));
-    let r: UnitResult = v.env.update(v.id, c, "remove_vk", ("nope".to_string(),)).unwrap();
-    assert!(r.unwrap_err().contains("unknown circuit_id"));
+    assert!(remove_vk(&v, c, "nope").unwrap_err().contains("unknown circuit_id"));
 }
 
 #[test]
