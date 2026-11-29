@@ -2,13 +2,15 @@ name: android
 
 # The Android app (app/): build, unit tests, policy checks, and a double build to check reproducibility (R10, R11).
 # Nothing is published and no APK is uploaded: only test reports.
+# The tests read files of the other parts of the repository (the registry's Candid file, the circuits' fixtures, the
+# reference encodings, the synthetic documents), so a change to those runs this workflow too.
 
 on:
   pull_request:
-    paths: ['app/**', '.github/workflows/android.yml']
+    paths: ['app/**', '.github/workflows/android.yml', 'canisters/registry/registry.did', 'circuits/fixtures/**', 'circuits/bin/**', 'crypto-py/**', 'tools/synthetic-passport/**']
   push:
     branches: [main]
-    paths: ['app/**', '.github/workflows/android.yml']
+    paths: ['app/**', '.github/workflows/android.yml', 'canisters/registry/registry.did', 'circuits/fixtures/**', 'circuits/bin/**', 'crypto-py/**', 'tools/synthetic-passport/**']
   workflow_dispatch:
 
 permissions:

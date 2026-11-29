@@ -18,7 +18,7 @@ import org.smartsocialcontracts.passportproof.core.chip.ChipFailure
 import org.smartsocialcontracts.passportproof.core.chip.ReadStep
 import org.smartsocialcontracts.passportproof.core.flow.FlowEvent
 import org.smartsocialcontracts.passportproof.core.flow.FlowException
-import org.smartsocialcontracts.passportproof.core.flow.PendingWitnessBuilder
+import org.smartsocialcontracts.passportproof.core.flow.NoirWitnessBuilder
 import org.smartsocialcontracts.passportproof.core.flow.ProofFlow
 import org.smartsocialcontracts.passportproof.core.flow.SodException
 import org.smartsocialcontracts.passportproof.core.ic.CertificateException
@@ -364,7 +364,7 @@ class MainActivity : Activity() {
         worker.execute {
             val result = try {
                 val agent = IcAgent(config.baseUrl, IcHttpTransport(config.allowLocal), CertificateVerifier(config.rootKey))
-                val flow = ProofFlow(RegistryClient(agent, info.registry), UnavailableProver, AssetCircuitSource(this), PendingWitnessBuilder, openingStore)
+                val flow = ProofFlow(RegistryClient(agent, info.registry), UnavailableProver, AssetCircuitSource(this), NoirWitnessBuilder(), openingStore)
                 Result.success(flow.run(info, chip, remember) { event -> lastEvent = event; runOnUiThread { (status as TextView).text = describe(event) } })
             } catch (e: Exception) {
                 Result.failure(e)
