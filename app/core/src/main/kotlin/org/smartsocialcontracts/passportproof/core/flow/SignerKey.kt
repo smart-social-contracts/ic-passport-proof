@@ -1,17 +1,20 @@
 package org.smartsocialcontracts.passportproof.core.flow
 
+import org.bouncycastle.asn1.ASN1Encodable
 import org.bouncycastle.asn1.ASN1InputStream
 import org.bouncycastle.asn1.ASN1ObjectIdentifier
+import org.bouncycastle.asn1.ASN1Sequence
 import org.bouncycastle.asn1.pkcs.RSAPublicKey
 import org.bouncycastle.asn1.x509.SubjectPublicKeyInfo
 import org.bouncycastle.asn1.x9.ECNamedCurveTable
+import org.bouncycastle.asn1.x9.X9ECParameters
 import org.bouncycastle.asn1.x9.X9ObjectIdentifiers
 import java.math.BigInteger
 
 /**
  * The public key of a signer, as the circuits take it: an RSA modulus and exponent, or the point of an elliptic curve
  * as two coordinates. Read from a SubjectPublicKeyInfo with BouncyCastle's ASN.1 classes only, so that curves the
- * phone's own crypto library lacks (the Brainpool curves) can still be read.
+ * phone's own crypto library lacks (the Brainpool curves) can still be read. The curve may be named or spelled out.
  */
 sealed class SignerKey {
     /** The part of a circuit id that names this key: `rsa2048`, `p256`. */
@@ -24,38 +27,41 @@ sealed class SignerKey {
         fun modulusBytes() = fixed(modulus, size)
     }
 
-    class Ec(override val algorithm: String, val x: ByteArray, val y: ByteArray, val order: BigInteger, val curveOid: String) : SignerKey() {
+    class Ec(val curve: Curve, val x: ByteArray, val y: ByteArray) : SignerKey() {
+        override val algorithm get() = curve.id
+        val order: BigInteger get() = curve.order
+
         /** Bytes in a coordinate. */
         val size get() = x.size
     }
 
     companion object {
-        /** Curves of the signatures in use, by object identifier, with the names circuit ids use. */
-        private val curveNames = mapOf(
-            "1.2.840.10045.3.1.7" to "p256",
-            "1.3.132.0.34" to "p384",
-            "1.3.132.0.35" to "p521",
-            "1.3.36.3.3.2.8.1.1.7" to "brainpoolp256r1",
-            "1.3.36.3.3.2.8.1.1.9" to "brainpoolp320r1",
-            "1.3.36.3.3.2.8.1.1.11" to "brainpoolp384r1",
-            "1.3.36.3.3.2.8.1.1.13" to "brainpoolp512r1",
-        )
+        private const val RSA_ENCRYPTION = "1.2.840.113549.1.1.1"
+
+        /** A key restricted to RSASSA-PSS names that instead; the key itself is the same. */
+        private const val RSASSA_PSS = "1.2.840.113549.1.1.10"
 
         fun parse(spki: SubjectPublicKeyInfo): SignerKey {
             val algorithm = spki.algorithm.algorithm
             return when {
                 algorithm == X9ObjectIdentifiers.id_ecPublicKey -> {
-                    val oid = spki.algorithm.parameters as? ASN1ObjectIdentifier ?: throw SodException("The key uses explicit curve parameters, which are not supported")
-                    val name = curveNames[oid.id] ?: throw SodException("The key uses a curve this version does not know (${oid.id})")
+                    val curve = curveOf(spki.algorithm.parameters)
                     val point = spki.publicKeyData.bytes
-                    if (point.isEmpty() || point[0].toInt() != 4 || point.size % 2 != 1) throw SodException("The key's point is not in uncompressed form")
-                    val half = (point.size - 1) / 2
-                    val order = ECNamedCurveTable.getByOID(oid)?.n ?: throw SodException("Unknown curve ${oid.id}")
-                    Ec(name, point.copyOfRange(1, 1 + half), point.copyOfRange(1 + half, point.size), order, oid.id)
+                    if (point.size != 1 + 2 * curve.size || point[0].toInt() != 4) throw SodException("The key's point is not an uncompressed point of ${curve.title}")
+                    Ec(curve, point.copyOfRange(1, 1 + curve.size), point.copyOfRange(1 + curve.size, point.size))
                 }
-                algorithm.id == "1.2.840.113549.1.1.1" -> RSAPublicKey.getInstance(spki.parsePublicKey()).let { Rsa(it.modulus, it.publicExponent) }
-                else -> throw SodException("The key type ${algorithm.id} is not supported")
+                algorithm.id == RSA_ENCRYPTION || algorithm.id == RSASSA_PSS -> RSAPublicKey.getInstance(spki.parsePublicKey()).let { Rsa(it.modulus, it.publicExponent) }
+                else -> throw UnsupportedDocumentException("a key of the type ${algorithm.id}")
             }
+        }
+
+        /** The curve a key's parameters name or spell out, as most CSCAs do. */
+        private fun curveOf(parameters: ASN1Encodable?): Curve = when (val curve = parameters?.toASN1Primitive()) {
+            is ASN1ObjectIdentifier -> Curves.byOid(curve.id)
+                ?: throw UnsupportedDocumentException("the curve ${ECNamedCurveTable.getName(curve) ?: curve.id}")
+            is ASN1Sequence -> Curves.spelledOutAs(X9ECParameters.getInstance(curve))
+                ?: throw UnsupportedDocumentException("an elliptic curve that is none of the six with a circuit")
+            else -> throw SodException("The key does not say which curve it is on")
         }
 
         /** A key from a DER SubjectPublicKeyInfo. */

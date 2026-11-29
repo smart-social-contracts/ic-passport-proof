@@ -80,8 +80,10 @@ The files are byte ranges of `g1.dat` and `g2.dat` on the ceremony's host, in th
 two G1 points and the G2 point with the ceremony's; and by a host test, which compresses the G1 points and has
 Barretenberg check them against the chunk hashes compiled into it.
 
-It is 2^19 points, not the 2^18 of decision 0001, because `reg_dsc_p384_sha384` has 395,370 gates
-([`circuits/BENCHMARKS.md`](../../circuits/BENCHMARKS.md)). Every other circuit would fit in 2^18.
+It is 2^19 points, not the 2^18 of decision 0001, because `reg_dsc_p384_sha384` has 514,429 gates
+([`circuits/BENCHMARKS.md`](../../circuits/BENCHMARKS.md)), and every circuit of up to 2^19 gates fits. Four circuits
+are larger and need a 2^20 SRS (64 MiB of G1 points): `reg_dsc` and `reg_sod` for `p521` and `brainpoolp512r1`. This
+build does not ship it, so a document that needs one of them cannot be proven on the phone yet.
 
 ## Tests
 

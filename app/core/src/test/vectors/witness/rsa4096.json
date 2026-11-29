@@ -1,0 +1,39 @@
+{
+ "profile": "rsa4096",
+ "registration": [
+  {
+   "circuit_id": "reg_dsc_rsa4096_sha256",
+   "inputs": "rsa4096/reg_dsc_rsa4096_sha256.inputs.toml"
+  },
+  {
+   "circuit_id": "reg_sod_rsa4096_sha256",
+   "inputs": "rsa4096/reg_sod_rsa4096_sha256.inputs.toml"
+  },
+  {
+   "circuit_id": "reg_dg_sha256",
+   "inputs": "rsa4096/reg_dg_sha256.inputs.toml"
+  }
+ ],
+ "leaf": "14198b50098e1480367c7931ee5fb7a5251d8ab80a93ae6695b836b0634171df",
+ "requests": [
+  {
+   "name": "request_1",
+   "circuit_id": "request_noaa",
+   "inputs": "rsa4096/request_1.inputs.toml",
+   "request": {
+    "request_id": 1,
+    "registry": "00000000015000010101",
+    "requester": "00000000015000020101",
+    "scope": "vectors/members",
+    "mask": 7,
+    "min_age": 18,
+    "expires_at_ns": 1795996800000000000,
+    "nonce": "e5c0354ed16ca1eff0d7ea40ee62a15444308ffe6be569db74dd1a6626df2de0",
+    "scope_id": "00fbebc09893b88c5a9cabfb76f6ffebf7f9ab85afe878c972621d7b175860b7",
+    "binding": "457a81b3311a7f48f17a9c5a954d852bfde868809da414b94d362399f0477adb",
+    "aa_challenge": "457a81b3311a7f48",
+    "current_date": 20261129
+   }
+  }
+ ]
+}

@@ -8,9 +8,10 @@ import java.security.MessageDigest
 /**
  * The structured reference string the prover reads (a directory with `bn254_g1.dat` and `bn254_g2.dat`): the first 2^19
  * G1 points and the G2 point of Aztec's ceremony, as `app/prover-native/srs.sh` makes them. 2^19 because
- * `reg_dsc_p384_sha384` has about 395,000 gates. The files are shipped in the APK, copied once into the app's private
- * storage, and checked against these hashes before the prover first uses them; a file that does not match is replaced from
- * the APK, and an APK whose file does not match is refused.
+ * `reg_dsc_p384_sha384` has 514,429 gates. Four circuits (`reg_dsc` and `reg_sod` for `p521` and `brainpoolp512r1`) have
+ * more and need 2^20 points, which this build does not ship. The files are shipped in the APK, copied once into the app's
+ * private storage, and checked against these hashes before the prover first uses them; a file that does not match is
+ * replaced from the APK, and an APK whose file does not match is refused.
  */
 class SrsFiles(private val expected: Map<String, String> = PINNED) {
     /** Makes sure [dir] holds both files with the pinned hashes, copying from [open] where one is missing or wrong. */

@@ -30,4 +30,6 @@ class ChipData(
     val dg15: ByteArray?,
     val access: AccessMethod,
     val activeAuth: ActiveAuthOutcome,
+    /** Null unless the document has DG15 and the SOD lists DG14: a chip with an ECDSA key names the hash of its signatures there. */
+    val dg14: ByteArray? = null,
 )

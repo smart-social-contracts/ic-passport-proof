@@ -16,8 +16,8 @@ import java.io.IOException
 
 /**
  * One attempt to read a chip with JMRTD, on a card connection that is already open. [NfcChipReader] repeats attempts.
- * The order is the usual one: PACE if EF.CardAccess offers it, else BAC; then EF.COM, EF.SOD, EF.DG1, EF.DG15 if the
- * SOD lists it, then Active Authentication. DG2 (the photo) and every other file stay unread (R9).
+ * The order is the usual one: PACE if EF.CardAccess offers it, else BAC; then EF.COM, EF.SOD, EF.DG1, EF.DG15 (and
+ * EF.DG14) if the SOD lists it, then Active Authentication. DG2 (the photo) and every other file stay unread (R9).
  */
 internal object JmrtdChipReader {
     fun readOnce(
@@ -44,19 +44,22 @@ internal object JmrtdChipReader {
             val dg1 = readFile(service, PassportService.EF_DG1, blockSize)
 
             // The SOD, which the state signed, is the authority on whether the document has Active Authentication.
-            val hasDg15 = DG15_TAG_NUMBER in SODFile(ByteArrayInputStream(sod)).dataGroupHashes.keys
+            val listed = SODFile(ByteArrayInputStream(sod)).dataGroupHashes.keys
             var dg15: ByteArray? = null
+            var dg14: ByteArray? = null
             var outcome: ActiveAuthOutcome = ActiveAuthOutcome.NotSupported
-            if (hasDg15) {
+            if (DG15_TAG_NUMBER in listed) {
                 onEvent(ChipEvent.Step(ReadStep.READING_DG15))
                 dg15 = readFile(service, PassportService.EF_DG15, blockSize)
+                // DG14 names the hash an ECDSA key signs with. It holds no personal data.
+                if (DG14_TAG_NUMBER in listed) dg14 = readFile(service, PassportService.EF_DG14, blockSize)
                 outcome = if (aaChallenge == null) ActiveAuthOutcome.Skipped else {
                     onEvent(ChipEvent.Step(ReadStep.ACTIVE_AUTHENTICATION))
                     activeAuthentication(service, card, dg15, aaChallenge)
                 }
             }
             onEvent(ChipEvent.Step(ReadStep.DONE))
-            return ChipData(com, sod, dg1, dg15, access, outcome)
+            return ChipData(com, sod, dg1, dg15, access, outcome, dg14)
         } catch (e: ChipException) {
             throw e
         } catch (e: CardServiceException) {
@@ -126,5 +129,6 @@ internal object JmrtdChipReader {
         else -> ChipException(ChipFailure.OTHER, "Reading the chip failed", e)
     }
 
+    private const val DG14_TAG_NUMBER = 14
     private const val DG15_TAG_NUMBER = 15
 }

@@ -1,6 +1,5 @@
 package org.smartsocialcontracts.passportproof.core.flow
 
-import org.smartsocialcontracts.passportproof.core.chip.ActiveAuthOutcome
 import org.smartsocialcontracts.passportproof.core.chip.ChipData
 import org.smartsocialcontracts.passportproof.core.protocol.CscaEntry
 import org.smartsocialcontracts.passportproof.core.protocol.RequestInfo
@@ -32,18 +31,4 @@ interface WitnessBuilder {
 
     @Throws(ProverException::class)
     fun request(chip: ChipData, opening: DocumentOpening, material: RequestMaterial): CircuitCall
-}
-
-/** The circuit that answers a request for this document (protocol section 5): one per Active Authentication algorithm. */
-object RequestCircuits {
-    fun forChip(chip: ChipData): String {
-        if (chip.activeAuth !is ActiveAuthOutcome.Done) return "request_noaa"
-        val key = try {
-            SignerKey.fromDg15(checkNotNull(chip.dg15))
-        } catch (e: SodException) {
-            throw ProverException("This document's chip key could not be read: ${e.message}", e)
-        }
-        // Only RSA Active Authentication has a circuit so far; ECDSA ones are named request_aa_ecdsa_<curve> (protocol section 6).
-        return if (key is SignerKey.Rsa) "request_aa_rsa" else "request_aa_ecdsa_${key.algorithm}"
-    }
 }

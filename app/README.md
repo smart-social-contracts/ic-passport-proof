@@ -80,8 +80,8 @@ JMRTD 0.8.10, scuba 0.1.0 and BouncyCastle, unmodified, from Maven Central (LGPL
 "About and licences", and in `NOTICE`).
 
 - `ChipReader` is the seam: `NfcChipReader` reads a real chip, the tests replay a synthetic one. It returns `ChipData`:
-  the raw EF.COM, EF.SOD, EF.DG1 and, if the SOD lists it, EF.DG15, plus the chip's Active Authentication answer.
-  DG2, the photo, is never read (R9).
+  the raw EF.COM, EF.SOD, EF.DG1 and, if the SOD lists it, EF.DG15 with EF.DG14 (an ECDSA key names its hash there),
+  plus the chip's Active Authentication answer. DG2, the photo, is never read (R9).
 - One attempt (`JmrtdChipReader`): PACE with the CAN or the MRZ if EF.CardAccess offers it, else BAC (also if PACE fails
   for a reason other than a lost link); EF.COM, EF.SOD, EF.DG1; EF.DG15 and `INTERNAL AUTHENTICATE` with the request's
   8-byte challenge if the SOD lists DG15. A chip that has DG15 but does not answer gives `ActiveAuthOutcome.Failed`, so
@@ -144,22 +144,57 @@ the user to check with the requester before trying again, because a request is a
 `"production"` as a test: the consent screen and the result screen start with a red strip, "Test registry: not a
 real verification", and the result is titled "Proof accepted by a test registry".
 
-**Witness builder.** `NoirWitnessBuilder` builds the inputs of the seven circuits of `circuits/bin` (`reg_dsc_rsa4096_sha256`,
-`reg_dsc_p384_sha384`, `reg_sod_rsa2048_sha256`, `reg_sod_p256_sha256`, `reg_dg_sha256`, `request_noaa`, `request_aa_rsa`)
-as the JSON the native prover reads (Noir's ABI input format: an object of the circuit's `main` parameters; integers and
-fields as decimal strings, byte arrays as arrays of numbers, arrays of fields as arrays of strings, `country` as a string; compact,
-in the parameter order of the reference). It is a port of `tools/synthetic-passport/synthetic_passport/circuit_inputs.py`.
-`WitnessFixturesTest` rebuilds the inputs of both synthetic profiles from the chip files (`tools/synthetic-passport/documents`),
-the trust anchors of the scenario and the fixtures' manifests, and compares them with the reference's own `Prover.toml` files
-in `circuits/fixtures`, converted to the same JSON (the reference writes TOML, not JSON, so the format of the text itself is
-the app's): every parameter, in the same order, with the same value, for all five registration proofs and both request proofs of each profile.
-That test also checks the document leaf of the manifest, so the SOD is read the way the circuits read it:
-`e_content` is the LDS Security Object inside the signed data, `signed_attributes` the DER `SET` the signature covers (JMRTD calls the
-latter its "eContent"; an earlier version of this app used it as the former and computed a wrong private nullifier).
-The CSCA that signed a document signer certificate is found by trying the registry's trust-anchor keys on the certificate's
-signature (the registry lists keys, not certificates; RSA exponents 65537 and 3 are tried). A document whose algorithms need a
-circuit that does not exist yet, or whose CSCA the registry does not list, is refused before any work, with the name of what
-is missing.
+**Witness builder.** `NoirWitnessBuilder` builds the inputs of all 36 circuits of `circuits/bin` as the JSON the native prover
+reads (Noir's ABI input format: an object of the circuit's `main` parameters; integers and fields as decimal strings, byte
+arrays as arrays of numbers, arrays of fields as arrays of strings, `country` as a string; compact, in the parameter order of
+the reference). It is a port of `tools/synthetic-passport/synthetic_passport/circuit_inputs.py`. Which circuits a document
+needs is decided by `CircuitSelection`, from what the document says about itself (see "Supported algorithms"). The
+inputs that depend on the algorithm are the RSA-PSS salt length (`pss_salt_len`, read from the signature's parameters), ECDSA
+signatures as r || s with the lower s (certificate, SOD and chip answer alike), curves that a certificate names or spells out,
+the RSA exponent of a CSCA (found by trying 65537 and 3 on the signature; the circuit is `_e3` for 3), and, for an ECDSA chip
+key, `aa_hash_size` from DG14.
+
+Two tests hold the builder to the reference. `WitnessFixturesTest` rebuilds the inputs of the two profiles with committed proofs
+(`rsa_aa`, `ecdsa_noaa`) from the chip files (`tools/synthetic-passport/documents`), the trust anchors of the scenario and the
+fixtures' manifests, and compares them with the reference's own `Prover.toml` files in `circuits/fixtures`, converted to the same
+JSON (the reference writes TOML, not JSON, so the format of the text itself is the app's). `WitnessVectorsTest` does the same
+for **every one of the 18 synthetic profiles**, against `app/core/src/test/vectors/witness`: the `Prover.toml` of each circuit
+run, written by `app/tools/make-witness-vectors` from the reference (a registry that trusts the profile's CSCA alone, fixed
+salts, two requests). CI runs that script again and fails if the committed files differ. In both, every parameter has the same
+value in the same order, for all three registration proofs and every request proof; for an ECDSA chip key, the answer's other
+valid form (r, n - s) must give the same inputs. These tests also check the document leaf of the manifest, so the SOD is read the
+way the circuits read it: `e_content` is the LDS Security Object inside the signed data, `signed_attributes` the DER `SET` the
+signature covers (JMRTD calls the latter its "eContent"; an earlier version of this app used it as the former and computed a
+wrong private nullifier). The CSCA that signed a document signer certificate is found by trying the registry's trust-anchor
+keys on the certificate's signature (the registry lists keys, not certificates and not curves: a 64-byte point may be on P-256
+or brainpoolP256r1, and the signature decides; RSA exponents 65537 and 3 are tried, PKCS#1 v1.5 and PSS alike). A document whose CSCA the registry does not list is refused with that reason.
+
+**Supported algorithms.** What the app reads from a document, and the circuit it picks (`CircuitSelection`, tested for every
+synthetic profile and against `circuits/bin`, so a new circuit fails the test until the app knows it):
+
+| Step | The document says | Circuits |
+|---|---|---|
+| CSCA signed the DSC certificate (`reg_dsc_*`) | the certificate's signature algorithm and hash, and the CSCA's key size, curve and exponent as found in the registry | RSA-3072: PKCS#1 v1.5 or PSS with SHA-256 (exponent 65537), PSS with exponent 3. RSA-4096: PKCS#1 v1.5 with SHA-1 or SHA-256, PSS with SHA-256 (65537); with exponent 3, PKCS#1 v1.5 with SHA-1 and PSS with SHA-256. ECDSA: P-256 with SHA-256, P-384 with SHA-256 or SHA-384, P-521 with SHA-512, brainpoolP256r1 with SHA-256, brainpoolP384r1 with SHA-384, brainpoolP512r1 with SHA-512 |
+| DSC signed the SOD (`reg_sod_*`) | the SignerInfo's signature algorithm and hash, and the DSC key | RSA-2048: PKCS#1 v1.5 with SHA-1 or SHA-256, PSS with SHA-256. RSA-3072 and RSA-4096: PKCS#1 v1.5 or PSS with SHA-256. Any exponent (read from the certificate). ECDSA: P-256 with SHA-256, P-384 with SHA-384, P-521 with SHA-512, brainpoolP256r1 with SHA-256, brainpoolP384r1 with SHA-384, brainpoolP512r1 with SHA-512 |
+| Data groups (`reg_dg_*`) | the hash of the LDS Security Object, which must be the hash of the signed attributes | SHA-1, SHA-256, SHA-384, SHA-512 |
+| Request (`request_*`) | the DG15 key and, for ECDSA, DG14 | no DG15, or no chip proof asked: `request_noaa`. RSA key of 1024, 1536 or 2048 bits, exponent 65537 or 3: `request_aa_rsa`. ECDSA key on P-256 or brainpoolP256r1, DG14 naming SHA-1 or SHA-256: `request_aa_ecdsa_p256`, `request_aa_ecdsa_brainpoolp256r1` |
+
+A curve may be named in the key or spelled out (most CSCAs and some document signers do): the app compares the field, the
+equation, the base point, the order and the cofactor with its six curves. A key restricted to RSASSA-PSS is read as the RSA key
+it is. Limits of the circuits: the DSC certificate (TBS) is at most 1200 bytes, the eContent 700, the signed attributes 256, DG15 640.
+
+Anything else is refused before any work, with a message that names it: SHA-224, RSA-1024 or RSA-1536 certificate keys, a
+brainpoolP224r1, brainpoolP320r1 or P-224 key (or any other curve), a certificate over 1200 bytes, a chip that signs with another
+hash than SHA-1 or SHA-256, data groups and signed attributes hashed differently, a PSS signature with a different MGF1 hash or a
+salt over 64 bytes, and any combination that no circuit covers (for example ECDSA P-384 with SHA-1). It never uses another circuit
+in its place. The one exception is by design: a chip key that no circuit covers does not stop a request that does not ask for the
+chip's signature; it is answered with `request_noaa` (`chip_auth` `aa_skipped`). A request that does ask for it is refused with
+the chip's key named. Not checked on the phone: the trailer of an RSA Active Authentication answer (only SHA-1 and SHA-256 have a
+circuit; another one fails inside the proof).
+
+**The SRS limits what is provable.** The app ships a 2^19-point SRS. Four circuits have more gates and need 2^20: `reg_dsc` and
+`reg_sod` for `p521` and `brainpoolp512r1` (circuits/BENCHMARKS.md). The witness builder builds their inputs, but the prover
+cannot run them until the 2^20 SRS is shipped (`prover-native/srs.sh`, 64 MiB in the APK).
 
 **Two privacy rules** (from the circuit review), with tests in `PrivacyTest`. Every blinding value (`salt_1`, `salt_2`, the leaf
 salt) is a uniform element of the field from a `SecureRandom`, by rejection sampling: a salt that anyone can guess (a constant,
