@@ -108,7 +108,7 @@ verification key (`<circuit_id>.vk`), plus a `manifest.json` with the toolchain 
 file. It compiles everything from scratch twice and fails if the results differ.
 [`app-assets.manifest.json`](app-assets.manifest.json) is the committed manifest: CI builds the files again on
 another machine and compares, so the hashes there are the ones a rebuild must give. The keys are the same files
-as `fixtures/vk/`, the ones the verifier canister must hold.
+as `fixtures/vk/`, the ones the registry canister must hold.
 
 The Python scripts need `pytest` only (`crypto-py/requirements-dev.txt`).
 
@@ -120,7 +120,7 @@ CI ([`circuits.yml`](../.github/workflows/circuits.yml)) runs the same scripts w
 |---|---|
 | `TOOLCHAIN`, `install-toolchain.sh` | Pinned nargo and bb. |
 | `deps.lock`, `deps.sh` | Noir dependencies pinned by commit. nargo has no lock file, so `deps.sh` fills its cache itself. |
-| `verifier-check/` | Small Rust program: checks a proof with the same crate and revision as the verifier canister. |
+| `verifier-check/` | Small Rust program: checks a proof with the same crate and revision as the registry canister's verifier. |
 | `toolchain_check/` | The smallest useful circuit, used by `check-toolchain.sh`. |
 | `bin/<circuit_id>/` | The circuits: one thin `main.nr` each, all but two written by `scripts/generate-circuits`. |
 | `lib/ipp/` | Our formats: the document leaf, the DG15 commitment, the nullifier, the AA challenge. |

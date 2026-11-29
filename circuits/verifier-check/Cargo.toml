@@ -9,7 +9,7 @@ publish = false
 [workspace]
 
 [dependencies]
-# Must be the same crate and revision as canisters/verifier (protocol section 1).
+# Must be the same crate and revision as in canisters/Cargo.toml (protocol section 1).
 ultrahonk-no-std = { git = "https://github.com/zkVerify/ultrahonk_verifier", rev = "689f627c39403e09e9de08a0778cbfbda71fc412", default-features = false }
 
 [profile.release]

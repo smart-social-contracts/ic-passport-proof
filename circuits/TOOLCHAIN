@@ -1,4 +1,4 @@
-# Pinned proving toolchain. The circuits, the app's prover and canisters/verifier move together: the verifier
+# Pinned proving toolchain. The circuits, the app's prover and the canister (canisters/registry) move together: its verifier
 # accepts exactly one proof format (docs/design/protocol.md section 1). check-toolchain.sh proves that they match.
 # Shell syntax: install-toolchain.sh and check-toolchain.sh source this file.
 #
@@ -16,5 +16,5 @@ BB_URL=https://github.com/AztecProtocol/aztec-packages/releases/download/v5.2.1/
 BB_SHA256=f63a17c9bb38481e95b6a060991114ae03b032ba51e49d40e1a72e4375540683
 
 # The verifier the proofs must satisfy: https://github.com/zkVerify/ultrahonk_verifier (crate ultrahonk-no-std).
-# verifier-check/Cargo.toml and canisters/verifier pin the same revision.
+# verifier-check/Cargo.toml and canisters/Cargo.toml pin the same revision.
 VERIFIER_REV=689f627c39403e09e9de08a0778cbfbda71fc412

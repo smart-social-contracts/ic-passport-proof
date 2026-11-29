@@ -26,17 +26,20 @@ more phones and documents, and what needs the maintainer (signing, mainnet, the 
   [second](reviews/circuits-2026-11-29-b.md), [third](reviews/circuits-2026-11-29-c.md)), backed by executed probes.
   The first found one medium issue, a prover-chosen CSCA exponent, now fixed. The second and third (the mixed-hash
   `reg_dg` circuits) approved with no soundness defect.
-- **Canisters** ([canisters/](../canisters/README.md)):
-  - the Basilisk registry: requests, the document tree, nullifiers, trust anchors, and a change log for governed
-    updates;
-  - the Rust verifier.
+- **The canister** ([canisters/](../canisters/README.md)): one Rust canister
+  ([decision 0002](decisions/0002-one-rust-canister.md); until 29 Nov 2026 a Basilisk registry and a Rust verifier):
+  - requests, the document tree, nullifiers, trust anchors, and a change log for governed updates;
+  - the verification of the proofs, inside the same call;
+  - all state in stable memory, kept across upgrades (tested for every kind of state);
+  - `scripts/deploy.sh`: a whole deployment by a temporary setup identity, for a final controller that signs once.
   - **Who may use a registry:** requests only from a list of requesters that the controllers keep (a fresh install
-    lists none), registrations only for an open request of a listed requester (3 per request), calls that would be
-    refused dropped before they run (`inspect_message`, which Basilisk 0.17.0 supports), every change in the change
-    log. The app answers only the registry ids committed in its source, so another project can run its own copy.
-  - **Tests:** 102 host tests (property tests included) and 27 PocketIC tests, including **end to end with real
-    proofs**.
-  - **Costs:** a registration is about 1.0–1.15B cycles (~$0.0015), a request about 0.3B (~$0.0004).
+    lists none), registrations only for an open request of a listed requester (3 per request), every change in the
+    change log. Calls that no method would act on are turned away before they cost anything (`inspect_message`):
+    strangers' calls to the controllers' methods, proofs that fail a check, oversized arguments. The app answers only the registry ids committed in its source, so another project can run its own copy.
+  - **Tests:** 71 host tests, which hold the Rust code to the values of crypto-py, of the circuits and of the
+    Python registry it replaces, and 29 PocketIC tests, including **end to end with real proofs**.
+  - **Costs:** a registration is about 0.75B cycles (~$0.0010), a request about 0.23B (~$0.0003). As two canisters
+    they were 1.0–1.15B and 0.3B.
 - **Trust anchors:** `tools/csca-update` builds proposals from four free official master lists (DE, NL, IT, SE),
   verifying their signatures, in CI every week. It finds 706 CSCAs from 138 issuers, of which 699 have a circuit;
   7 are refused because their exponent is neither 3 nor 65537 (NG, IR, SN).

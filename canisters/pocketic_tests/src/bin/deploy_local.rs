@@ -1,8 +1,8 @@
-//! A local IC for the app: PocketIC in live mode with its HTTP gateway, the verifier and a TEST-MODE registry.
+//! A local IC for the app: PocketIC in live mode with its HTTP gateway and the registry canister in TEST MODE.
 //! Run by canisters/scripts/deploy-local.sh, which prepares the arguments. Keeps running until Ctrl-C or stdin
 //! closes; the instance goes away with it.
 //!
-//!   deploy_local <verifier.wasm> <registry.wasm> <vk dir> <csca proposal> <controller SPKI DER> <out.json> <requesters>
+//!   deploy_local <registry.wasm> <vk dir> <csca proposal> <controller SPKI DER> <out.json> <requesters>
 //!
 //! <csca proposal> is one proposal file, or a directory of tools/csca-update's parts (proposal-*.json), applied in
 //! name order. <requesters> are the principals (text, separated by commas or spaces) allowed to create requests; the empty
@@ -34,8 +34,8 @@ fn call<A: candid::utils::ArgumentEncoder, R: CandidType + for<'de> Deserialize<
 
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
-    let [verifier_wasm, registry_wasm, vk_dir, proposal, controller_der, out, requesters] = &a[..] else {
-        eprintln!("usage: deploy_local <verifier.wasm> <registry.wasm> <vk dir> <csca proposal> <controller DER> <out.json> <requesters>");
+    let [registry_wasm, vk_dir, proposal, controller_der, out, requesters] = &a[..] else {
+        eprintln!("usage: deploy_local <registry.wasm> <vk dir> <csca proposal> <controller DER> <out.json> <requesters>");
         std::process::exit(2);
     };
     let requesters: Vec<Principal> = requesters
@@ -60,23 +60,17 @@ fn main() {
     let gateway = pic.make_live_with_params(ip, port, None, None);
 
     let app_subnet = pic.topology().get_app_subnets()[0];
-    let install = |pic: &pocket_ic::PocketIc, wasm: &str, arg: Vec<u8>| {
-        let id = pic.create_canister_on_subnet(Some(controller), None, app_subnet);
-        pic.add_cycles(id, 100_000_000_000_000);
-        pic.install_canister(id, std::fs::read(wasm).expect(wasm), arg, Some(controller));
-        id
-    };
-    let verifier = install(&pic, verifier_wasm, encode_args(()).unwrap());
-    let registry = install(&pic, registry_wasm, encode_one(InitArgs { verifier, test_mode: true, requesters: requesters.clone() }).unwrap());
-    let r: Result<(), String> = call(&pic, verifier, controller, "set_clients", (vec![registry],));
-    r.unwrap();
+    let registry = pic.create_canister_on_subnet(Some(controller), None, app_subnet);
+    pic.add_cycles(registry, 100_000_000_000_000);
+    let init = encode_one(InitArgs { test_mode: true, requesters: requesters.clone() }).unwrap();
+    pic.install_canister(registry, std::fs::read(registry_wasm).expect(registry_wasm), init, Some(controller));
     let mut keys = vec![];
     let mut entries: Vec<PathBuf> = std::fs::read_dir(vk_dir).expect(vk_dir).flatten().map(|e| e.path()).collect();
     entries.sort();
     for path in entries.into_iter().filter(|p| p.extension().map(|x| x == "vk").unwrap_or(false)) {
         let cid = path.file_stem().unwrap().to_string_lossy().into_owned();
         let r: Result<ByteBuf, String> =
-            call(&pic, verifier, controller, "set_vk", (cid.clone(), ByteBuf::from(std::fs::read(&path).unwrap()), Flavour::Zk));
+            call(&pic, registry, controller, "set_vk", (cid.clone(), ByteBuf::from(std::fs::read(&path).unwrap()), Flavour::Zk));
         r.unwrap_or_else(|e| panic!("set_vk {cid}: {e}"));
         keys.push(cid);
     }
@@ -110,7 +104,8 @@ fn main() {
     let info = serde_json::json!({
         "gateway": gateway.as_str(),
         "registry": registry.to_text(),
-        "verifier": verifier.to_text(),
+        // the registry verifies the proofs itself; the key is kept for tools written for two canisters
+        "verifier": registry.to_text(),
         "controller": controller.to_text(),
         "root_key": pic.root_key().map(|k| ipp_pocketic_tests::registry::hexs(&k)),
         "test_mode": true,

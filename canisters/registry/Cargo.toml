@@ -1,0 +1,38 @@
+[package]
+name = "ipp_registry"
+version = "0.2.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "ic-passport-proof: the registry canister (requests, document tree, nullifiers, trust anchors) with its UltraHonk proof verifier"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[features]
+# TEST DOUBLE, never deployed: proofs are not verified, a sha256 commitment to the public inputs is accepted instead.
+# For the PocketIC tests of the registry's rules, which need proofs of any public inputs. scripts/build.sh builds it
+# as ipp_registry_mock_verifier.wasm; its status says "mock" and scripts/deploy.sh refuses to go on with it.
+mock-verifier = []
+
+[dependencies]
+# The BN254 scalar field, at the version the proof verifier (ultrahonk-no-std) brings.
+ark-bn254 = { version = "0.5.0", default-features = false, features = ["scalar_field"] }
+ark-ff = { version = "0.5.0", default-features = false }
+base64 = "0.22.1"
+candid.workspace = true
+ic-cdk.workspace = true
+ic-stable-structures.workspace = true
+serde.workspace = true
+serde_bytes.workspace = true
+# preserve_order: a proposal is checked against its own canonical text, so object keys keep the order they came in
+serde_json = { workspace = true, features = ["preserve_order"] }
+sha2.workspace = true
+ultrahonk-no-std.workspace = true
+
+[dev-dependencies]
+# Noir's own Poseidon2 permutation: the crate nargo runs the circuits with, at the version of circuits/TOOLCHAIN
+# (NARGO_VERSION). src/crypto/noir_poseidon2 is a copy of its permutation, and a test holds the copy to the crate.
+acir_field = "=1.0.0"
+bn254_blackbox_solver = "=1.0.0"
+candid_parser = "0.4.2"

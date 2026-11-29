@@ -1,7 +1,9 @@
-//! Verifier canister on PocketIC: key management and its log, client list, real UltraHonk verification of zkVerify's
-//! bb v5.0.0 fixtures (log n 12 and 20), tampering, flavour enforcement, upgrade, and cost per verification.
-use candid::{encode_args, Principal};
-use ipp_pocketic_tests::*;
+//! The registry canister's proof verifier on PocketIC: key management and its log, real UltraHonk verification of
+//! zkVerify's bb v5.0.0 fixtures (log n 12 and 20), tampering, flavour enforcement, upgrade, and cost per verification.
+//! `verify` is the controllers' way to check one proof against a stored key; apps reach the verifier through
+//! `submit_proof` and `register_document` (tests/e2e.rs).
+use candid::{encode_args, encode_one, Principal};
+use ipp_pocketic_tests::{registry::*, *};
 use serde_bytes::ByteBuf;
 use serde_json::json;
 use sha2::{Digest, Sha256};
@@ -9,34 +11,46 @@ use sha2::{Digest, Sha256};
 struct V {
     env: Env,
     id: Principal,
+    /// Who verifies in these tests: a controller.
     client: Principal,
 }
 
 fn setup() -> V {
     let env = Env::new();
-    let id = env.install(wasm("IPP_VERIFIER_WASM"), encode_args(()).unwrap());
-    // the registry's role is played by an ordinary principal here
-    let client = principal("ipp-test-client");
-    let r: UnitResult = env.update(id, env.controller, "set_clients", (vec![client],)).unwrap();
-    r.unwrap();
+    let arg = encode_one(InitArgs { test_mode: false, requesters: vec![] }).unwrap();
+    let id = env.install(wasm("IPP_REGISTRY_WASM"), arg);
+    let client = env.controller;
     V { env, id, client }
+}
+
+/// Instructions of the last verification (the `verify` row of `metrics`).
+fn last_verify_instructions(v: &V) -> u64 {
+    let ms: Vec<Metric> = v.env.query(v.id, Principal::anonymous(), "metrics", ());
+    ms.into_iter().find(|m| m.method == "verify").expect("a verification ran").last_instructions
 }
 
 fn fx(name: &str) -> (Vec<u8>, Vec<u8>, Vec<u8>) {
     (verifier_fixture(name, "vk"), verifier_fixture(name, "proof"), verifier_fixture(name, "pubs"))
 }
 
+// A stranger's call to a controllers' method is turned away at the door (a reject of the ingress message); a
+// controller's call that the method refuses answers Err. The helpers fold both into Err.
+
 fn set_vk(v: &V, sender: Principal, cid: &str, vk: &[u8], fl: Flavour) -> BlobResult {
-    v.env.update(v.id, sender, "set_vk", (cid.to_string(), ByteBuf::from(vk.to_vec()), fl)).unwrap()
+    v.env.update(v.id, sender, "set_vk", (cid.to_string(), ByteBuf::from(vk.to_vec()), fl)).unwrap_or_else(Err)
+}
+
+fn remove_vk(v: &V, sender: Principal, cid: &str) -> UnitResult {
+    v.env.update(v.id, sender, "remove_vk", (cid.to_string(),)).unwrap_or_else(Err)
 }
 
 fn verify(v: &V, sender: Principal, cid: &str, proof: &[u8], pubs: &[u8]) -> UnitResult {
     v.env
         .update(v.id, sender, "verify", (cid.to_string(), ByteBuf::from(proof.to_vec()), ByteBuf::from(pubs.to_vec())))
-        .unwrap()
+        .unwrap_or_else(Err)
 }
 
-fn log(v: &V) -> Vec<VerifierLogEntry> {
+fn log(v: &V) -> Vec<LogEntry> {
     v.env.query(v.id, Principal::anonymous(), "change_log", (0u64, 1000u32))
 }
 
@@ -46,16 +60,11 @@ fn keys_are_controller_only_and_logged() {
     let (vk, _, _) = fx("zk_log12");
     let stranger = principal("someone-else");
     let before = log(&v);
-    assert_eq!(before.iter().map(|e| e.kind.as_str()).collect::<Vec<_>>(), ["install", "set_clients"]);
+    assert_eq!(before.iter().map(|e| e.kind.as_str()).collect::<Vec<_>>(), ["init"]);
 
     // non-controllers can change nothing, and nothing is logged
     assert!(set_vk(&v, stranger, "request_noaa", &vk, Flavour::Zk).unwrap_err().contains("not authorised"));
-    let r: UnitResult = v.env.update(v.id, stranger, "remove_vk", ("request_noaa".to_string(),)).unwrap();
-    assert!(r.unwrap_err().contains("not authorised"));
-    let r: UnitResult = v.env.update(v.id, stranger, "set_clients", (vec![stranger],)).unwrap();
-    assert!(r.unwrap_err().contains("not authorised"));
-    // the client may verify but not manage keys
-    assert!(set_vk(&v, v.client, "request_noaa", &vk, Flavour::Zk).unwrap_err().contains("not authorised"));
+    assert!(remove_vk(&v, stranger, "request_noaa").unwrap_err().contains("not authorised"));
     assert_eq!(log(&v), before);
 
     // the controller can
@@ -69,20 +78,22 @@ fn keys_are_controller_only_and_logged() {
     let stored: Option<ByteBuf> = v.env.query(v.id, Principal::anonymous(), "vk", ("request_noaa".to_string(),));
     assert_eq!(stored.unwrap().to_vec(), vk);
 
-    let r: UnitResult = v.env.update(v.id, v.env.controller, "remove_vk", ("request_noaa".to_string(),)).unwrap();
-    r.unwrap();
+    remove_vk(&v, v.env.controller, "request_noaa").unwrap();
     let keys: Vec<VkInfo> = v.env.query(v.id, Principal::anonymous(), "vkeys", ());
     assert!(keys.is_empty());
 
+    // key changes are entries of the registry's one change log: the circuit in the summary, the key's sha256 beside it
     let l = log(&v);
-    assert_eq!(l.len(), 4);
-    assert_eq!((l[2].kind.as_str(), l[2].circuit_id.as_str()), ("set_vk", "request_noaa"));
-    assert_eq!((l[3].kind.as_str(), l[3].by), ("remove_vk", v.env.controller));
-    assert_eq!(l[2].sha256, sha.to_vec());
-    assert_eq!(l[3].sha256, sha.to_vec());
+    assert_eq!(l.len(), 3);
+    assert_eq!(l[1].kind.as_str(), "set_vk");
+    assert!(l[1].summary.starts_with("request_noaa: added "), "{}", l[1].summary);
+    assert_eq!((l[2].kind.as_str(), l[2].by), ("remove_vk", v.env.controller));
+    assert!(l[2].summary.starts_with("request_noaa: removed "), "{}", l[2].summary);
+    assert_eq!(l[1].proposal_sha256, sha);
+    assert_eq!(l[2].proposal_sha256, sha);
     assert!(l.windows(2).all(|w| w[1].seq == w[0].seq + 1));
     // paging
-    let page: Vec<VerifierLogEntry> = v.env.query(v.id, Principal::anonymous(), "change_log", (2u64, 1u32));
+    let page: Vec<LogEntry> = v.env.query(v.id, Principal::anonymous(), "change_log", (2u64, 1u32));
     assert_eq!(page, vec![l[2].clone()]);
 }
 
@@ -95,8 +106,7 @@ fn rejects_bad_keys_and_ids() {
     assert!(set_vk(&v, c, "", &vk, Flavour::Zk).unwrap_err().contains("invalid circuit_id"));
     assert!(set_vk(&v, c, &"a".repeat(65), &vk, Flavour::Zk).unwrap_err().contains("invalid circuit_id"));
     assert!(set_vk(&v, c, "x", &vk[..100], Flavour::Zk).unwrap_err().contains("invalid verification key"));
-    let r: UnitResult = v.env.update(v.id, c, "remove_vk", ("nope".to_string(),)).unwrap();
-    assert!(r.unwrap_err().contains("unknown circuit_id"));
+    assert!(remove_vk(&v, c, "nope").unwrap_err().contains("unknown circuit_id"));
 }
 
 #[test]
@@ -111,7 +121,7 @@ fn verifies_real_ultrahonk_proofs() {
         let (vk, proof, pubs) = fx(fixture);
         set_vk(&v, c, cid, &vk, fl).unwrap();
 
-        // only clients (and controllers) may verify
+        // only controllers may call verify
         let stranger = principal("someone-else");
         assert!(verify(&v, stranger, cid, &proof, &pubs).unwrap_err().contains("not authorised"));
 
@@ -123,10 +133,9 @@ fn verifies_real_ultrahonk_proofs() {
             &[v.id],
         );
         r.unwrap().unwrap_or_else(|e| panic!("{cid}: {e}"));
-        let m: VerifierMetrics = v.env.query(v.id, Principal::anonymous(), "metrics", ());
         record_measurement(json!({
-            "canister": "verifier", "call": "verify", "circuit": cid, "flavour": format!("{fl:?}"),
-            "proof_bytes": proof.len(), "instructions": m.last_verify_instructions, "cycles": cycles[0].to_string(),
+            "canister": "registry", "call": "verify", "circuit": cid, "flavour": format!("{fl:?}"),
+            "proof_bytes": proof.len(), "instructions": last_verify_instructions(&v), "cycles": cycles[0].to_string(),
         }));
 
         // a flipped proof byte, a changed public input, a truncated proof: all rejected
@@ -155,27 +164,27 @@ fn verifies_real_ultrahonk_proofs() {
 }
 
 #[test]
-fn upgrade_keeps_keys_clients_and_log() {
+fn upgrade_keeps_keys_and_log() {
     let v = setup();
     let (vk, proof, pubs) = fx("zk_log12");
     set_vk(&v, v.env.controller, "request_noaa", &vk, Flavour::Zk).unwrap();
     let keys_before: Vec<VkInfo> = v.env.query(v.id, Principal::anonymous(), "vkeys", ());
     let log_before = log(&v);
 
-    v.env.upgrade(v.id, wasm("IPP_VERIFIER_WASM"), encode_args(()).unwrap());
+    v.env.upgrade(v.id, wasm("IPP_REGISTRY_WASM"), encode_args(()).unwrap());
 
     let keys_after: Vec<VkInfo> = v.env.query(v.id, Principal::anonymous(), "vkeys", ());
     assert_eq!(keys_after, keys_before);
-    let clients: Vec<Principal> = v.env.query(v.id, Principal::anonymous(), "clients", ());
-    assert_eq!(clients, vec![v.client]);
+    let stored: Option<ByteBuf> = v.env.query(v.id, Principal::anonymous(), "vk", ("request_noaa".to_string(),));
+    assert_eq!(stored.unwrap().to_vec(), vk);
     let log_after = log(&v);
     assert_eq!(log_after[..log_before.len()], log_before[..]);
     assert_eq!(log_after.last().unwrap().kind, "upgrade");
     verify(&v, v.client, "request_noaa", &proof, &pubs).unwrap();
 }
 
-/// Every proof of our own circuits in circuits/fixtures, verified by the verifier canister: what each verification
-/// costs. The wrong-binding proof is valid (the registry refuses it, not the verifier); the tampered one is not.
+/// Every proof of our own circuits in circuits/fixtures, verified by the canister: what each verification costs.
+/// The wrong-binding proof is valid (the registry's checks refuse it, not the verifier); the tampered one is not.
 #[test]
 fn our_circuits_from_circuits_fixtures() {
     let dir = repo_root().join("circuits/fixtures");
@@ -207,11 +216,10 @@ fn our_circuits_from_circuits_fixtures() {
                 v.id, v.client, "verify",
                 (cid.to_string(), ByteBuf::from(proof.clone()), ByteBuf::from(pubs.clone())), &[v.id]);
             r.unwrap().unwrap_or_else(|e| panic!("{profile} {cid}: {e}"));
-            let m: VerifierMetrics = v.env.query(v.id, Principal::anonymous(), "metrics", ());
-            record_measurement(json!({"canister": "verifier", "call": "verify", "circuit": cid, "profile": profile,
+            record_measurement(json!({"canister": "registry", "call": "verify", "circuit": cid, "profile": profile,
                 "fixture": p.get("name").and_then(|n| n.as_str()).unwrap_or("registration"),
                 "proof_bytes": proof.len(), "public_inputs": pubs.len() / 32,
-                "instructions": m.last_verify_instructions, "cycles": cycles[0].to_string()}));
+                "instructions": last_verify_instructions(&v), "cycles": cycles[0].to_string()}));
         }
         for p in m["rejected"].as_array().unwrap() {
             let cid = p["circuit_id"].as_str().unwrap();

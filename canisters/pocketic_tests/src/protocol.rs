@@ -1,5 +1,5 @@
-//! An independent Rust implementation of the sha256-based identifiers of docs/design/protocol.md section 3, used to
-//! check the registry (written in Python) from the outside, and to build the public inputs of test proofs.
+//! An independent implementation of the sha256-based identifiers of docs/design/protocol.md section 3, used to
+//! check the registry from the outside, and to build the public inputs of test proofs.
 use sha2::{Digest, Sha256};
 
 /// BN254 scalar field modulus r, big-endian.
@@ -134,7 +134,8 @@ impl RequestInputs {
     }
 }
 
-/// The mock verifier's acceptance rule (canisters/mock_verifier): a "proof" is a sha256 commitment to the inputs.
+/// The acceptance rule of the registry's `mock-verifier` build (canisters/registry/src/verifier.rs): a "proof" is a
+/// sha256 commitment to the inputs.
 pub fn mock_proof(circuit_id: &str, public_inputs: &[u8]) -> Vec<u8> {
     sha256(&[b"ipp/mock-proof/v1", &(circuit_id.len() as u32).to_be_bytes(), circuit_id.as_bytes(), public_inputs])
         .to_vec()
@@ -155,7 +156,7 @@ mod tests {
         b.iter().map(|x| format!("{x:02x}")).collect()
     }
 
-    /// The vectors of registry/tests/test_pure.py and crypto-py/tests/test_request.py, from this implementation.
+    /// The vectors of crypto-py/tests/test_request.py and canisters/registry/tests/vectors, from this implementation.
     #[test]
     fn known_answers() {
         let reg = [0, 0, 0, 0, 0, 0, 0, 1, 1, 1];
