@@ -1,0 +1,69 @@
+# Build and test the requester SDK (sdk/README.md): the TypeScript client against canisters/registry/registry.did, and
+# the web component in headless Chrome. No registry is deployed and nothing is published; the integration test against
+# a local IC runs on a developer's machine (it needs the registry installed).
+name: sdk
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - "sdk/**"
+      - "canisters/registry/registry.did"
+      - "app/core/**/DeepLink.kt" # the link tests copy the phone's cases
+      - "app/core/**/ProtocolTest.kt"
+      - "docs/INTEGRATING.md"
+      - ".github/workflows/sdk.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sdk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  js:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: sdk/js
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Node and npm of the runner image (package.json asks for Node 20 or later)
+        run: node --version && npm --version
+
+      - name: Every dependency pinned, every locked package from the npm registry with an integrity hash
+        run: node scripts/check-lockfile.mjs
+
+      - name: Install exactly what the lockfile says, without install scripts
+        run: npm ci --ignore-scripts
+
+      - name: Build and unit tests (registry.did, candid, link, QR codes decoded by jsQR, checks, client)
+        run: npm test
+
+      - name: The widget's QR encoder is the one compiled from sdk/js/src/qr.ts
+        run: |
+          npm run build:widget-qr
+          git diff --exit-code -- ../widget/qr.js
+
+  widget:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: sdk/widget
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Chrome and Node of the runner image
+        run: google-chrome --version && node --version
+
+      - name: The web component in headless Chrome
+        run: npm test
