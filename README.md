@@ -7,6 +7,20 @@ an Android app that proves on the phone, and canisters that verify on chain. Ope
 real passport has been verified from one phone, against a local test IC; nothing runs on mainnet yet, and nothing
 has been externally audited. Don't rely on it for anything that matters. What's done and what's open: [docs/STATUS.md](docs/STATUS.md).
 
+## Screenshots
+
+<p>
+  <img src="docs/ui/readme/home.png" width="168" alt="Home: scan a request or paste its link">
+  <img src="docs/ui/readme/consent.png" width="168" alt="Consent: who asks and what, in plain words">
+  <img src="docs/ui/readme/chip-waiting-antenna-known.png" width="168" alt="Reading the chip: where to hold the passport">
+  <img src="docs/ui/readme/proving-new-document.png" width="168" alt="Proving: the steps and their times">
+  <img src="docs/ui/readme/done.png" width="168" alt="Done: what the requester can now see">
+</p>
+
+Home, consent, reading the chip, proving, done. The app does not let itself be photographed (its window is
+`FLAG_SECURE`), so these are drawn from its own screens by a test. Every screen, in light and dark:
+[docs/ui/](docs/ui/).
+
 ## How it works
 
 1. A service creates a request on the registry canister: a scope, what it wants to know (nationality, age ≥ N, not
