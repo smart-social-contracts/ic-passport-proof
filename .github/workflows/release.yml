@@ -1,0 +1,189 @@
+name: release
+
+# The reproducible release pipeline (BRIEF R10-R14, docs/REBUILDING.md, docs/RELEASING.md).
+#
+# Every run builds the unsigned release APK twice in the pinned build container (build/Dockerfile), on two runner images and
+# with a different user, time zone, locale, umask, CPU count, host name and build path, and fails unless every output file is
+# byte for byte equal. Dispatched with draft=true it then signs a copy with a throwaway TEST key, checks that only the signature
+# differs, and creates a DRAFT release for the maintainer to sign. It never publishes, and never creates a tag: a draft names
+# the tag, and GitHub creates it only when the maintainer publishes.
+#
+# android.yml stays the check of every pull request; this is the release path. Each build takes one to two hours
+# (Barretenberg, the circuits and the MRZ reader are compiled from source), so it runs only when build/ changes or by hand.
+
+on:
+  pull_request:
+    paths: ['build/**', '.dockerignore', '.github/workflows/release.yml']
+  workflow_dispatch:
+    inputs:
+      draft:
+        description: "Also test-sign the build and create a DRAFT release (it stays a draft)"
+        type: boolean
+        default: false
+      tag:
+        description: "Tag the draft release names (it must equal v<versionName of the APK>; the tag is not created)"
+        type: string
+        default: v0.1.0-rc.1
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scripts:
+    name: scripts and their tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: shellcheck build/*.sh
+      - run: python3 -m unittest discover -s build -p 'test_*.py'
+
+  # Built the way a third party does it: build/rebuild.sh clones the commit, builds the image from its Dockerfile and runs
+  # the build in it.
+  build-a:
+    name: unsigned APK, ubuntu-24.04
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Free disk space (the image and the build need about 25 GB)
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+      - name: Rebuild this commit with build/rebuild.sh
+        run: IPP_REPO="$GITHUB_WORKSPACE" IPP_REBUILD_DIR="$RUNNER_TEMP/rebuild" build/rebuild.sh "$GITHUB_SHA"
+      - name: What the APK is made of
+        run: cat "$RUNNER_TEMP/rebuild/out/apk-size.md" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: build-a
+          path: ${{ runner.temp }}/rebuild/out
+          retention-days: 3
+
+  # The same commit on another runner image, with everything that should not matter changed: user id, host name, time zone,
+  # locale (the JVM's too), umask, two CPUs instead of four, and the directories the checkout and the build live in.
+  build-b:
+    name: unsigned APK, ubuntu-22.04, varied environment
+    runs-on: ubuntu-22.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Free disk space (the image and the build need about 25 GB)
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+      - name: Build the container image
+        run: |
+          source=$RUNNER_TEMP/a/much/longer/and/different/checkout/path
+          mkdir -p "$(dirname "$source")"
+          git clone --quiet "$GITHUB_WORKSPACE" "$source"
+          git -C "$source" checkout --quiet "$GITHUB_SHA"
+          docker build --file "$source/build/Dockerfile" --tag ipp-build "$source"
+          echo "SOURCE=$source" >> "$GITHUB_ENV"
+      - name: Build the unsigned APK
+        run: |
+          mkdir -p "$RUNNER_TEMP/work" "$RUNNER_TEMP/out"
+          chmod 777 "$RUNNER_TEMP/work" "$RUNNER_TEMP/out"
+          docker run --rm \
+            --user 12345:23456 --hostname another-host --cpuset-cpus 0-1 \
+            -e TZ=Pacific/Kiritimati -e LANG=fr_CH.UTF-8 -e JAVA_TOOL_OPTIONS='-Duser.language=fr -Duser.country=CH' \
+            -e IPP_BUILD_DIR=/another/much/longer/and/different/build/path \
+            -v "$SOURCE:/source:ro" -v "$RUNNER_TEMP/work:/another/much/longer/and/different/build/path" -v "$RUNNER_TEMP/out:/out" \
+            ipp-build bash -c 'umask 077 && exec /source/build/build-release.sh'
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: build-b
+          path: ${{ runner.temp }}/out
+          retention-days: 3
+
+  compare:
+    name: the two builds are identical
+    needs: [build-a, build-b]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6.0.0
+        with:
+          name: build-a
+          path: a
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6.0.0
+        with:
+          name: build-b
+          path: b
+      - name: diffoscope, for the report if they differ
+        run: sudo apt-get install --yes --no-install-recommends diffoscope-minimal unzip
+      - name: Compare every output file byte for byte
+        run: build/compare-builds.sh a b diffoscope-report
+      - name: The hashes
+        if: always()
+        run: |
+          { echo '### Unsigned APK, built twice'; echo '```'; cat a/SHA256SUMS; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        if: failure()
+        with:
+          name: diffoscope-report
+          path: diffoscope-report
+          retention-days: 7
+
+  # Only on request. The result is a draft release: a draft is visible to the maintainer alone, and the tag it names does
+  # not exist until the maintainer publishes it.
+  draft-release:
+    name: draft release (test-signed)
+    if: github.event_name == 'workflow_dispatch' && inputs.draft
+    needs: compare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6.0.0
+        with:
+          name: build-a
+          path: out
+      - name: The tag must be the version of the APK
+        run: |
+          version=$(basename out/ic-passport-proof-*-unsigned.apk -unsigned.apk)
+          version=${version#ic-passport-proof-}
+          [ "$TAG" = "v$version" ] || { echo "tag $TAG, but the APK is version $version" >&2; exit 1; }
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - name: Build the container image (for apksigner and apksigcopier)
+        run: docker build --file build/Dockerfile --tag ipp-build .
+      - name: Sign a copy with a throwaway TEST key and check that only the signature differs
+        run: |
+          mkdir signed
+          chmod 777 signed
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/source:ro" -v "$PWD/out:/in:ro" -v "$PWD/signed:/signed" ipp-build \
+            /source/build/test-sign.sh "/in/ic-passport-proof-$VERSION-unsigned.apk" "/signed/ic-passport-proof-$VERSION-TEST-SIGNED.apk"
+      - name: Create the draft release
+        run: |
+          mkdir release
+          cp "out/ic-passport-proof-$VERSION-unsigned.apk" "out/ic-passport-proof-$VERSION.cdx.json" "out/ic-passport-proof-$VERSION-lgpl-sources.tar.gz" \
+             "signed/ic-passport-proof-$VERSION-TEST-SIGNED.apk" release/
+          (cd release && sha256sum -- * > SHA256SUMS)
+          { cat build/release-body.md; echo; echo '### What the APK is made of'; echo; cat out/apk-size.md; echo; echo '### SHA256SUMS'; echo; echo '```'; cat release/SHA256SUMS; echo '```'; } > notes.md
+          # A draft of the same tag from an earlier run is replaced. Published releases are never touched.
+          gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --jq ".[] | select(.draft and .tag_name == \"$TAG\") | .id" \
+            | while read -r id; do gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/$id"; done
+          gh release create "$TAG" --draft --prerelease --target "$GITHUB_SHA" \
+            --title "$TAG: DRAFT, test-signed, not for use" --notes-file notes.md release/*
+          gh api "repos/$GITHUB_REPOSITORY/releases" --paginate \
+            --jq ".[] | select(.draft and .tag_name == \"$TAG\") | {draft, html_url, assets: [.assets[].name]}"

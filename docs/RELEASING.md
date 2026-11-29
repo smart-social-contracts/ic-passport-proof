@@ -1,0 +1,130 @@
+# Releasing
+
+Only the maintainer signs and publishes a release (BRIEF.md sections 5 R14 and 8). CI prepares a **draft** and nothing
+more: it never holds the release key, never publishes, and never creates a tag. This page is what the maintainer decides
+first and does after.
+
+## Decide first
+
+These are not engineering choices, and the pipeline cannot make them.
+
+1. **The product name and branding** (R20). The repository, the file names and the licence screen say `ic-passport-proof`,
+   a working name.
+2. **The `applicationId`.** It is `org.smartsocialcontracts.passportproof.dev` (`app/android/build.gradle.kts`). The `.dev`
+   marks a development build. Android takes a different id for a different app, so the id you publish is the id forever:
+   users cannot update from one id to another. Change it, or confirm it, before the first release. R20: not an id of
+   ZKPassport, Rarimo or Self.
+3. **The signing key.** Which hardware key and which certificate sign the APK. Android accepts an update only if the new APK
+   has the same signing certificate, so this is as permanent as the id. Give the certificate a long validity, and publish its
+   SHA-256 fingerprint here and in the release notes, so that anyone can check it, and so that F-Droid can later verify the
+   signed APK against a rebuild (`AllowedAPKSigningKeys`).
+4. **The key that signs `SHA256SUMS`.** An OpenPGP key (the steps below use `gpg`) or an SSH signing key. Publish its
+   fingerprint in this repository, in a commit of its own, before the first release.
+5. **That v0.1.0 is done.** The definition, from BRIEF.md section 7:
+   - a third party rebuilds the release APK bit-for-bit from the tag with one command (`build/rebuild.sh`, docs/REBUILDING.md);
+   - the app proves "nationality" and "age >= N" for a real passport on a 4 GB phone, without network calls other than the
+     target canister;
+   - the canister verifies the proof and rejects a replayed or rebound one;
+   - trust-anchor updates go through the logged path;
+   - no requirement R1 to R20 is open without a written, maintainer-accepted exception.
+
+   The pipeline shows the first line only. The second needs the maintainer's own passport and a phone: nothing in this
+   repository has run on a phone. For the last line, the exceptions are written in
+   [docs/decisions/0001-stack.md](decisions/0001-stack.md) (for instance, R5 narrowed from "AA and/or CA" to AA, which it asks
+   the maintainer to accept) and in `docs/STATUS.md`.
+
+## Make the draft
+
+1. Set `versionName` (and raise `versionCode`) in `app/android/build.gradle.kts`, and merge. The draft's tag must be
+   `v<versionName>`; the workflow refuses a tag that is not.
+2. If a library of the APK that is LGPL (JMRTD, SCUBA, cert-cvc) changed, update `build/lgpl-sources.lock` with it; the
+   workflow checks that the pinned versions are the ones the APK is built with.
+3. Actions, **release**, Run workflow: branch `main`, `draft` ticked, `tag` = `v<versionName>`. It builds the commit twice
+   (docs/REBUILDING.md), fails if the two differ, then signs a copy with a throwaway test key and creates the draft.
+
+The draft holds the unsigned APK, the test-signed APK, `SHA256SUMS`, the SBOM and the LGPL source bundle. Its notes say that it is
+a draft, test-signed, never run on a phone, synthetic data only and not for real use. The tag does not exist yet: it is
+created when you publish, at the commit the draft points to.
+
+## Sign and publish
+
+On your own machine, with the hardware key plugged in. Use the pinned `apksigner` of the build container, or any
+`apksigner` of build-tools 35.0.0 or later: **`--alignment-preserved` is not available before 35, and without it
+`apksigner` re-pads the zip, which makes the signed APK differ from the build in more than the signature** (docs/phase0/app-stack.md,
+section 7.5). Do not sign with Gradle or Android Studio.
+
+1. **Download the draft's assets** and check them against the draft's `SHA256SUMS`:
+
+   ```
+   sha256sum --check SHA256SUMS
+   ```
+
+2. **Rebuild it yourself** and check that you get the same unsigned APK as the draft. This also shows that the build does not
+   depend on CI:
+
+   ```
+   build/rebuild.sh <commit the draft points to> ic-passport-proof-<version>-TEST-SIGNED.apk
+   ```
+
+   It must say `SAME`. (The test-signed APK is the unsigned build plus the throwaway signature, so it is a valid thing to
+   compare with.)
+
+3. **Sign the unsigned APK** with `apksigner` over PKCS#11, on the hardware key:
+
+   ```
+   apksigner sign \
+     --ks NONE --ks-type PKCS11 \
+     --provider-class sun.security.pkcs11.SunPKCS11 --provider-arg pkcs11.cfg \
+     --ks-key-alias <alias of the key on the token> \
+     --alignment-preserved \
+     --out ic-passport-proof-<version>.apk ic-passport-proof-<version>-unsigned.apk
+   ```
+
+   `pkcs11.cfg` names the token's PKCS#11 module, for example for a YubiKey:
+
+   ```
+   name = YubiKey
+   library = /usr/lib/x86_64-linux-gnu/libykcs11.so
+   slotListIndex = 0
+   ```
+
+   `apksigner` asks for the token's PIN. The key needs its certificate on the token. Because the app's `minSdk` is 24,
+   `apksigner` makes v2 and v3 signatures only, which is what the build expects.
+
+   *These commands follow apksigner's documentation and have not been run against our hardware key.* Try them first on a copy of
+   the unsigned APK, and check the result as in step 4 before signing the real one.
+
+4. **Check the signature, and that only the signature was added:**
+
+   ```
+   apksigner verify --print-certs ic-passport-proof-<version>.apk
+   apksigcopier compare ic-passport-proof-<version>.apk ic-passport-proof-<version>-unsigned.apk --unsigned
+   ```
+
+   The first prints the certificate: its SHA-256 must be the fingerprint you published. The second prints nothing and
+   exits 0 if the signed APK is the unsigned build plus the signature. (`apksigcopier` needs `apksigner` on the path.)
+
+5. **Write the checksums and sign them.** `SHA256SUMS` of the release lists what you publish: the signed APK, the SBOM and
+   the LGPL bundle. Not the test-signed APK, and not the unsigned one (keep that out of the release: the signed APK is the
+   release, and `build/rebuild.sh` makes the unsigned one for anyone who wants it).
+
+   ```
+   sha256sum ic-passport-proof-<version>.apk ic-passport-proof-<version>.cdx.json ic-passport-proof-<version>-lgpl-sources.tar.gz > SHA256SUMS
+   gpg --armor --detach-sign --output SHA256SUMS.asc SHA256SUMS
+   gpg --verify SHA256SUMS.asc SHA256SUMS
+   ```
+
+6. **Edit the draft.** Delete the test-signed APK, the unsigned APK and the old `SHA256SUMS` from it. Upload the signed APK,
+   the new `SHA256SUMS` and `SHA256SUMS.asc`. Rewrite the notes: remove the draft text, state the signing certificate's
+   fingerprint and the fingerprint of the key that signs `SHA256SUMS`, and say what has been tested on which phones.
+   If something in the notes is not true yet, do not publish.
+
+7. **Publish.** GitHub creates the tag `v<version>` at the commit of the draft. Then check that `build/rebuild.sh v<version>
+   <signed apk>` says `SAME` from the published tag.
+
+If any check fails, stop and do not publish. Nothing is lost: the draft can be deleted and made again.
+
+## What the APK weighs
+
+The size breakdown of every build is in the release notes of the draft and in the summary of the workflow run
+(`build/apk-size.py`).

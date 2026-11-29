@@ -1,0 +1,7 @@
+# The build container needs only the files that pin its toolchain (build/Dockerfile); everything else is mounted when it runs.
+*
+!app/tools/fetch-toolchain.sh
+!app/prover-native/TOOLCHAIN
+!app/prover-native/install-toolchain.sh
+!circuits/TOOLCHAIN
+!circuits/install-toolchain.sh
