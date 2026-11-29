@@ -151,6 +151,48 @@ mod tests {
         assert_eq!(yyyymmdd(951_782_400_000_000_000), 20000229);
     }
 
+    fn hex(b: &[u8]) -> String {
+        b.iter().map(|x| format!("{x:02x}")).collect()
+    }
+
+    /// The vectors of registry/tests/test_pure.py and crypto-py/tests/test_request.py, from this implementation.
+    #[test]
+    fn known_answers() {
+        let reg = [0, 0, 0, 0, 0, 0, 0, 1, 1, 1];
+        let req = [2u8; 29];
+        let nonce: Vec<u8> = (0..32).collect();
+        let sid = scope_id(&reg, &req, "age-check");
+        assert_eq!(hex(&sid), "00ca30540cced81b55256e0ff6d11d3f12b65330daba7e8031e41d4dc034a36f");
+        let qh = query_hash(3, 18);
+        assert_eq!(hex(&qh), "2fde298f3948f5f2e5611a1a83373e2630807ba6200dcf12ec73d62386b72250");
+        let b = binding(&BindingFields {
+            registry: &reg,
+            request_id: 7,
+            nonce: &nonce,
+            scope_id: sid,
+            requester: &req,
+            expires_at_ns: 1795953900000000000,
+            query_hash: qh,
+        });
+        assert_eq!(hex(&b), "fe0661fd9fc4f72b0630d29aba5a481e71065e546caf4e34c8f829a4867df8d9");
+
+        let reg = [0, 0, 0, 0, 1, 0x50, 0, 1, 1, 1];
+        let req = [0, 0, 0, 0, 1, 0x50, 0, 2, 1, 1];
+        let sid = scope_id(&reg, &req, "members/2026");
+        assert_eq!(hex(&sid), "00d3cfbb52befde00a05f17060fa6c7ee656eac010c03be32ba5ffdc6c769afa");
+        let qh = query_hash(7, 18);
+        let b = binding(&BindingFields {
+            registry: &reg,
+            request_id: 42,
+            nonce: &nonce,
+            scope_id: sid,
+            requester: &req,
+            expires_at_ns: 1795000000000000000,
+            query_hash: qh,
+        });
+        assert_eq!(hex(&b), "750de5552777822f4ff4bdc641c964fbc39dd27a7657298814f362248df2c3cd");
+    }
+
     #[test]
     fn field31_is_below_r() {
         assert!(field31([0xff; 32]) < R_BE);
