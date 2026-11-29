@@ -1,13 +1,15 @@
-// Active Authentication with an RSA key (ICAO 9303-11, section 6.1): the chip signed the request's challenge.
+// Active Authentication (ICAO 9303-11, section 6.1): the chip signed the request's challenge with the key of
+// DG15. This file is the RSA case, `ecdsa` the ECDSA one.
 //
-// The chip answers INTERNAL AUTHENTICATE with an ISO/IEC 9796-2 scheme 1 signature. Opened with the public key
-// of DG15, it reads
+// With an RSA key the chip answers INTERNAL AUTHENTICATE with an ISO/IEC 9796-2 scheme 1 signature. Opened with
+// the public key of DG15, it reads
 //
 //   F = 6A || M1 || H(M1 || challenge) || trailer
 //
 // where M1 is a nonce of the chip that fills the block, and the trailer names the hash: BC for SHA-1, or two
 // bytes ending in CC (33CC SHA-1, 34CC SHA-256).
 pub mod dg15;
+pub mod ecdsa;
 mod tests;
 
 use bignum::{params::BigNumParams, RuntimeBigNum};

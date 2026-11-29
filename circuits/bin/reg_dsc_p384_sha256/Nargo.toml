@@ -1,0 +1,11 @@
+[package]
+name = "reg_dsc_p384_sha256"
+type = "bin"
+authors = ["ic-passport-proof contributors"]
+compiler_version = ">=1.0.0"
+
+[dependencies]
+registration = { path = "../../lib/registration" }
+sig_check_common = { path = "../../vendor/zkpassport/lib/sig-check/common" }
+sig_check_ecdsa = { path = "../../vendor/zkpassport/lib/sig-check/ecdsa" }
+utils = { path = "../../vendor/zkpassport/lib/utils" }

@@ -1,0 +1,12 @@
+[package]
+name = "request_aa_ecdsa_p256"
+type = "bin"
+authors = ["ic-passport-proof contributors"]
+compiler_version = ">=1.0.0"
+
+[dependencies]
+aa = { path = "../../lib/aa" }
+ipp = { path = "../../lib/ipp" }
+request = { path = "../../lib/request" }
+sig_check_ecdsa = { path = "../../vendor/zkpassport/lib/sig-check/ecdsa" }
+utils = { path = "../../vendor/zkpassport/lib/utils" }
