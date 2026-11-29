@@ -4,6 +4,7 @@ import android.app.Activity
 import android.nfc.NfcAdapter
 import android.nfc.Tag
 import android.nfc.tech.IsoDep
+import android.os.Build
 import android.os.Bundle
 import net.sf.scuba.smartcards.CardService
 import net.sf.scuba.smartcards.IsoDepCardService
@@ -38,6 +39,18 @@ class NfcScan(private val activity: Activity, private val worker: ExecutorServic
         else -> NfcState.READY
     }
 
+    /** Where this phone's NFC antenna is, if the phone says so. Android can tell from version 14 on; many phones still do not. */
+    fun antenna(): AntennaSpot? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return null
+        val info = try {
+            adapter?.nfcAntennaInfo
+        } catch (e: UnsupportedOperationException) {
+            null
+        } ?: return null
+        val first = info.availableNfcAntennas.firstOrNull() ?: return null
+        return AntennaSpot.of(info.deviceWidth, info.deviceHeight, first.locationX, first.locationY)
+    }
+
     /** Starts listening. The first document that offers IsoDep is read; call [stop] when the screen goes away. */
     fun start(key: MrzKey, aaChallenge: ByteArray?, listener: Listener) {
         val flags = NfcAdapter.FLAG_READER_NFC_A or NfcAdapter.FLAG_READER_NFC_B or
@@ -62,12 +75,12 @@ class NfcScan(private val activity: Activity, private val worker: ExecutorServic
 
     private class IsoDepConnector(private val tag: Tag) : CardConnector {
         override fun connect(timeoutMs: Int): CardService {
-            val isoDep = IsoDep.get(tag) ?: throw ChipException(ChipFailure.UNSUPPORTED, "This is not a document with a contactless chip")
+            val isoDep = IsoDep.get(tag) ?: throw ChipException(ChipFailure.UNSUPPORTED)
             try {
                 if (!isoDep.isConnected) isoDep.connect()
                 isoDep.timeout = timeoutMs
             } catch (e: IOException) {
-                throw ChipException(ChipFailure.CONNECTION_LOST, "The document moved away", e)
+                throw ChipException(ChipFailure.CONNECTION_LOST, cause = e)
             }
             return IsoDepCardService(isoDep)
         }
