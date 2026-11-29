@@ -64,6 +64,10 @@ jobs:
         run: |
           pip install --require-hashes -r crypto-py/requirements-dev.txt
           cd circuits && python -m pytest
+      - name: The app's circuit files are reproducible and are the committed ones
+        run: |
+          circuits/scripts/build-app-assets "$RUNNER_TEMP/app-assets"
+          diff "$RUNNER_TEMP/app-assets/manifest.json" circuits/app-assets.manifest.json
       - name: No unpinned Noir dependency was used
         run: circuits/deps.sh verify
 
