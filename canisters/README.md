@@ -35,7 +35,7 @@ Results are `variant { Ok : T; Err : text }`. A refused call returns `Err` with 
   `Verified` record, `superseded_by`, `environment`.
 - Statuses: `Open`, `Verifying`, `Verified`, `Superseded` (a later `aa_fresh` proof took the nullifier over, protocol
   section 4), `Expired`, `Failed`.
-- `Verified = {request_id, nullifier, nationality, age_over, not_expired, chip_auth, verified_at_ns, environment}`.
+- `Verified = {request_id, nullifier, nationality, age_over, expiry_checked, chip_auth, verified_at_ns, environment}`.
   `environment` is `"test"` on a registry installed in test mode: such a result is never a real verification.
 
 **Documents**

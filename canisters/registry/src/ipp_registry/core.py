@@ -244,7 +244,7 @@ class Registry:
     def verified_view(self, res):
         return {
             "request_id": res["request_id"], "nullifier": res["nullifier"], "nationality": res["nationality"],
-            "age_over": res["age_over"], "not_expired": res["not_expired"], "chip_auth": res["chip_auth"],
+            "age_over": res["age_over"], "expiry_checked": res["expiry_checked"], "chip_auth": res["chip_auth"],
             "verified_at_ns": res["verified_at"], "environment": res["environment"],
         }
 
@@ -366,7 +366,7 @@ class Registry:
             "request_id": rid, "nullifier": t["nullifier"],
             "nationality": nationality_text(t["nationality"]) if mask & MASK_NATIONALITY else None,
             "age_over": req["min_age"] if mask & MASK_AGE else None,
-            "not_expired": bool(mask & MASK_NOT_EXPIRED),
+            "expiry_checked": bool(mask & MASK_NOT_EXPIRED),
             "chip_auth": t["chip_auth"], "verified_at": now, "superseded_by": None,
             "supersedes": prior["request_id"] if prior is not None else None,
             "environment": self.environment,
