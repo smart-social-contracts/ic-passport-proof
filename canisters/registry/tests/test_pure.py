@@ -239,11 +239,12 @@ class Proposals(unittest.TestCase):
             with self.assertRaises(proposals.ProposalError, msg=name):
                 self.parse(mutate(f))
 
-    def test_rsa_exponent_must_be_65537(self):
-        for e in (3, 17, 122125):
+    def test_rsa_exponent_must_be_3_or_65537(self):
+        for e in (5, 17, 122125):
             with self.assertRaisesRegex(proposals.ProposalError, "RSA exponent is %d" % e):
                 self.parse(H.proposal_text(add=[(H.synthetic_cert("DE", exponent=e), "DE", "synthetic")]))
         self.parse(H.proposal_text(add=[(H.synthetic_cert("DE", exponent=65537), "DE", "synthetic")]))
+        self.parse(H.proposal_text(add=[(H.synthetic_cert("DE", exponent=3), "DE", "synthetic")]))
         self.parse(H.proposal_text(add=[(H.synthetic_cert("DE", kind="ec"), "DE", "synthetic")]))
 
     def test_expired_and_no_country(self):

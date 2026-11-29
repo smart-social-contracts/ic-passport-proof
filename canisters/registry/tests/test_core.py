@@ -570,9 +570,9 @@ class Governance(unittest.TestCase):
         self.assertEqual([e["index"] for e in entries], [0, 1, 2])
         self.assertEqual(self.reg.csca_root(), P.u256be(csca.csca_root([int.from_bytes(e["leaf"], "big") for e in entries])))
 
-    def test_rsa_exponent_other_than_65537_refused(self):
-        t = H.proposal_text(add=[(H.synthetic_cert("UT", 77, exponent=3), "UT", "synthetic")])
-        with self.assertRaisesRegex(ApiError, "RSA exponent is 3; the CSCA circuits support only 65537"):
+    def test_rsa_exponent_other_than_3_or_65537_refused(self):
+        t = H.proposal_text(add=[(H.synthetic_cert("UT", 77, exponent=17), "UT", "synthetic")])
+        with self.assertRaisesRegex(ApiError, "RSA exponent is 17; the CSCA circuits support only 3 and 65537"):
             self.reg.propose_update(H.CONTROLLER, t)
         self.assertEqual(self.kinds(), ["init"])
 

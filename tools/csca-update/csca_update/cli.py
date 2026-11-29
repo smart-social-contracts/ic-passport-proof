@@ -91,7 +91,7 @@ def _propose(args):
     _write(os.path.join(args.out_dir, "diff.md"), render_markdown(plan, parts))
     print(f"{len(results)} lists verified; {len(plan.add)} to add, {len(plan.remove)} to remove "
           f"in {len(parts)} proposal file(s); {len(plan.expired)} expired and skipped; {len(plan.refused)} refused "
-          f"(RSA exponent other than 65537); current set {len(current)}")
+          f"(RSA exponent not 3 or 65537); current set {len(current)}")
     return 0
 
 

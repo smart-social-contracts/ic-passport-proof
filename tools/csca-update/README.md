@@ -65,9 +65,9 @@ certificate hash, at most `--max-add` per part. An empty proposal is one part wi
 then says `No change` and there is nothing to apply.
 
 - **add**: certificates in a verified list, not expired, not in the current set, and, for RSA keys, with the public
-  exponent 65537. The circuits support no other (the trust-anchor leaf does not commit to the exponent) and the
+  exponent 65537 or 3. Circuits exist for no other (the trust-anchor leaf does not commit to the exponent) and the
   registry refuses any other, so such certificates are left out and listed in the diff under "Refused: RSA
-  exponent ≠ 65537".
+  exponent not 3 or 65537".
 - **remove**: certificates in the current set that are expired (`expired on <date>`), or that no list carries any more
   (`no longer in any source list`). The second reason applies only to certificates whose recorded `source` is one of
   the configured lists: anything added by hand, or from a url that has since changed, is kept until it expires.

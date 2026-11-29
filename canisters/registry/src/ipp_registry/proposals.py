@@ -13,8 +13,9 @@ from .protocol import sha256
 
 FORMAT = "ipp-csca-proposal/1"
 SYNTHETIC = "synthetic"
-# The reg_dsc_rsa* circuits hard-code the CSCA's public exponent, because the trust-anchor leaf does not commit to it.
-RSA_EXPONENT = 65537
+# Each reg_dsc_rsa* circuit hard-codes the CSCA's public exponent (65537, or 3 in the `_e3` circuits), because the
+# trust-anchor leaf does not commit to it. Any other exponent has no circuit, so it is refused.
+RSA_EXPONENTS = (3, 65537)
 
 MAX_PROPOSAL_BYTES = 1_900_000  # under the 2 MiB ingress limit
 MAX_SOURCES = 64
@@ -153,9 +154,9 @@ def parse(text, test_mode, today_day):
             cert = parse_certificate(der)
         except (ValueError, UnicodeDecodeError) as e:
             raise ProposalError("add[%d]: %s" % (i, e))
-        if cert["key_kind"] == "rsa" and cert["rsa_exponent"] != RSA_EXPONENT:
-            raise ProposalError("add[%d]: the RSA exponent is %d; the CSCA circuits support only %d (the leaf does not "
-                                "commit to the exponent)" % (i, cert["rsa_exponent"], RSA_EXPONENT))
+        if cert["key_kind"] == "rsa" and cert["rsa_exponent"] not in RSA_EXPONENTS:
+            raise ProposalError("add[%d]: the RSA exponent is %d; the CSCA circuits support only 3 and 65537 (the leaf "
+                                "does not commit to the exponent)" % (i, cert["rsa_exponent"]))
         if cert["country"] != a["country"]:
             raise ProposalError("add[%d]: country %s, but the certificate says %s" % (i, a["country"], cert["country"]))
         try:

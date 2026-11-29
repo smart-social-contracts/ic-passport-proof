@@ -4,6 +4,7 @@ import functools
 import hashlib
 import io
 import json
+import math
 import zipfile
 
 from asn1crypto import cms, core, x509 as asn1_x509
@@ -26,9 +27,24 @@ def key(name, kind="ec"):
     """A key that is made once per test run and named, so that every test can ask for 'the same' key."""
     if kind == "rsa":
         return rsa.generate_private_key(65537, 2048)
-    if kind == "rsa-e3":  # a CSCA key with public exponent 3, which the circuits do not support
+    if kind == "rsa-e3":  # a CSCA key with public exponent 3 (the `_e3` circuits)
         return rsa.generate_private_key(3, 2048)
+    if kind == "rsa-e17":  # a CSCA key with public exponent 17, which no circuit supports
+        return _rsa_key_with_exponent(17)
     return ec.generate_private_key(ec.SECP256R1())
+
+
+def _rsa_key_with_exponent(e):
+    """cryptography generates only e = 3 or 65537, so build the key from the primes of a generated one."""
+    while True:
+        numbers = rsa.generate_private_key(65537, 2048).private_numbers()
+        p, q = numbers.p, numbers.q
+        lam = (p - 1) * (q - 1) // math.gcd(p - 1, q - 1)
+        if math.gcd(e, lam) == 1:
+            break
+    d = pow(e, -1, lam)
+    return rsa.RSAPrivateNumbers(p, q, d, d % (p - 1), d % (q - 1), pow(q, -1, p),
+                                 rsa.RSAPublicNumbers(e, p * q)).private_key()
 
 
 def make_cert(cn, country, subject_key, *, issuer=None, not_before=LONG_AGO, not_after=FAR_AWAY, eku=None):
