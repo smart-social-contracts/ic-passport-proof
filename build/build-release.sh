@@ -145,7 +145,7 @@ main() {
   (cd "$OUT" && sha256sum -- "$name-unsigned.apk" "$name.cdx.json" "$name-lgpl-sources.tar.gz" apk-size.md > SHA256SUMS)
   cat "$OUT/SHA256SUMS"
   # Whoever runs the container may have a restrictive umask, and the files belong to a user the host may not have.
-  chmod -R a+rX "$OUT"
+  find "$OUT" -mindepth 1 -exec chmod a+rX {} +
 }
 
 main "$@"
