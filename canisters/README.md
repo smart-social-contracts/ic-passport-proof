@@ -118,6 +118,13 @@ LAN in. The controller is a throwaway Ed25519 key made in `$IPP_BUILD/deploy-loc
 is used. The local IC lives as long as the script (Ctrl-C ends it; `IPP_LOCAL_FOREVER=1` keeps it running without a
 terminal). Everything on it is test data: results say `environment = "test"`.
 
+**With a real passport**, the local registry needs the real CSCAs. Make a proposal with `tools/csca-update propose
+--out-dir <dir>`, place the directory under `$IPP_BUILD` so the sandbox can see it, and set `IPP_CSCA_PROPOSAL=<dir>`:
+a directory applies every part (`proposal-*.json`) in name order. The registry checks each certificate's expiry
+against today, and wants the official `http(s)` source URLs of `sources.json`. A phone on USB reaches the gateway with
+`adb reverse tcp:<port> tcp:<port>`, then a debug build of the app opens the request with the `ic_host` and
+`ic_root_key` extras ([app/README.md](../app/README.md)).
+
 A real deployment does the same steps with `test_mode = false` and real trust anchors; only the maintainer decides
 on one.
 

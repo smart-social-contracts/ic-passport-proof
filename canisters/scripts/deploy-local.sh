@@ -2,7 +2,9 @@
 # A local IC for the app (after fetch-tools.sh and build.sh): PocketIC 16.1.0 in live mode with its HTTP gateway,
 # the verifier and a TEST-MODE registry, wired together:
 #   - set_clients(registry) on the verifier, set_vk for every key in $IPP_VK_DIR (default circuits/fixtures/vk);
-#   - the synthetic trust anchors of $IPP_CSCA_PROPOSAL (default circuits/fixtures/csca_proposal.json) applied.
+#   - the trust anchors of $IPP_CSCA_PROPOSAL applied: by default the synthetic ones of
+#     circuits/fixtures/csca_proposal.json; a directory applies all of tools/csca-update's parts (proposal-*.json)
+#     in name order, e.g. the real CSCAs for a test with a real passport.
 # Prints (and writes to $IPP_BUILD/deploy-local/canisters.json) the gateway URL, the canister ids, the controller
 # and the instance's root key, then keeps running until Ctrl-C.
 #

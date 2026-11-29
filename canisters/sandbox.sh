@@ -36,5 +36,7 @@ exec bwrap \
   ${IPP_LOCAL_PORT:+--setenv IPP_LOCAL_PORT "$IPP_LOCAL_PORT"} \
   ${IPP_LOCAL_BIND:+--setenv IPP_LOCAL_BIND "$IPP_LOCAL_BIND"} \
   ${IPP_LOCAL_FOREVER:+--setenv IPP_LOCAL_FOREVER "$IPP_LOCAL_FOREVER"} \
+  ${IPP_CSCA_PROPOSAL:+--setenv IPP_CSCA_PROPOSAL "$IPP_CSCA_PROPOSAL"} \
+  ${IPP_VK_DIR:+--setenv IPP_VK_DIR "$IPP_VK_DIR"} \
   --chdir "$S" \
   "$@"
