@@ -49,11 +49,11 @@ class SodPartsTest {
     @Test
     fun shortRsaSignaturesAreLeftPadded() {
         val key = ToolPassport.rsaAa().aaPublic!!.let { SignerKey.Rsa(it.modulus, it.publicExponent) }
-        val padded = SodParts.rsaSignature(byteArrayOf(0, 0, 5, 6), key)
+        val padded = SodParts.rsaSignature(byteArrayOf(0, 0, 5, 6), key.size)
         assertEquals(key.modulus.bitLength() / 8, padded.size)
         assertEquals("0506", padded.takeLast(2).toByteArray().toHex())
         assertTrue(padded.dropLast(2).all { it.toInt() == 0 })
-        assertThrows(SodException::class.java) { SodParts.rsaSignature(ByteArray(200) { 1 }, key) }
+        assertThrows(SodException::class.java) { SodParts.rsaSignature(ByteArray(200) { 1 }, key.size) }
     }
 
     @Test

@@ -87,7 +87,7 @@ class FakeWitnessBuilder(private val wrongBinding: Boolean = false) : WitnessBui
     override fun request(chip: ChipData, opening: DocumentOpening, material: RequestMaterial): CircuitCall {
         val request = material.request
         val (hi, lo) = Protocol.bindingHalves(request.binding)
-        val id = RequestCircuits.forChip(chip)
+        val id = CircuitSelection.request(chip, request.query.requiresChipAuth)
         val values = mapOf(
             "tree_root" to material.treeRoot,
             "scope_id" to request.scopeId,
@@ -98,7 +98,7 @@ class FakeWitnessBuilder(private val wrongBinding: Boolean = false) : WitnessBui
             "min_age" to BigInteger.valueOf(request.query.minAge.toLong()),
             "nullifier" to BigInteger.valueOf(99),
             "nationality" to BigInteger(1, "UTO".toByteArray()),
-            "chip_auth" to BigInteger.valueOf(if (id == "request_noaa") 0 else PublicInputs.CHIP_AUTH_AA_FRESH.toLong()),
+            "chip_auth" to BigInteger.valueOf(if (id == CircuitSelection.REQUEST_NOAA) 0 else PublicInputs.CHIP_AUTH_AA_FRESH.toLong()),
         )
         return CircuitCall(id, PublicInputs.pack(id, values).toHex())
     }

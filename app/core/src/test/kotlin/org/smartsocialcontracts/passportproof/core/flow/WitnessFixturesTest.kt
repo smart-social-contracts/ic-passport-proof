@@ -10,21 +10,16 @@ import org.smartsocialcontracts.passportproof.core.chip.ChipData
 import org.smartsocialcontracts.passportproof.core.crypto.CscaTree
 import org.smartsocialcontracts.passportproof.core.crypto.MerkleTree
 import org.smartsocialcontracts.passportproof.core.crypto.MiniJson
-import org.smartsocialcontracts.passportproof.core.ic.Principal
-import org.smartsocialcontracts.passportproof.core.ic.hexToBytes
+import org.smartsocialcontracts.passportproof.core.flow.WitnessTestSupport.answeredChip
+import org.smartsocialcontracts.passportproof.core.flow.WitnessTestSupport.chip
+import org.smartsocialcontracts.passportproof.core.flow.WitnessTestSupport.expectedJson
+import org.smartsocialcontracts.passportproof.core.flow.WitnessTestSupport.requestInfo
+import org.smartsocialcontracts.passportproof.core.flow.WitnessTestSupport.salt
 import org.smartsocialcontracts.passportproof.core.protocol.CscaEntry
-import org.smartsocialcontracts.passportproof.core.protocol.Protocol
 import org.smartsocialcontracts.passportproof.core.protocol.Query
-import org.smartsocialcontracts.passportproof.core.protocol.RequestInfo
 import org.smartsocialcontracts.passportproof.core.prover.ProverException
-import java.io.ByteArrayInputStream
 import java.io.File
 import java.math.BigInteger
-import java.security.MessageDigest
-import java.security.cert.CertificateFactory
-import java.security.cert.X509Certificate
-import java.security.interfaces.ECPublicKey
-import java.security.interfaces.RSAPublicKey
 
 /**
  * The inputs of every circuit, built by the app from the chip files of the synthetic documents, compared with the inputs
@@ -33,55 +28,16 @@ import java.security.interfaces.RSAPublicKey
  * (trust anchors, tree, request) is rebuilt from the same documents and the fixtures' manifests.
  */
 class WitnessFixturesTest {
-    private val root = File(requireNotNull(System.getProperty("repo.root")))
+    private val root = WitnessTestSupport.root
     private val fixtures = File(root, "circuits/fixtures")
 
     /** The registry of the scenario: the CSCAs of both profiles, ordered by the hash of their certificates. */
-    private val anchors: List<CscaEntry> by lazy {
-        val certificates = listOf("rsa_aa", "ecdsa_noaa").map { File(root, "tools/synthetic-passport/documents/$it/csca.der").readBytes() }
-        certificates.sortedBy { MessageDigest.getInstance("SHA-256").digest(it).joinToString("") { b -> "%02x".format(b) } }.mapIndexed { index, der ->
-            val certificate = CertificateFactory.getInstance("X.509").generateCertificate(ByteArrayInputStream(der)) as X509Certificate
-            val keyBytes = when (val key = certificate.publicKey) {
-                is RSAPublicKey -> SignerKey.fixed(key.modulus, (key.modulus.bitLength() + 7) / 8)
-                is ECPublicKey -> SignerKey.fixed(key.w.affineX, 48) + SignerKey.fixed(key.w.affineY, 48)
-                else -> error("unexpected key")
-            }
-            val fingerprint = CscaTree.fingerprint(der)
-            val notAfter = certificate.notAfter.time / 1000
-            val leaf = CscaTree.leaf("UTO", keyBytes, notAfter, fingerprint)
-            CscaEntry(index.toLong(), SignerKey.fixed(leaf, 32), "UTO", notAfter, SignerKey.fixed(fingerprint, 32), keyBytes)
-        }
-    }
+    private val anchors: List<CscaEntry> by lazy { WitnessTestSupport.trustAnchors(listOf("rsa_aa", "ecdsa_noaa")) }
 
     /** The registry's trust anchors in the fixtures' scenario, for other tests. */
     fun anchorsForTests(): List<CscaEntry> = anchors
 
     private fun manifest(profile: String) = MiniJson.parse(File(fixtures, "$profile.json").readText()) as Map<*, *>
-
-    /** A `Prover.toml` of the reference as the JSON the app writes: parameters in file order, values as the app formats them. */
-    private fun expectedJson(toml: File): String {
-        val out = StringBuilder("{")
-        for (line in toml.readLines().filter { it.isNotBlank() }) {
-            val (name, value) = line.split(" = ", limit = 2)
-            if (out.length > 1) out.append(',')
-            out.append('"').append(name).append("\":").append(value.replace(", ", ","))
-        }
-        return out.append('}').toString()
-    }
-
-    private fun chip(profile: String, aaAnswer: ByteArray?): ChipData {
-        fun read(name: String) = File(root, "tools/synthetic-passport/documents/$profile/$name").takeIf { it.isFile }?.readBytes()
-        val dg15 = read("EF.DG15.bin")
-        val outcome = when {
-            dg15 == null -> ActiveAuthOutcome.NotSupported
-            aaAnswer == null -> ActiveAuthOutcome.Skipped
-            else -> ActiveAuthOutcome.Done(ByteArray(8), aaAnswer)
-        }
-        return ChipData(read("EF.COM.bin")!!, read("EF.SOD.bin")!!, read("EF.DG1.bin")!!, dg15, AccessMethod.PACE, outcome)
-    }
-
-    private fun salt(toml: File, name: String): BigInteger =
-        BigInteger(toml.readLines().first { it.startsWith("$name = ") }.substringAfter(" = ").trim('"'))
 
     private fun registrationFile(profile: String, circuit: String) = File(fixtures, "$profile/$circuit.inputs.toml")
 
@@ -121,19 +77,6 @@ class WitnessFixturesTest {
         }
     }
 
-    private fun requestInfo(spec: Map<*, *>): RequestInfo {
-        val registry = Principal((spec["registry"] as String).hexToBytes())
-        val requester = Principal((spec["requester"] as String).hexToBytes())
-        val query = Query((spec["mask"] as String).toInt(), (spec["min_age"] as String).toInt())
-        val scopeId = Protocol.scopeId(registry, requester, spec["scope"] as String)
-        val nonce = (spec["nonce"] as String).hexToBytes()
-        val expires = (spec["expires_at_ns"] as String).toLong()
-        val requestId = (spec["request_id"] as String).toLong()
-        val binding = Protocol.binding(registry, requestId, nonce, scopeId, requester, expires, Protocol.queryHash(query.mask, query.minAge))
-        assertEquals(spec["binding"], binding.joinToString("") { "%02x".format(it) })
-        return RequestInfo(registry, requestId, requester, spec["scope"] as String, query, expires, nonce, scopeId, binding, Protocol.aaChallenge(binding), "Open", "test")
-    }
-
     @Test
     fun rsaDocumentWithActiveAuthentication() {
         check(
@@ -162,21 +105,34 @@ class WitnessFixturesTest {
         assertEquals(2, onlyOther.size)
     }
 
+    private fun material(mask: Int) = RequestMaterial(TestRequests.build(mask = mask), BigInteger.ONE, 0, List(24) { BigInteger.ZERO }, 20261129)
+
     @Test
-    fun aDocumentThatNeedsACircuitThatDoesNotExistIsRefusedByName() {
-        // A chip with an ECDSA Active Authentication key needs request_aa_ecdsa_p256, which does not exist yet.
-        val pair = java.security.KeyPairGenerator.getInstance("EC").apply { initialize(java.security.spec.ECGenParameterSpec("secp256r1")) }.generateKeyPair()
-        val spki = pair.public.encoded
-        val dg15 = byteArrayOf(0x6F, 0x82.toByte(), (spki.size shr 8).toByte(), spki.size.toByte()) + spki
-        val plain = chip("rsa_aa", null)
-        val chipWithEcKey = ChipData(plain.com, plain.sod, plain.dg1, dg15, AccessMethod.PACE, ActiveAuthOutcome.Done(ByteArray(8), ByteArray(64)))
-        val opening = DocumentOpening(BigInteger.ONE, plain.dg1, BigInteger.TWO, dg15)
-        val material = RequestMaterial(requestInfoForTests(), BigInteger.ONE, 0, List(24) { BigInteger.ZERO }, 20261129)
-        val e = assertThrows(ProverException::class.java) { NoirWitnessBuilder().request(chipWithEcKey, opening, material) }
-        assertTrue(e.message!!, e.message!!.contains("request_aa_ecdsa_p256"))
+    fun theCircuitOfARequestFollowsTheKeyOfTheChip() {
+        // The three kinds of chip key the request circuits take; the second and third answer with an ECDSA signature and name the hash it used
+        for ((profile, circuit) in listOf("rsa_aa" to "request_aa_rsa", "ecdsa_aa" to "request_aa_ecdsa_p256", "brainpool_aa" to "request_aa_ecdsa_brainpoolp256r1")) {
+            val answered = answeredChip(profile)
+            val opening = DocumentOpening(BigInteger.ONE, answered.dg1, BigInteger.TWO, answered.dg15)
+            val call = NoirWitnessBuilder().request(answered, opening, material(Query.CHIP_AUTH))
+            assertEquals(profile, circuit, call.circuitId)
+            assertEquals(profile, circuit.contains("ecdsa"), call.inputsJson.contains("\"aa_hash_size\":\"32\""))
+        }
     }
 
-    private fun requestInfoForTests() = TestRequests.build()
+    @Test
+    fun aChipKeyThatNoCircuitCoversIsNamedWhenTheRequestNeedsItsSignature() {
+        // A P-384 Active Authentication key: the circuits take P-256 and brainpoolP256r1 only
+        val pair = java.security.KeyPairGenerator.getInstance("EC").apply { initialize(java.security.spec.ECGenParameterSpec("secp384r1")) }.generateKeyPair()
+        val spki = pair.public.encoded
+        val dg15 = byteArrayOf(0x6F, spki.size.toByte()) + spki
+        val plain = chip("rsa_aa")
+        val chipWithEcKey = ChipData(plain.com, plain.sod, plain.dg1, dg15, AccessMethod.PACE, ActiveAuthOutcome.Done(ByteArray(8), ByteArray(96)))
+        val opening = DocumentOpening(BigInteger.ONE, plain.dg1, BigInteger.TWO, dg15)
+        val e = assertThrows(ProverException::class.java) { NoirWitnessBuilder().request(chipWithEcKey, opening, material(Query.CHIP_AUTH)) }
+        assertTrue(e.message!!, e.message!!.contains("P-384"))
+        // A request that does not ask for the chip's signature is answered without it: aa_skipped
+        assertEquals("request_noaa", NoirWitnessBuilder().request(chipWithEcKey, opening, material(3)).circuitId)
+    }
 
     @Test
     fun theJsonIsCompactAndOrderedAndEscaped() {

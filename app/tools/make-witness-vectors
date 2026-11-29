@@ -1,0 +1,119 @@
+#!/usr/bin/env python3
+"""Write app/core/src/test/vectors/witness: what the Python reference feeds the circuits, for every synthetic profile.
+
+    app/tools/make-witness-vectors          (Python 3.10 or newer, no other tools; about two minutes)
+
+For each profile of tools/synthetic-passport it registers the document in a registry that trusts its CSCA alone (the
+way circuits/tests/test_variants.py does) and answers requests with it. `WitnessVectorsTest` rebuilds the same inputs
+from the chip files with the app's own code and compares them, byte for byte. The salts and the requests are fixed,
+so every run writes the same files, and CI fails if the committed ones differ from a fresh run.
+
+Layout, per profile: `<profile>.json` (the manifest) and `<profile>/<circuit id>.inputs.toml` (the Prover.toml of each
+circuit run, private inputs included, as circuits/scripts/make-fixtures writes them). Synthetic data only.
+"""
+import hashlib
+import json
+import pathlib
+import shutil
+import sys
+
+REPO = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / "circuits" / "scripts"))
+
+import noir  # noqa: E402
+from scenario import PROFILES, Scenario  # noqa: E402  (it puts crypto-py and tools/synthetic-passport on the path)
+
+from ipp_crypto import request  # noqa: E402
+
+VECTORS = REPO / "app" / "core" / "src" / "test" / "vectors" / "witness"
+
+# A fixed registry and requester. Canister ids and principals are raw bytes.
+REGISTRY = bytes.fromhex("00000000015000010101")
+REQUESTER = bytes.fromhex("00000000015000020101")
+TODAY = 20261129
+EXPIRES_AT_NS = 1795996800 * 10**9
+
+
+def hex_word(value):
+    return "%064x" % value
+
+
+def request_fields(request_id, scope, mask, min_age):
+    """A request as the registry would hold it, with the values it derives (protocol section 3)."""
+    nonce = hashlib.sha256(b"ipp witness vectors/nonce/%d" % request_id).digest()
+    scope_id = request.scope_id(REGISTRY, REQUESTER, scope)
+    binding = request.binding(
+        REGISTRY, request_id, nonce, scope_id, REQUESTER, EXPIRES_AT_NS, request.query_hash(mask, min_age)
+    )
+    return {
+        "request_id": request_id,
+        "registry": REGISTRY.hex(),
+        "requester": REQUESTER.hex(),
+        "scope": scope,
+        "mask": mask,
+        "min_age": min_age,
+        "expires_at_ns": EXPIRES_AT_NS,
+        "nonce": nonce.hex(),
+        "scope_id": hex_word(scope_id),
+        "binding": binding.hex(),
+        "aa_challenge": request.aa_challenge(binding).hex(),
+        "current_date": TODAY,
+    }
+
+
+def write_inputs(profile, circuit_id, inputs):
+    """Write the Prover.toml of one circuit run; returns its path relative to the vectors."""
+    path = "%s/%s.inputs.toml" % (profile, circuit_id)
+    (VECTORS / path).write_text(noir.to_toml(inputs))
+    return path
+
+
+def profile_vectors(profile):
+    scenario = Scenario([profile])
+    passport = scenario.passports[profile]
+    has_aa = passport.aa_key is not None
+    (VECTORS / profile).mkdir(parents=True)
+
+    registration = [
+        {"circuit_id": circuit_id, "inputs": write_inputs(profile, circuit_id, inputs)}
+        for circuit_id, inputs in scenario.registration(profile)
+    ]
+
+    # The first request asks for everything the document can answer. A document with Active Authentication also
+    # answers a second one without it: request_noaa, chip_auth aa_skipped.
+    everything = request.MASK_NATIONALITY | request.MASK_AGE | request.MASK_NOT_EXPIRED
+    asked = [("request_1", request_fields(1, "vectors/members", everything | (request.MASK_AA_FRESH if has_aa else 0), 18), None)]
+    if has_aa:
+        asked.append(("request_2", request_fields(2, "vectors/visitors", 0, 0), False))
+    requests = []
+    for name, fields, with_aa in asked:
+        circuit_id, inputs = scenario.request(
+            profile,
+            [scenario.leaf(profile)],
+            int(fields["scope_id"], 16),
+            bytes.fromhex(fields["binding"]),
+            fields["current_date"],
+            fields["mask"],
+            fields["min_age"],
+            with_aa,
+        )
+        entry = {"name": name, "circuit_id": circuit_id, "inputs": write_inputs(profile, name, inputs), "request": fields}
+        if circuit_id.startswith("request_aa_"):
+            # What the chip answers, before the circuit's form of it (a lower s, a longer r || s) is made
+            entry["aa_response"] = passport.active_authentication(bytes.fromhex(fields["aa_challenge"])).hex()
+        requests.append(entry)
+
+    manifest = {"profile": profile, "registration": registration, "leaf": hex_word(scenario.leaf(profile)), "requests": requests}
+    (VECTORS / (profile + ".json")).write_text(json.dumps(manifest, indent=1) + "\n")
+
+
+def main():
+    shutil.rmtree(VECTORS, ignore_errors=True)
+    VECTORS.mkdir(parents=True)
+    for profile in sorted(PROFILES):
+        profile_vectors(profile)
+        print("wrote the vectors of", profile)
+
+
+if __name__ == "__main__":
+    main()

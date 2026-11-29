@@ -80,7 +80,7 @@ The files are byte ranges of `g1.dat` and `g2.dat` on the ceremony's host, in th
 two G1 points and the G2 point with the ceremony's; and by a host test, which compresses the G1 points and has
 Barretenberg check them against the chunk hashes compiled into it.
 
-It is 2^20 points, not the 2^18 of decision 0001. `reg_dsc_p384_sha384` has 395,370 gates, which is 2^19
+It is 2^20 points, not the 2^18 of decision 0001. `reg_dsc_p384_sha384` has 514,429 gates, which is 2^19
 ([`circuits/BENCHMARKS.md`](../../circuits/BENCHMARKS.md)), and the P-521 and brainpoolP512r1 registration circuits with
 SHA-512 are bigger still. The file is 64 MiB in the APK; a circuit uses only as many points as it has gates.
 

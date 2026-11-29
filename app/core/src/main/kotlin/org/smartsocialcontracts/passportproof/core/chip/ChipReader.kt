@@ -30,7 +30,7 @@ enum class ReadStep { CONNECTING, UNLOCKING, READING_COM, READING_SOD, READING_D
  */
 interface ChipReader {
     /**
-     * Unlocks the document with [key], reads EF.COM, EF.SOD, EF.DG1 and, if the SOD lists it, EF.DG15, and answers
+     * Unlocks the document with [key], reads EF.COM, EF.SOD, EF.DG1 and, if the SOD lists it, EF.DG15 (with EF.DG14), and answers
      * [aaChallenge] (8 bytes) if the document supports Active Authentication. A null challenge skips AA.
      */
     @Throws(ChipException::class)

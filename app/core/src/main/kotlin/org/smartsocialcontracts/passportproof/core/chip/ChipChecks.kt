@@ -33,6 +33,7 @@ object ChipChecks {
         if (!matches(1, data.dg1)) problems.add("The chip's data does not match its security file (DG1). The document may be damaged.")
         if (data.dg15 != null && !matches(15, data.dg15)) problems.add("The chip's authentication key does not match its security file (DG15).")
         if (data.dg15 == null && 15 in hashes) problems.add("The chip's authentication key was not read.")
+        if (data.dg14 != null && !matches(14, data.dg14)) problems.add("The chip's authentication settings do not match its security file (DG14).")
 
         val outcome = data.activeAuth
         if (outcome is ActiveAuthOutcome.Done) {

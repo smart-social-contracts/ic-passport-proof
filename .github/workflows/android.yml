@@ -3,14 +3,15 @@ name: android
 # The Android app (app/): build, unit tests, policy checks, and a double build to check reproducibility (R10, R11).
 # Nothing is published and no APK is uploaded: only test reports.
 # The tests read files of the other parts of the repository (the registry's Candid file, the circuits' fixtures, the
-# reference encodings, the synthetic documents), so a change to those runs this workflow too.
+# reference encodings, the synthetic documents, the scenario that makes the witness vectors), so a change to those runs
+# this workflow too.
 
 on:
   pull_request:
-    paths: ['app/**', '.github/workflows/android.yml', 'canisters/registry/registry.did', 'circuits/fixtures/**', 'circuits/bin/**', 'crypto-py/**', 'tools/synthetic-passport/**']
+    paths: ['app/**', '.github/workflows/android.yml', 'canisters/registry/registry.did', 'circuits/fixtures/**', 'circuits/bin/**', 'crypto-py/**', 'tools/synthetic-passport/**', 'circuits/scripts/scenario.py', 'circuits/scripts/noir.py']
   push:
     branches: [main]
-    paths: ['app/**', '.github/workflows/android.yml', 'canisters/registry/registry.did', 'circuits/fixtures/**', 'circuits/bin/**', 'crypto-py/**', 'tools/synthetic-passport/**']
+    paths: ['app/**', '.github/workflows/android.yml', 'canisters/registry/registry.did', 'circuits/fixtures/**', 'circuits/bin/**', 'crypto-py/**', 'tools/synthetic-passport/**', 'circuits/scripts/scenario.py', 'circuits/scripts/noir.py']
   workflow_dispatch:
 
 permissions:
@@ -81,6 +82,27 @@ jobs:
           name: prover-library
           path: app/prover-native/out/jniLibs
           retention-days: 1
+
+  # The inputs of every circuit for every synthetic profile, as the Python reference makes them, are committed under
+  # app/core/src/test/vectors/witness: WitnessVectorsTest compares the app's own inputs with them. Written again here, they
+  # must be the same files, so the app is compared with the reference as it is now, not as it once was.
+  witness-vectors:
+    name: the witness vectors are the reference's
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Write the vectors again
+        run: app/tools/make-witness-vectors
+      - name: Nothing changed, nothing is missing, nothing is left over
+        run: |
+          git add --intent-to-add app/core/src/test/vectors
+          git diff --exit-code -- app/core/src/test/vectors
 
   test:
     name: build, test, policy checks
