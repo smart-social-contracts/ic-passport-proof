@@ -66,8 +66,12 @@ delegation, and on every bit-flipped variant of it.
   own fields and refuses the request if the registry's values differ, so the proof is bound to what the user approved.
 - The request comes from `RegistryClient.requestInfo`, a replicated call with a verified certificate. The consent
   screen (`Consent`) shows the requester principal and the canister id, the label the requester chose (marked as
-  theirs), one plain sentence per mask bit, the expiry, and Approve or Decline. A request with a mask bit the app does
-  not know, an expired request, or one that is no longer open cannot be approved.
+  theirs), one plain sentence per mask bit, what the chip check means for this request (whether the request needs the
+  chip to show that it is really there, and what that is), the expiry, and Approve or Decline. A request with a mask bit
+  the app does not know, an expired request, or one that is no longer open cannot be approved.
+- A request reaches the app as a link the system opens, as a link pasted on the home screen, or through "Scan a
+  request", which reads the link's QR code with the camera (see "Scanning a request"). All three end in
+  `RequestRef.parse`.
 - **Only known registries.** A link names the registry canister it is for, and the app would prove a passport fact to
   whichever canister that is, so `RegistryPolicy` checks it before anything is asked: the canister id must be in
   `core/.../KnownRegistries.kt`, a committed list (so every build of a tag is the same). The list is empty until a
@@ -104,8 +108,15 @@ JMRTD 0.8.10, scuba 0.1.0 and BouncyCastle, unmodified, from Maven Central (LGPL
 - `ChipChecks` runs on the phone before any proof: the data groups must match the SOD's hashes, and the AA answer must
   verify under the DG15 key (`ActiveAuthVerifier`: ISO 9796-2 scheme 1 for RSA, plain r||s ECDSA). The certificate
   chain from the state's CSCA to the SOD is checked inside the proof, not here.
-- The screen tells the user where to hold the document and what is happening (unlocking, reading, authenticating, a
-  retry). Reader mode is used, with no NDEF check and a longer presence-check delay.
+- The screen shows where to hold the document and says what is happening (unlocking, reading, authenticating, a
+  retry). On Android 14 and later `NfcAdapter.getNfcAntennaInfo()` gives the phone's size and its antenna's place, and
+  the drawing shows this phone with a mark at that place (`AntennaSpot`, `NfcGuideView`); a phone that does not say, as
+  many do not, and every older one get a general drawing with the passport at the middle of the back. The display stays
+  on while the app listens (`FLAG_KEEP_SCREEN_ON`, cleared when another screen is shown; the same while proving). When
+  the read fails the screen says so with the hint that fits the `ChipFailure` (moved away too early, answered too
+  slowly, wrong details, not a document) and offers "Try again"; for wrong details it offers "Check the details"
+  instead, because the same details cannot work. Reader mode is used, with no NDEF check and a longer presence-check
+  delay.
 - R8 keeps BouncyCastle, JMRTD and scuba whole: BouncyCastle loads its algorithms by class name, which a shrinker cannot
   see, and this cannot be tested on the JVM. The release APK is about 2.7 MB without the prover.
 
@@ -133,9 +144,24 @@ real passport test.
   root the app computed, and the fresh-chip-authentication value if the request demands it; a registration proof must
   output the leaf the app computed. A request that demands the chip's proof is refused up front for a document that
   cannot give it.
-- Storage (R1): nothing is stored unless the user ticks "Remember this document". Then the opening is encrypted with an
-  Android Keystore AES-256-GCM key in a file that is excluded from backups; "Forget it now" on the home screen deletes
-  the file and the key. One document at most.
+- The flow stores nothing. It is handed the document's opening: a fresh one, or that of a document the user chose to
+  remember, which skips registration while its leaf is still in the tree (see "What the phone keeps").
+- Progress (`progress/`): the flow says which proofs it will make (`FlowEvent.Plan`: the three registration proofs if
+  the document is new to the registry, then the request proof) and reports each step. The screen lists the steps by
+  name with the time each took and, for the proofs, how long they may take. The first guess comes from the circuit's
+  size in gates (`CircuitGates`, from circuits/BENCHMARKS.md) and a speed assumed for a mid-range phone; every proof the
+  phone makes corrects that speed (`ProvingSpeed`), within the same run and for the next one. The app keeps that one
+  number between runs, not which circuits it proved, which would say what kind of document was read. The line that
+  names the running step is a live region, so TalkBack says each new step; the ticking clock is not read out.
+- A document no circuit covers gets its own screen instead of an error: what it means (nothing is wrong with the
+  document, nothing was sent), what the user can do, the app's finding, and "Copy technical details". What is copied is
+  shown in full on the screen: `TechnicalDetails` names the algorithms the document uses with their object identifiers,
+  the sizes of its keys, and the app's version, **and nothing else**. It never reads DG1 and quotes no names, dates,
+  serial numbers, key values or signatures; `TechnicalDetailsTest` checks that for every synthetic document.
+- After a proof the app says "Done. You can go back to <the requester's label> now", what the requester can now see,
+  and what level of chip proof the passport gave (`aa_fresh`, `aa_skipped`, `none_unsupported`) in plain words. A
+  request carries no return link yet (it needs a change of the registry's API): `doneScreen` takes the action for a "go
+  back" button and gets none today.
 - The prover's native library goes to `prover-native/out/jniLibs/arm64-v8a/libippprover.so` (`sourceSets.main.jniLibs` in
   `android/build.gradle.kts`; AGP does not strip it again). It is in `tools/native-allowlist.txt`, so `check-apk.sh`
   accepts it and rejects any other `.so`. Circuits are read from `assets/circuits/<circuit id>.json`.
@@ -152,8 +178,9 @@ a certified reply. If that reply is lost on the way back, the app says the proof
 the user to check with the requester before trying again, because a request is answered once.
 
 **Test registries.** A registry installed in test mode answers `environment = "test"`. The app treats anything other than
-`"production"` as a test: the consent screen and the result screen start with a red strip, "Test registry: not a
-real verification", and the result is titled "Proof accepted by a test registry".
+`"production"` as a test: the consent screen and the result screen start with a strip in the screen's colours turned
+around (white on black in the light theme), "Test registry: not a real verification", the result is titled "Accepted by a
+test registry", and a history entry is marked "Test registry".
 
 **Witness builder.** `NoirWitnessBuilder` builds the inputs of all 48 circuits of `circuits/bin` as the JSON the native prover
 reads (Noir's ABI input format: an object of the circuit's `main` parameters; integers and fields as decimal strings, byte
@@ -271,6 +298,120 @@ frame are untested; the text logic and the frame crop are unit tested.
 
 Building needs the NDK and CMake: `tools/fetch-toolchain.sh` now fetches NDK r27b and CMake 3.22.1 by SHA-256 as well, and
 `tools/build.sh` runs `tools/fetch-tesseract.sh` first.
+
+## Scanning a request
+
+A phone's own camera app does not open `ipp://` links on every phone, so the home screen has "Scan a request": it opens
+the back camera on the same screen and through the same class as the zone reader (`camera/BackCamera`, the same CAMERA
+permission), reads the QR code and hands its text to `RequestRef.parse`, exactly like a pasted link. A code that is not
+a request link is not followed: the screen says so and keeps looking. Pasting and opening a link work as before, also
+when the camera is denied.
+
+**The camera (R7)** is used for these two things only, the machine readable zone and the QR code of a request, and
+only while one of the two camera screens is shown. Frames live in memory and are never stored or sent.
+
+The decoder is ZXing's core (`com.google.zxing:core` 3.5.4, Apache-2.0), used through `core/.../qr/QrCode`. It is
+allowed under R3 and R12 because it is none of what they exclude: it is plain Java from Maven Central, pinned by
+SHA-256 in `verification-metadata.xml`, with no native code, no network code and no tie to Play Services, ML Kit or
+any Google service (the `com.google` in its name is where the project began; the policy tests' list of forbidden
+groups does not include it, and `check-apk.sh` still finds no Google service class). Its licence and notice are in
+"About and licences". Tested on the JVM: a link drawn as a QR code into a camera frame is read at all four rotations,
+noise gives nothing, and other text is not taken for a request. **Not run on a phone.** Both camera screens are
+landscape: the preview is turned and scaled for that orientation (`BackCamera.orient`), and the scanner reuses it
+unchanged rather than add an upright preview nobody could try.
+
+## What the phone keeps
+
+Nothing, unless the user asks (R1). What it can keep, all of it only on this phone, in files the system does not back
+up, sealed with AES-256-GCM keys that live in the Android Keystore (`store/KeystoreKey`):
+
+- **My documents** (the maintainer's decision of 29 Nov 2026; `core/.../documents`, `store/DocumentFiles`). On the
+  screen before the proof the user can switch on "Remember this document". A remembered document skips registration
+  the next time it is read, and it is listed under "My documents" with a nickname the user chose, the issuing country,
+  the expiry date and the last three characters of the document number. The holder's name is kept only while the user
+  has "Show name" on for that document; turning it off deletes the stored name. What is stored per document is the
+  leaf salt and the private nullifier (what links the phone to the registration), a SHA-256 over DG1 and DG15 by which
+  the chip is recognised, and those few facts; **not DG1**, so the name, the full number and the date of birth are not
+  on the phone unless the name was asked for. Because DG1 is not kept, a name switched on later appears the next time
+  the document is read. There is one file per document; "Delete" removes one, "Delete all" removes the files and the
+  key. The photo is not read (R9): the list shows a plain figure in its place, and `RememberedDocument.photo` is always
+  empty until a later change reads DG2.
+- The key of My documents works only for 30 seconds after the user confirmed the phone's screen lock or fingerprint
+  (`setUserAuthenticationRequired`). The app asks with the system's own confirm screen
+  (`KeyguardManager.createConfirmDeviceCredentialIntent`, `store/DeviceAuth`) whenever the list is opened, and again if
+  a change comes after the 30 seconds. That screen needs no permission; the newer `BiometricPrompt` would need
+  `USE_BIOMETRIC`, and the app's permissions are NFC, INTERNET and CAMERA only (R7). On a phone without a screen lock
+  nothing can be remembered, and removing the screen lock destroys the key and with it the list.
+- In a request the user can say which remembered document they are about to read ("Choose from My documents"): its
+  expiry date is filled in, and the app says so if another document is then read. The chip is always read; the
+  document number and the date of birth are never stored, so they are typed or read by the camera each time. The
+  document that was read is matched to the list by its chip, whichever was chosen. A document remembered for a
+  request that then fails to register is forgotten again.
+- A document remembered by version 0.1.0-rc.1 (one opening, with DG1 in it, under a key that asked for nothing) moves
+  into the list the first time My documents is unlocked; the old file and its key are deleted (`FirstVersionOpening`).
+- **History** (`core/.../history`, `store/HistoryStore`): if the user turns it on, each proof that left the phone is
+  noted: the requester's principal, the registry canister, the requester's label, what was asked (the mask and the
+  minimum age, never what the passport answered), the time, and what became of it (accepted, refused by the registry,
+  or sent with the answer lost). "Delete" removes one entry, "Delete all" removes the file and its key. **The history
+  is off until the user turns it on** (`Settings.HISTORY_ON_AT_FIRST`), because R1 says to store nothing unless the user
+  opts in; the brief for this feature said "default on", so this is a decision for the maintainer, and one constant.
+  Turning it off stops the noting and leaves what is there until the user deletes it.
+- The phone's proving speed: one number in the app's preferences (see "Proving").
+
+**Not run on a phone**: the Keystore keys, the confirm screen and the 30 seconds are as the platform documents them
+and are untested; the records, the list's rules and the move from the first version are unit tested with the storage
+replaced (`DocumentsTest`, `HistoryTest`).
+
+## The screens (`android/.../ui`)
+
+`MainActivity` decides which screen comes next and does the work between them. What a screen looks like is a function
+in `ui/` that takes what to show and what its buttons do, and returns a View: `HomeScreens`, `PassportScreens`,
+`ProofScreens`, `KeptScreens`. They are built from the parts of `Ui`, the design system:
+
+- **Colour**: whites, blacks and greys only (`res/values/colors.xml` and its dark twin in `values-night`; the app
+  follows the system setting). No accent hue. A problem is said with a frame, a sign and words in a heavier weight,
+  not with red; what must not be missed (a test registry) is shown with the screen's colours turned around.
+- **Type and space**: one scale (28, 17, 16, 14, 13 sp), a 24 dp gutter, parts 12 dp apart and sections 32 dp, one
+  corner radius. Text sizes are in sp and nothing has a fixed height, so the user's font size applies.
+- **Parts**: a main button (ink), a second button (outline), a quiet button (text), cards, labelled fields, switches,
+  lines that lead on, and the scaffold of a screen: the way back at the top, a scrolling column, the actions fixed at
+  the bottom.
+
+Plain framework Views, drawables and one theme on `android:Theme.Material` (part of Android, not the Material
+Components library): no AndroidX, no Material Components, no XML layouts (R3, R12).
+
+**Words.** Every sentence the app shows is in `res/values/strings.xml`. The core reports what happened as codes
+(`ChipFailure`, `ChipProblem`, `MrzProblem`, `FlowFailure`, `Blocked`), and `ui/Words` says it in the user's language.
+What a lower layer says in its own words (the registry's refusal, the network's reject message, an internal check, the
+finding about an unsupported document) is shown under a translated sentence as a "technical detail", in English.
+Translations: German, French, Spanish, Italian, Dutch and Portuguese (`values-de`, `-fr`, `-es`, `-it`, `-nl`, `-pt`).
+**They were made by a machine and await review by native speakers**; until then English is the reference.
+`WordsInResourcesTest` fails on a sentence written into the app's code, on a translation that misses a string or has
+one too many, and on a changed placeholder.
+
+**Accessibility.** `ScreensTest` draws every screen in every state of `ScreenCatalogue` and checks each
+(`Accessibility`): every control has a name for a screen reader (its text, its label, or a description), every
+picture a screen reader would meet has words, everything that can be tapped is at least 48 dp in both directions, and
+no text is cut off, also with the font twice as large and in German, the longest of the translations. `PaletteTest`
+holds the palette to a contrast of 4.5:1 for text and 3:1 for the edges of controls, in both themes, and to greys.
+Titles are headings, a screen's name is announced when it appears, a field's label is tied to the field, and the lines
+that change while the user waits (the chip's progress, the proving step, a typing mistake) are live regions. The order
+a screen reader walks is the order on the screen, top to bottom. Not checked by a test: the order itself, and what
+TalkBack really says on a phone.
+
+**Pictures of the screens.** The app's window is `FLAG_SECURE` (R1), so a phone cannot photograph it, in any build.
+`ScreensTest` draws the same Views on the JVM with [Paparazzi](https://github.com/cashapp/paparazzi) 1.3.5 (Apache-2.0),
+a test-only tool: it is a plugin and a `testImplementation` dependency of `:android`, pinned by SHA-256 like every
+other dependency, and nothing of it is in the APK (the policy tests read the release classpath and the APK itself).
+[docs/ui](../docs/ui) has every screen in light and dark. To draw them again after a change:
+
+```
+tools/sandbox.sh tools/build.sh :android:screenshots
+```
+
+The task runs the tests, files the pictures by name into `docs/ui` (and the five of the repository's README into
+`docs/ui/readme`), and leaves the large-text and German sets in `android/build/ui` for looking at. The pictures are
+documentation: CI draws and checks the screens but compares them with nothing.
 
 ## Policy tests (R2, R3, R7, R12, R13)
 
