@@ -1,6 +1,7 @@
 package org.smartsocialcontracts.passportproof.core.documents
 
 import org.jmrtd.lds.icao.DG1File
+import org.smartsocialcontracts.passportproof.core.chip.ChipAccessKey
 import org.smartsocialcontracts.passportproof.core.chip.ChipData
 import org.smartsocialcontracts.passportproof.core.flow.DocumentOpening
 import java.io.ByteArrayInputStream
@@ -38,6 +39,11 @@ class DocumentFacts(val country: String, val expiry: String, val numberTail: Str
  * the document again (the leaf salt and the private nullifier) and what the list shows: a nickname the user chose, the
  * issuing country, the expiry date and the last three characters of the document number. The holder's name is kept only
  * while [showName] is on. DG1 itself is not kept: the chip is recognised by [fingerprint], a salted hash of its files.
+ *
+ * While [keepChipKey] is on (it is by default, the maintainer's wish of 29 Nov 2026) the record also keeps [chipKey],
+ * what opens the chip, so that reading the document again asks for no typing and no camera. It is the key derived from
+ * the number and the dates, not the fields themselves. A record made before this existed has none until a read with
+ * typed details fills it in.
  */
 class RememberedDocument(
     val id: String,
@@ -55,7 +61,14 @@ class RememberedDocument(
     val salt: BigInteger,
     val privateNullifier: BigInteger,
     val fingerprint: ByteArray,
+    val keepChipKey: Boolean,
+    /** Null while [keepChipKey] is off, and until the chip was read with typed details after it was turned on. */
+    val chipKey: ChipAccessKey?,
 ) {
+    init {
+        require(keepChipKey || chipKey == null) { "A chip key is kept only while the user wants it kept" }
+    }
+
     /** True if this is the document that was just read. */
     fun isFor(chip: ChipData): Boolean = fingerprint.contentEquals(fingerprintOf(salt, chip.dg1, chip.dg15))
 
@@ -65,8 +78,13 @@ class RememberedDocument(
         return DocumentOpening(salt, chip.dg1, privateNullifier, chip.dg15)
     }
 
-    fun copy(nickname: String = this.nickname, showName: Boolean = this.showName, name: String? = this.name) =
-        RememberedDocument(id, nickname, country, expiry, numberTail, showName, name, photo, salt, privateNullifier, fingerprint)
+    fun copy(
+        nickname: String = this.nickname,
+        showName: Boolean = this.showName,
+        name: String? = this.name,
+        keepChipKey: Boolean = this.keepChipKey,
+        chipKey: ChipAccessKey? = this.chipKey,
+    ) = RememberedDocument(id, nickname, country, expiry, numberTail, showName, name, photo, salt, privateNullifier, fingerprint, keepChipKey, chipKey)
 
     fun encode(): ByteArray {
         val out = ByteArrayOutputStream()
@@ -80,26 +98,32 @@ class RememberedDocument(
             writeUTF(name.orEmpty())
             writeInt(photo?.size ?: 0); photo?.let { write(it) }
             write(fixed(salt)); write(fixed(privateNullifier)); write(fingerprint)
+            writeBoolean(keepChipKey)
+            writeBoolean(chipKey != null)
+            chipKey?.let { write(it.mrzPassword); writeUTF(it.can.orEmpty()) }
         }
         return out.toByteArray()
     }
 
     companion object {
-        private const val FORMAT_VERSION = 1
+        /** Version 2 added the chip key. A record of version 1 reads as "keep the key, none known yet". */
+        private const val FORMAT_VERSION = 2
+        private const val FIRST_FORMAT_VERSION = 1
         private const val WORD = 32
 
-        fun of(id: String, opening: DocumentOpening, nickname: String, showName: Boolean): RememberedDocument {
+        fun of(id: String, opening: DocumentOpening, nickname: String, showName: Boolean, keepChipKey: Boolean, chipKey: ChipAccessKey?): RememberedDocument {
             val facts = DocumentFacts.of(opening.dg1)
             return RememberedDocument(
                 id, nickname, facts.country, facts.expiry, facts.numberTail, showName, facts.name.takeIf { showName }, photo = null,
-                opening.salt, opening.privateNullifier, fingerprintOf(opening.salt, opening.dg1, opening.dg15),
+                opening.salt, opening.privateNullifier, fingerprintOf(opening.salt, opening.dg1, opening.dg15), keepChipKey, chipKey.takeIf { keepChipKey },
             )
         }
 
         /** Throws [IllegalArgumentException] for bytes that are not a record of this version. */
         fun decode(id: String, bytes: ByteArray): RememberedDocument = try {
             val input = DataInputStream(ByteArrayInputStream(bytes))
-            require(input.readUnsignedByte() == FORMAT_VERSION) { "Unknown document format" }
+            val version = input.readUnsignedByte()
+            require(version == FIRST_FORMAT_VERSION || version == FORMAT_VERSION) { "Unknown document format" }
             val nickname = input.readUTF()
             val country = input.readUTF()
             val expiry = input.readUTF()
@@ -111,8 +135,14 @@ class RememberedDocument(
             val salt = BigInteger(1, ByteArray(WORD).also(input::readFully))
             val nullifier = BigInteger(1, ByteArray(WORD).also(input::readFully))
             val fingerprint = ByteArray(WORD).also(input::readFully)
+            val keepChipKey = version == FIRST_FORMAT_VERSION || input.readBoolean()
+            val chipKey = if (version != FIRST_FORMAT_VERSION && input.readBoolean()) {
+                ChipAccessKey(ByteArray(ChipAccessKey.PASSWORD_SIZE).also(input::readFully), input.readUTF().ifEmpty { null })
+            } else {
+                null
+            }
             require(input.available() == 0) { "Trailing bytes after the document" }
-            RememberedDocument(id, nickname, country, expiry, numberTail, showName, name, photo, salt, nullifier, fingerprint)
+            RememberedDocument(id, nickname, country, expiry, numberTail, showName, name, photo, salt, nullifier, fingerprint, keepChipKey, chipKey)
         } catch (e: IOException) {
             throw IllegalArgumentException("Truncated document", e)
         }

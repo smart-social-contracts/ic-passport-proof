@@ -82,6 +82,8 @@
     <string name="mrz_from_camera">Gelezen met de camera. Vergelijk elke waarde met je document voordat je doorgaat.</string>
     <string name="mrz_choose">Kies uit Mijn documenten</string>
     <string name="mrz_chosen">Je koos “%s”. De vervaldatum is al ingevuld. Typ de rest.</string>
+    <string name="mrz_will_save">Deze gegevens worden als code voor dit paspoort bewaard, versleuteld achter je schermvergrendeling, zodat je ze niet opnieuw hoeft te typen.</string>
+    <string name="mrz_saved_refused">De bewaarde gegevens openden de chip van dit paspoort niet. Is het de chip die je koos? Typ de gegevens nog één keer.</string>
     <string name="mrz_personal_number">Persoonsnummer</string>
     <string name="mrz_whole_zone">De hele zone</string>
     <string name="mrz_problem_number">Het documentnummer heeft 1 tot 9 letters en cijfers.</string>
@@ -121,6 +123,7 @@
     <string name="scan_position_middle">in het midden van de achterkant</string>
     <string name="scan_position_bottom">in het onderste deel van de achterkant</string>
     <string name="scan_waiting">Wachten op het paspoort…</string>
+    <string name="scan_saved">De bewaarde gegevens van “%s” worden gebruikt. Er hoeft niets getypt te worden.</string>
     <string name="scan_connecting">Paspoort gevonden. Houd het stil.</string>
     <string name="scan_unlocking">De chip wordt ontgrendeld…</string>
     <string name="scan_reading_list">De bestandslijst van de chip wordt gelezen…</string>
@@ -194,6 +197,7 @@
     <string name="error_certificate">Het antwoord kon niet worden gecontroleerd met de hoofdsleutel van het netwerk en is daarom genegeerd.</string>
     <string name="error_rejected">De dienst weigerde het verzoek.</string>
     <string name="error_refused">Het register weigerde.</string>
+    <string name="error_already_answered">Dit paspoort heeft deze dienst voor dit doel al beantwoord. Elk paspoort telt één keer.</string>
     <string name="error_proof">Het bewijs kon niet worden gemaakt.</string>
     <string name="error_format">Het antwoord van het netwerk had niet de verwachte vorm.</string>
     <string name="error_network">Het netwerk is niet bereikbaar. Controleer de verbinding en probeer het opnieuw.</string>
@@ -284,6 +288,10 @@
     <string name="document_nickname_hint">Mijn paspoort</string>
     <string name="document_show_name">Naam tonen</string>
     <string name="document_name_later">De naam verschijnt nadat je dit document opnieuw hebt gelezen.</string>
+    <string name="document_keep_key">Onthoud hoe de chip wordt geopend</string>
+    <string name="document_key_on">Bewaart een code die is gemaakt van het nummer en de data, versleuteld achter je schermvergrendeling, zodat je ze niet opnieuw hoeft te scannen of te typen. Uitzetten wist de code.</string>
+    <string name="document_key_later">Er is nog niets bewaard. De code wordt bewaard de volgende keer dat je dit paspoort leest met getypte gegevens.</string>
+    <string name="document_key_off">Er wordt geen code bewaard. Je scant of typt de gegevens elke keer.</string>
     <string name="document_rename">Hernoemen</string>
     <string name="document_save">Opslaan</string>
     <string name="document_delete">%s verwijderen</string>

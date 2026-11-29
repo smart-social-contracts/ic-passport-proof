@@ -1,7 +1,6 @@
 package org.smartsocialcontracts.passportproof.core.chip
 
 import net.sf.scuba.smartcards.CardService
-import org.smartsocialcontracts.passportproof.core.mrz.MrzKey
 
 /** Opens a connection to the chip on the phone's NFC radio (the Android side implements this over IsoDep). */
 fun interface CardConnector {
@@ -28,7 +27,7 @@ class RetryPolicy(
 }
 
 /** One try at reading the chip on an open connection. Tests replace it; the app uses [JmrtdChipReader]. */
-typealias ReadAttempt = (card: CardService, key: MrzKey, aaChallenge: ByteArray?, blockSize: Int, onEvent: (ChipEvent) -> Unit) -> ChipData
+typealias ReadAttempt = (card: CardService, key: ChipAccessKey, aaChallenge: ByteArray?, blockSize: Int, onEvent: (ChipEvent) -> Unit) -> ChipData
 
 /** Reads the chip over a [CardConnector], retrying the whole session on failures that holding still can fix. */
 class NfcChipReader(
@@ -37,7 +36,7 @@ class NfcChipReader(
     private val sleep: (Long) -> Unit = { Thread.sleep(it) },
     private val attempt: ReadAttempt = JmrtdChipReader::readOnce,
 ) : ChipReader {
-    override fun read(key: MrzKey, aaChallenge: ByteArray?, onEvent: (ChipEvent) -> Unit): ChipData {
+    override fun read(key: ChipAccessKey,aaChallenge: ByteArray?, onEvent: (ChipEvent) -> Unit): ChipData {
         var number = 1
         while (true) {
             try {

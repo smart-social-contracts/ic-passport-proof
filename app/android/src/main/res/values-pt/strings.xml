@@ -82,6 +82,8 @@
     <string name="mrz_from_camera">Lido pela câmera. Compare cada valor com o seu documento antes de continuar.</string>
     <string name="mrz_choose">Escolher em Meus documentos</string>
     <string name="mrz_chosen">Você escolheu “%s”. A data de validade já está preenchida. Digite o resto.</string>
+    <string name="mrz_will_save">Estes dados serão guardados como um código para este passaporte, cifrados atrás do bloqueio de tela, para que você não precise digitá-los de novo.</string>
+    <string name="mrz_saved_refused">Os dados guardados não abriram o chip deste passaporte. É o que você escolheu? Digite os dados dele mais uma vez.</string>
     <string name="mrz_personal_number">Número pessoal</string>
     <string name="mrz_whole_zone">A zona inteira</string>
     <string name="mrz_problem_number">O número do documento tem de 1 a 9 letras e dígitos.</string>
@@ -121,6 +123,7 @@
     <string name="scan_position_middle">no meio da traseira</string>
     <string name="scan_position_bottom">na parte inferior da traseira</string>
     <string name="scan_waiting">Aguardando o passaporte…</string>
+    <string name="scan_saved">Usando os dados guardados de “%s”. Nada para digitar.</string>
     <string name="scan_connecting">Passaporte encontrado. Mantenha-o parado.</string>
     <string name="scan_unlocking">Desbloqueando o chip…</string>
     <string name="scan_reading_list">Lendo a lista de arquivos do chip…</string>
@@ -194,6 +197,7 @@
     <string name="error_certificate">Não foi possível conferir a resposta com a chave raiz da rede, por isso ela foi ignorada.</string>
     <string name="error_rejected">O serviço recusou o pedido.</string>
     <string name="error_refused">O registro recusou.</string>
+    <string name="error_already_answered">Este passaporte já respondeu a este serviço para esta finalidade. Cada passaporte conta uma só vez.</string>
     <string name="error_proof">Não foi possível criar a prova.</string>
     <string name="error_format">A resposta da rede não estava no formato esperado.</string>
     <string name="error_network">Não foi possível alcançar a rede. Confira a conexão e tente de novo.</string>
@@ -284,6 +288,10 @@
     <string name="document_nickname_hint">Meu passaporte</string>
     <string name="document_show_name">Mostrar o nome</string>
     <string name="document_name_later">O nome aparece depois que você ler este documento de novo.</string>
+    <string name="document_keep_key">Lembrar como abrir o chip</string>
+    <string name="document_key_on">Guarda um código feito com o número e as datas, cifrado atrás do bloqueio de tela, para que você não precise escaneá-los nem digitá-los de novo. Desativar apaga o código.</string>
+    <string name="document_key_later">Ainda não há nada guardado. O código é guardado na próxima vez que você ler este passaporte com dados digitados.</string>
+    <string name="document_key_off">Nenhum código é guardado. Você escaneia ou digita os dados a cada vez.</string>
     <string name="document_rename">Renomear</string>
     <string name="document_save">Salvar</string>
     <string name="document_delete">Excluir %s</string>

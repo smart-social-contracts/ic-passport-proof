@@ -46,6 +46,8 @@ class MrzScreen(val view: View, private val ui: Ui, private val problems: Linear
 fun mrzScreen(ui: Ui, title: String, zoneMode: Boolean, problem: String?, fromCamera: MrzKey?, chosen: RememberedDocument?, actions: MrzActions): MrzScreen {
     val content = mutableListOf<View>(ui.title(title), ui.lead(ui.text(R.string.mrz_lead)))
     chosen?.let { content.add(ui.remark(ui.text(R.string.mrz_chosen, it.nickname.ifEmpty { ui.text(R.string.document_unnamed) }))) }
+    // The one time a remembered document asks for its details, with a key to be kept, the screen says they will be kept.
+    if (chosen != null && chosen.keepChipKey && chosen.chipKey == null) content.add(ui.note(ui.text(R.string.mrz_will_save)))
     if (fromCamera != null) content.add(ui.remark(ui.text(R.string.mrz_from_camera)))
     val problems = ui.column()
     problem?.let { problems.addView(ui.alert(it)) }
@@ -147,9 +149,10 @@ class ScanScreen(val view: View, val status: TextView?)
 
 /**
  * Reading the chip: where to hold the passport (this phone's own antenna if [antenna] is known), what is happening, and,
- * when it failed, why and a clear way to try again.
+ * when it failed, why and a clear way to try again. [savedFor] is the nickname of the remembered document whose saved
+ * key opens the chip, so that nothing was typed.
  */
-fun scanScreen(ui: Ui, state: ScanState, antenna: AntennaSpot?, actions: ScanActions): ScanScreen {
+fun scanScreen(ui: Ui, state: ScanState, antenna: AntennaSpot?, savedFor: String?, actions: ScanActions): ScanScreen {
     val guide = listOf(
         NfcGuideView(ui.context, antenna, pictureInWords(ui, antenna)),
         ui.note(ui.text(if (antenna != null) R.string.scan_where_known else R.string.scan_where_unknown)),
@@ -173,7 +176,7 @@ fun scanScreen(ui: Ui, state: ScanState, antenna: AntennaSpot?, actions: ScanAct
         ScanState.Listening -> {
             val (line, text) = ui.busy(ui.text(R.string.scan_waiting))
             status = text
-            content = listOf(ui.title(name), ui.lead(ui.text(R.string.scan_lead)), line) + guide
+            content = listOfNotNull(ui.title(name), ui.lead(ui.text(R.string.scan_lead)), savedFor?.let { ui.remark(ui.text(R.string.scan_saved, it)) }, line) + guide
             buttons = listOf(change, cancel)
         }
         is ScanState.Failed -> {

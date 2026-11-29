@@ -82,6 +82,8 @@
     <string name="mrz_from_camera">Leído con la cámara. Compara cada valor con tu documento antes de continuar.</string>
     <string name="mrz_choose">Elegir de Mis documentos</string>
     <string name="mrz_chosen">Elegiste «%s». Su fecha de caducidad ya está rellenada. Escribe el resto.</string>
+    <string name="mrz_will_save">Estos datos se guardarán como un código para este pasaporte, cifrados tras el bloqueo de pantalla, para que no tengas que escribirlos otra vez.</string>
+    <string name="mrz_saved_refused">Los datos guardados no abrieron el chip de este pasaporte. ¿Es el que elegiste? Escribe sus datos una vez más.</string>
     <string name="mrz_personal_number">Número personal</string>
     <string name="mrz_whole_zone">La zona completa</string>
     <string name="mrz_problem_number">El número de documento tiene de 1 a 9 letras y dígitos.</string>
@@ -121,6 +123,7 @@
     <string name="scan_position_middle">en el centro de la parte trasera</string>
     <string name="scan_position_bottom">en la zona inferior de la parte trasera</string>
     <string name="scan_waiting">Esperando el pasaporte…</string>
+    <string name="scan_saved">Se usan los datos guardados de «%s». No hay nada que escribir.</string>
     <string name="scan_connecting">Pasaporte encontrado. Mantenlo quieto.</string>
     <string name="scan_unlocking">Desbloqueando el chip…</string>
     <string name="scan_reading_list">Leyendo la lista de archivos del chip…</string>
@@ -194,6 +197,7 @@
     <string name="error_certificate">No se pudo verificar la respuesta con la clave raíz de la red, así que se ignoró.</string>
     <string name="error_rejected">El servicio rechazó la solicitud.</string>
     <string name="error_refused">El registro la rechazó.</string>
+    <string name="error_already_answered">Este pasaporte ya respondió a este servicio para este fin. Cada pasaporte cuenta una sola vez.</string>
     <string name="error_proof">No se pudo crear la prueba.</string>
     <string name="error_format">La respuesta de la red no tenía el formato esperado.</string>
     <string name="error_network">No se pudo conectar con la red. Revisa la conexión e inténtalo de nuevo.</string>
@@ -284,6 +288,10 @@
     <string name="document_nickname_hint">Mi pasaporte</string>
     <string name="document_show_name">Mostrar el nombre</string>
     <string name="document_name_later">El nombre aparecerá la próxima vez que leas este documento.</string>
+    <string name="document_keep_key">Recordar cómo abrir el chip</string>
+    <string name="document_key_on">Guarda un código hecho con el número y las fechas, cifrado tras el bloqueo de pantalla, para que no tengas que escanearlos ni escribirlos otra vez. Desactivarlo lo borra.</string>
+    <string name="document_key_later">Todavía no se guarda nada. El código se guarda la próxima vez que leas este pasaporte con datos escritos.</string>
+    <string name="document_key_off">No se guarda ningún código. Escaneas o escribes los datos cada vez.</string>
     <string name="document_rename">Renombrar</string>
     <string name="document_save">Guardar</string>
     <string name="document_delete">Eliminar %s</string>

@@ -90,6 +90,8 @@
     <string name="mrz_from_camera">Read from the camera. Compare each value with your document before you continue.</string>
     <string name="mrz_choose">Choose from My documents</string>
     <string name="mrz_chosen">You chose “%s”. Its expiry date is filled in. Type the rest.</string>
+    <string name="mrz_will_save">These details will be saved as a code for this passport, encrypted behind your screen lock, so you will not need to type them again.</string>
+    <string name="mrz_saved_refused">The saved details did not open this passport’s chip. Is it the one you chose? Type its details once more.</string>
     <string name="mrz_personal_number">Personal number</string>
     <string name="mrz_whole_zone">The zone as a whole</string>
     <string name="mrz_problem_number">The document number has 1 to 9 letters and digits.</string>
@@ -129,6 +131,7 @@
     <string name="scan_position_middle">in the middle of the back</string>
     <string name="scan_position_bottom">in the lower part of the back</string>
     <string name="scan_waiting">Waiting for the passport…</string>
+    <string name="scan_saved">Using the details saved for “%s”. Nothing to type.</string>
     <string name="scan_connecting">Passport found. Hold still.</string>
     <string name="scan_unlocking">Unlocking the chip…</string>
     <string name="scan_reading_list">Reading the chip\'s file list…</string>
@@ -202,6 +205,7 @@
     <string name="error_certificate">The answer could not be verified against the network\'s root key, so it was ignored.</string>
     <string name="error_rejected">The service refused the request.</string>
     <string name="error_refused">The registry refused.</string>
+    <string name="error_already_answered">This passport has already answered this service for this purpose. Each passport counts once.</string>
     <string name="error_proof">The proof could not be made.</string>
     <string name="error_format">The network\'s answer was not in the expected format.</string>
     <string name="error_network">The network could not be reached. Check the connection and try again.</string>
@@ -292,6 +296,10 @@
     <string name="document_nickname_hint">My passport</string>
     <string name="document_show_name">Show name</string>
     <string name="document_name_later">The name appears after you next read this document.</string>
+    <string name="document_keep_key">Remember how to open the chip</string>
+    <string name="document_key_on">Keeps a code made from the number and dates, encrypted behind your screen lock, so you need not scan or type them again. Turning this off deletes it.</string>
+    <string name="document_key_later">Nothing is kept yet. The code is saved the next time you read this passport with typed details.</string>
+    <string name="document_key_off">No code is kept. You scan or type the details each time.</string>
     <string name="document_rename">Rename</string>
     <string name="document_save">Save</string>
     <string name="document_delete">Delete %s</string>

@@ -82,6 +82,8 @@
     <string name="mrz_from_camera">Mit der Kamera gelesen. Vergleichen Sie jeden Wert mit Ihrem Dokument, bevor Sie fortfahren.</string>
     <string name="mrz_choose">Aus Meine Dokumente wählen</string>
     <string name="mrz_chosen">Sie haben „%s“ gewählt. Das Ablaufdatum ist eingetragen. Geben Sie den Rest ein.</string>
+    <string name="mrz_will_save">Diese Angaben werden als Code für diesen Reisepass gespeichert, verschlüsselt hinter Ihrer Bildschirmsperre, damit Sie sie nicht noch einmal eingeben müssen.</string>
+    <string name="mrz_saved_refused">Die gespeicherten Angaben haben den Chip dieses Reisepasses nicht geöffnet. Ist es der, den Sie gewählt haben? Geben Sie seine Angaben noch einmal ein.</string>
     <string name="mrz_personal_number">Persönliche Nummer</string>
     <string name="mrz_whole_zone">Die Zone als Ganzes</string>
     <string name="mrz_problem_number">Die Dokumentnummer hat 1 bis 9 Buchstaben und Ziffern.</string>
@@ -121,6 +123,7 @@
     <string name="scan_position_middle">in der Mitte der Rückseite</string>
     <string name="scan_position_bottom">im unteren Teil der Rückseite</string>
     <string name="scan_waiting">Warten auf den Reisepass…</string>
+    <string name="scan_saved">Es werden die für „%s“ gespeicherten Angaben verwendet. Nichts einzugeben.</string>
     <string name="scan_connecting">Reisepass gefunden. Halten Sie still.</string>
     <string name="scan_unlocking">Chip wird entsperrt…</string>
     <string name="scan_reading_list">Dateiliste des Chips wird gelesen…</string>
@@ -194,6 +197,7 @@
     <string name="error_certificate">Die Antwort konnte nicht mit dem Root-Schlüssel des Netzwerks geprüft werden und wurde deshalb ignoriert.</string>
     <string name="error_rejected">Der Dienst hat die Anfrage zurückgewiesen.</string>
     <string name="error_refused">Das Register hat es zurückgewiesen.</string>
+    <string name="error_already_answered">Dieser Reisepass hat diesem Dienst für diesen Zweck schon geantwortet. Jeder Reisepass zählt nur einmal.</string>
     <string name="error_proof">Der Nachweis konnte nicht erstellt werden.</string>
     <string name="error_format">Die Antwort des Netzwerks hatte nicht das erwartete Format.</string>
     <string name="error_network">Das Netzwerk war nicht erreichbar. Prüfen Sie die Verbindung und versuchen Sie es erneut.</string>
@@ -284,6 +288,10 @@
     <string name="document_nickname_hint">Mein Reisepass</string>
     <string name="document_show_name">Namen anzeigen</string>
     <string name="document_name_later">Der Name erscheint, nachdem Sie dieses Dokument das nächste Mal gelesen haben.</string>
+    <string name="document_keep_key">Merken, wie der Chip geöffnet wird</string>
+    <string name="document_key_on">Bewahrt einen aus Nummer und Daten gebildeten Code auf, verschlüsselt hinter Ihrer Bildschirmsperre, damit Sie sie nicht erneut scannen oder eingeben müssen. Ausschalten löscht ihn.</string>
+    <string name="document_key_later">Noch nichts gespeichert. Der Code wird beim nächsten Lesen dieses Reisepasses mit eingegebenen Angaben gespeichert.</string>
+    <string name="document_key_off">Es wird kein Code gespeichert. Sie scannen oder geben die Angaben jedes Mal neu ein.</string>
     <string name="document_rename">Umbenennen</string>
     <string name="document_save">Speichern</string>
     <string name="document_delete">%s löschen</string>

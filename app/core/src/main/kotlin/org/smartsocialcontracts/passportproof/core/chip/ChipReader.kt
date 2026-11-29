@@ -1,7 +1,5 @@
 package org.smartsocialcontracts.passportproof.core.chip
 
-import org.smartsocialcontracts.passportproof.core.mrz.MrzKey
-
 /** Why reading failed, which decides whether trying again can help. */
 enum class ChipFailure(val retryable: Boolean) {
     /** The document moved away or the radio link broke. Holding it still usually fixes this. */
@@ -35,5 +33,5 @@ interface ChipReader {
      * [aaChallenge] (8 bytes) if the document supports Active Authentication. A null challenge skips AA.
      */
     @Throws(ChipException::class)
-    fun read(key: MrzKey, aaChallenge: ByteArray?, onEvent: (ChipEvent) -> Unit): ChipData
+    fun read(key: ChipAccessKey,aaChallenge: ByteArray?, onEvent: (ChipEvent) -> Unit): ChipData
 }
