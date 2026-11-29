@@ -1,0 +1,100 @@
+name: e2e
+
+# The host end-to-end test (e2e/run.sh, e2e/README.md): the canisters on a local PocketIC, the app's core on the JVM,
+# the phone's prover built for x86-64 and called over JNI, the requester example, on the synthetic passports.
+# Synthetic test data and a test-mode registry only; nothing is deployed, published or uploaded but the logs.
+# It is slow, so it runs nightly and by hand, and on pull requests only when they change the test itself.
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "e2e/**"
+      - "examples/requester/**"
+      - "app/core/src/test/kotlin/org/smartsocialcontracts/passportproof/core/e2e/**"
+      - ".github/workflows/e2e.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    name: host end to end (synthetic passports, local IC)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    env:
+      IPP_PYTHON: python3
+    steps:
+      - name: Build folders outside the checkout
+        run: |
+          echo "IPP_E2E_BUILD=$RUNNER_TEMP/e2e" >> "$GITHUB_ENV"
+          echo "TOOLS=$RUNNER_TEMP/ipp-toolchain" >> "$GITHUB_ENV"
+          mkdir -p "$HOME/bin" && echo "$HOME/bin" >> "$GITHUB_PATH"   # nargo and bb (run.sh installs them, sha256 checked)
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      - name: Rust toolchain (canisters/rust-toolchain.toml; the prover's host build uses the same 1.99.1)
+        working-directory: canisters
+        run: rustup toolchain install && rustup show active-toolchain
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ${{ runner.temp }}/e2e/canister/target
+          key: e2e-canisters-cargo-${{ hashFiles('canisters/Cargo.lock', 'canisters/rust-toolchain.toml') }}
+
+      # libippprover.so for x86-64, built from source like the phone's (Barretenberg takes most of the build time). Cached
+      # under a key made from everything it is built from, as android.yml caches the arm64 library; run.sh checks its own
+      # stamp of the same files and builds again if they differ.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: prover
+        with:
+          path: ${{ runner.temp }}/e2e/prover/host
+          key: e2e-prover-host-${{ hashFiles('app/prover-native/**', '!app/prover-native/**/*.md', 'circuits/TOOLCHAIN', 'e2e/prover-host.sh', 'e2e/host/**') }}
+
+      - name: The pinned NDK, for the prover's C++ (sha256 checked; only when the library is not cached)
+        if: steps.prover.outputs.cache-hit != 'true'
+        run: |
+          app/tools/fetch-toolchain.sh "$TOOLS" ndk
+          echo "ANDROID_NDK_HOME=$TOOLS/android-sdk/ndk/27.1.12297006" >> "$GITHUB_ENV"
+          echo "IPP_NATIVE_SOURCES=$RUNNER_TEMP/prover-sources" >> "$GITHUB_ENV"
+
+      - name: JDK and Gradle of the app (sha256 checked; the JVM test needs no Android SDK)
+        run: |
+          app/tools/fetch-toolchain.sh "$TOOLS" jdk gradle
+          echo "JDK_HOME=$TOOLS/jdk17" >> "$GITHUB_ENV"
+          echo "SDK_HOME=$TOOLS/android-sdk" >> "$GITHUB_ENV"
+          echo "GRADLE_HOME=$TOOLS/gradle" >> "$GITHUB_ENV"
+
+      - name: e2e/run.sh
+        run: e2e/run.sh
+
+      - name: Timings
+        if: always()
+        run: cat "$IPP_E2E_BUILD/run/timings.txt" 2>/dev/null || echo "no timings"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: e2e-report
+          path: |
+            ${{ runner.temp }}/e2e/run/report.json
+            ${{ runner.temp }}/e2e/run/timings.txt
+            ${{ runner.temp }}/e2e/run/deploy-local.log
+            app/core/build/reports/tests
+          if-no-files-found: ignore
+          retention-days: 14
