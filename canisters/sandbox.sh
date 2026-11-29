@@ -28,7 +28,7 @@ exec bwrap \
   --unshare-all --share-net --hostname ipp-build --die-with-parent --new-session \
   --clearenv \
   --setenv HOME "$B/home" --setenv USER builder --setenv LANG C.UTF-8 --setenv TERM dumb \
-  --setenv PATH "$B/home/bin:$B/venv/bin:$U/.cargo/bin:/usr/bin:/bin" \
+  --setenv PATH "$B/home/bin:$U/.cargo/bin:/usr/bin:/bin" \
   --setenv RUSTUP_HOME "$U/.rustup" --setenv CARGO_HOME "$B/home/.cargo" \
   --setenv CARGO_TARGET_DIR "$B/target" --setenv IPP_BUILD "$B" --setenv CI_SANDBOX 1 \
   ${IPP_MEASUREMENTS:+--setenv IPP_MEASUREMENTS "$IPP_MEASUREMENTS"} \
@@ -39,5 +39,14 @@ exec bwrap \
   ${IPP_CSCA_PROPOSAL:+--setenv IPP_CSCA_PROPOSAL "$IPP_CSCA_PROPOSAL"} \
   ${IPP_VK_DIR:+--setenv IPP_VK_DIR "$IPP_VK_DIR"} \
   ${IPP_REQUESTERS:+--setenv IPP_REQUESTERS "$IPP_REQUESTERS"} \
+  ${IPP_WITH_DFX:+--setenv IPP_WITH_DFX "$IPP_WITH_DFX"} \
+  ${IPP_NETWORK:+--setenv IPP_NETWORK "$IPP_NETWORK"} \
+  ${IPP_FINAL_CONTROLLER:+--setenv IPP_FINAL_CONTROLLER "$IPP_FINAL_CONTROLLER"} \
+  ${IPP_DEPLOY_DIR:+--setenv IPP_DEPLOY_DIR "$IPP_DEPLOY_DIR"} \
+  ${IPP_WASM:+--setenv IPP_WASM "$IPP_WASM"} \
+  ${IPP_TEST_MODE:+--setenv IPP_TEST_MODE "$IPP_TEST_MODE"} \
+  ${IPP_CANISTER_ID:+--setenv IPP_CANISTER_ID "$IPP_CANISTER_ID"} \
+  ${IPP_CYCLES:+--setenv IPP_CYCLES "$IPP_CYCLES"} \
+  ${IPP_EXPECT_CSCA_ROOT:+--setenv IPP_EXPECT_CSCA_ROOT "$IPP_EXPECT_CSCA_ROOT"} \
   --chdir "$S" \
   "$@"

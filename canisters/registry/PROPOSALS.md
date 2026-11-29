@@ -35,13 +35,14 @@ other characters as `\uXXXX`), optionally followed by one newline:
 | `remove[].reason` | non-empty text, at most 256 characters |
 
 The proposal is refused if it is not canonical (no other whitespace, key duplicates, escapes or trailing data), has
-other keys than these, adds or removes nothing, lists a certificate twice, or both adds and removes one. The text a
+other keys than these, adds or removes nothing, lists a certificate twice, or both adds and removes one. An escaped
+surrogate without its pair (`\ud800` alone) is not valid JSON here and is refused. The text a
 reviewer reads is therefore the text that is applied. `proposal_sha256` in the change log is the sha256 of the
 submitted text, final newline included.
 
 ## What the registry reads from each certificate
 
-It parses the DER itself (`registry/src/ipp_registry/der.py`) and does not verify the certificate's signature: a CSCA is
+It parses the DER itself (`registry/src/der.rs`) and does not verify the certificate's signature: a CSCA is
 trusted because a controller applied it.
 
 - `C=` of the subject, which must equal `country`;

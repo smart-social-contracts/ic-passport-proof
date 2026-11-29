@@ -1,3 +1,0 @@
-# The Basilisk CDK that builds canisters/registry. Installed with --require-hashes. It has no dependencies.
-ic-basilisk==0.17.0 \
-    --hash=sha256:38ba588d3db19e0cf62885f93ec8ee94dc6893ae05035621281e709d238d39aa
