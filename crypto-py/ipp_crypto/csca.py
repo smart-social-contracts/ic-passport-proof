@@ -9,8 +9,8 @@ Derived from the reused ZKPassport code (circuits/vendor/zkpassport/lib/commitme
     csca_root = root of the depth-16 tree of the leaves (ipp_crypto.merkle)
 
 - `cert_type` is 1 for a CSCA certificate. `tags` are three unused fields, always 0 here.
-- `country` is the three ASCII letters that passports of this issuer carry in the MRZ, with Germany as "DEU"
-  (the circuits map the MRZ's "D<<" to it).
+- `country` is the code that documents of this issuer carry as issuing state in the MRZ, with Germany as "DEU"
+  (the circuits map the MRZ's "D<<" to it). countries.issuing_state derives it from the certificate's country.
 - `not_after` is the certificate's validity end as a Unix time. `fingerprint` identifies the certificate, see
   csca_fingerprint. The circuits commit to both without interpreting them.
 - `public_key` is the key the circuits verify the DSC signature with:
@@ -22,6 +22,7 @@ Derived from the reused ZKPassport code (circuits/vendor/zkpassport/lib/commitme
 import hashlib
 
 from ipp_crypto import merkle
+from ipp_crypto.countries import check_state_code
 from ipp_crypto.packing import field31, pack_be_31
 from ipp_crypto.poseidon2 import check_field, poseidon2_hash
 
@@ -35,10 +36,8 @@ def csca_fingerprint(certificate_der):
 
 def csca_leaf(country, public_key, not_after, fingerprint):
     """The trust-anchor leaf of one CSCA certificate."""
-    country_bytes = country.encode("ascii")
-    if len(country_bytes) != 3:
-        raise ValueError("country is three ASCII letters")
-    meta = bytes([CERT_TYPE_CSCA]) + country_bytes + not_after.to_bytes(4, "big")
+    check_state_code(country)
+    meta = bytes([CERT_TYPE_CSCA]) + country.encode("ascii") + not_after.to_bytes(4, "big")
     inputs = [0, 0, 0, int.from_bytes(meta, "big"), check_field(fingerprint)] + pack_be_31(public_key)
     return poseidon2_hash(inputs)
 

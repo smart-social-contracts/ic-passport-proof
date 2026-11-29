@@ -9,4 +9,5 @@ node_modules/
 local.properties
 .gradle/
 build/
+.pytest_cache/
 .kotlin/
