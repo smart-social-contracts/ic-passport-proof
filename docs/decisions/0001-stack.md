@@ -48,8 +48,10 @@ the proof cheaply: an empty call is 3–4M, RSA-4096 certificate check 42M, ECDS
 | AA in-circuit, RSA-1024 / RSA-2048, ISO 9796-2 SHA-1 | 32,210 / 58,479 |
 | ZKPassport's outer aggregation of 4 proofs | 3,014,439 |
 
-All per-document circuits are 2^17–2^18 gates. Only ZKPassport's outer recursion circuit (2^22) is heavy, and it is
-what pushed them to a cloud prover. We drop it, so nothing heavy remains for the phone.
+All per-document circuits are 2^17–2^19 gates; the largest is the P-384 CSCA check (395k gates, 2^19), so the app
+ships a 2^19-point SRS (32 MiB). Only ZKPassport's outer recursion circuit (2^22) is heavy, and it is what pushed
+them to a cloud prover. We drop it, so nothing heavy remains for the phone. Our own circuits, as built, are in
+[circuits/BENCHMARKS.md](../../circuits/BENCHMARKS.md): requests take 0.7 s (no AA) and 3.8 s (RSA AA) on this laptop.
 
 **Proving time on this laptop** (Ryzen 5 4650U, median of 3, bb 6.0.0; [spikes/proving](../../spikes/proving/RESULTS.md)):
 
