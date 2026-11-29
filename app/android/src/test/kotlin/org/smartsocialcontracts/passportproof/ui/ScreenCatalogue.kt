@@ -1,0 +1,167 @@
+package org.smartsocialcontracts.passportproof.ui
+
+import android.content.Context
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Switch
+import org.smartsocialcontracts.passportproof.R
+import org.smartsocialcontracts.passportproof.core.documents.RememberedDocument
+import org.smartsocialcontracts.passportproof.core.history.HistoryEntry
+import org.smartsocialcontracts.passportproof.core.history.Outcome
+import org.smartsocialcontracts.passportproof.core.ic.Principal
+import org.smartsocialcontracts.passportproof.core.mrz.MrzException
+import org.smartsocialcontracts.passportproof.core.mrz.MrzField
+import org.smartsocialcontracts.passportproof.core.mrz.MrzKey
+import org.smartsocialcontracts.passportproof.core.mrz.MrzProblem
+import org.smartsocialcontracts.passportproof.core.progress.ProofStep
+import org.smartsocialcontracts.passportproof.core.progress.StepState
+import org.smartsocialcontracts.passportproof.core.progress.StepStatus
+import org.smartsocialcontracts.passportproof.core.protocol.Blocked
+import org.smartsocialcontracts.passportproof.core.protocol.ChipAuth
+import org.smartsocialcontracts.passportproof.core.protocol.Consent
+import org.smartsocialcontracts.passportproof.core.protocol.Query
+import org.smartsocialcontracts.passportproof.nfc.AntennaSpot
+import java.io.IOException
+import java.math.BigInteger
+
+/** One screen of the app in one state, as the tests draw and check it. */
+class Shot(val name: String, val landscape: Boolean = false, val build: () -> View)
+
+/**
+ * Every screen of the app in the states worth looking at, built the way the activity builds them, with made-up data:
+ * the requester, the documents and the times are invented, and "Utopia" is the country of ICAO's specimen documents.
+ * `ScreensTest` draws them for docs/ui and checks each for labels, touch sizes and text that fits.
+ */
+class ScreenCatalogue(private val context: Context) {
+    private val ui = Ui(context)
+    private val words = Words(context)
+    private fun text(id: Int, vararg args: Any) = context.getString(id, *args)
+
+    private val requester = Principal.fromText("rrkah-fqaaa-aaaaa-aaaaq-cai")
+    private val registry = Principal.fromText("ryjl3-tyaaa-aaaaa-aaaba-cai")
+    private val expires = 1_795_003_600_000L
+    private val label = "Riverside Housing Co-op"
+
+    private fun consent(mask: Int, blocked: Blocked? = null, test: Boolean = false) = Consent(requester, registry, label, Query(mask, 18), expires, blocked, test)
+
+    private fun document(nickname: String, country: String, tail: String, showName: Boolean, name: String?) = RememberedDocument(
+        "0001795000000-0000000a", nickname, country, "350101", tail, showName, name, photo = null,
+        salt = BigInteger.ONE, privateNullifier = BigInteger.TWO, fingerprint = ByteArray(32),
+    )
+
+    private val mine = document("My passport", "UTO", "00A", showName = true, name = "ANNA MARIA ERIKSSON")
+    private val second = document("Work passport", "NLD", "X7K", showName = false, name = null)
+    private val unnamed = document("", "UTO", "4B2", showName = true, name = null)
+
+    private val homeActions = HomeActions({}, {}, {}, {}, {})
+    private val mrzActions = MrzActions({}, {}, {}, {}, {}, {})
+    private val scanActions = ScanActions({}, {}, {}, {}, {})
+    private val antenna = AntennaSpot.of(deviceWidthMm = 71, deviceHeightMm = 152, antennaXMm = 36, antennaYMm = 40)
+
+    private val history = listOf(
+        HistoryEntry(1_795_000_000_000L, requester.toText(), registry.toText(), label, Query.NATIONALITY or Query.AGE or Query.CHIP_AUTH, 18, Outcome.ACCEPTED, test = false),
+        HistoryEntry(1_794_900_000_000L, requester.toText(), registry.toText(), "Night bus pass", 0, 0, Outcome.UNCERTAIN, test = false),
+        HistoryEntry(1_794_800_000_000L, "aaaaa-aa", registry.toText(), "Demo desk", Query.NOT_EXPIRED, 0, Outcome.REFUSED, test = true),
+    )
+
+    private val technicalDetails = """
+        app version: 0.1.0-rc.1
+        data group hash: SHA-224 (2.16.840.1.101.3.4.2.4)
+        signed attributes hash: SHA-256 (2.16.840.1.101.3.4.2.1)
+        document signature: RSASSA-PSS (1.2.840.113549.1.1.10), hash SHA-256 (2.16.840.1.101.3.4.2.1), mask hash SHA-256 (2.16.840.1.101.3.4.2.1), salt 32 bytes
+        document signer key: RSA (1.2.840.113549.1.1.1), 2048 bits, exponent 65537
+        certificate signature: RSA with SHA-256 (1.2.840.113549.1.1.11)
+        chip key: none
+    """.trimIndent()
+
+    private fun step(step: ProofStep, status: StepStatus, elapsed: Long = 0, estimate: Long? = null) = StepState(step, status, elapsed, estimate)
+
+    private val registering = listOf(
+        step(ProofStep.PREPARE, StepStatus.DONE, 3_200),
+        step(ProofStep.PROVE_CERTIFICATE, StepStatus.DONE, 14_100, 12_000),
+        step(ProofStep.PROVE_SIGNATURE, StepStatus.RUNNING, 6_000, 14_000),
+        step(ProofStep.PROVE_DATA, StepStatus.WAITING, 0, 12_000),
+        step(ProofStep.REGISTER, StepStatus.WAITING),
+        step(ProofStep.PROVE_REQUEST, StepStatus.WAITING, 0, 75_000),
+        step(ProofStep.SEND, StepStatus.WAITING),
+    )
+
+    private val answering = listOf(
+        step(ProofStep.PREPARE, StepStatus.DONE, 2_100),
+        step(ProofStep.PROVE_REQUEST, StepStatus.DONE, 9_300, 10_000),
+        step(ProofStep.SEND, StepStatus.RUNNING, 1_000),
+    )
+
+    private fun camera(frame: (Float, Float) -> android.graphics.RectF, picture: Int, hint: Int, byHand: Int) =
+        cameraScreen(ui, View(context).apply { setBackgroundColor(0xFF6E6E6E.toInt()) }, frame, text(picture), text(hint), text(byHand), {}, {}).view
+
+    private fun proving(steps: List<StepState>) = ProvingScreen(ui, words).apply { show(steps) }.view
+
+    private fun prove(known: String? = null, notChosen: String? = null, canRemember: Boolean = true, locked: Boolean = false) =
+        proveScreen(ui, text(R.string.prove_chip_done), known, notChosen, canRemember, ProveActions({}, if (locked) { {} } else null, {}, {}))
+
+    /** The first switch of a screen turned on, as when the user taps "Remember this document". */
+    private fun View.withFirstSwitchOn(): View = apply { switches(this).first().isChecked = true }
+
+    private fun switches(view: View): List<Switch> = when (view) {
+        is Switch -> listOf(view)
+        is ViewGroup -> (0 until view.childCount).flatMap { switches(view.getChildAt(it)) }
+        else -> emptyList()
+    }
+
+    val shots: List<Shot> = listOf(
+        Shot("home") { homeScreen(ui, "", null, null, documents = 2, historyOn = true, version = "0.1.0-rc.1", actions = homeActions) },
+        Shot("home-not-a-link") { homeScreen(ui, "https://example.org", Failure(text(R.string.home_not_a_link)), null, 0, false, "0.1.0-rc.1", homeActions) },
+        Shot("home-refused") { homeScreen(ui, "", Failure(text(R.string.error_rejected), "Rejected (5): canister ryjl3-tyaaa-aaaaa-aaaba-cai is stopped"), null, 0, false, "0.1.0-rc.1", homeActions) },
+        Shot("home-declined") { homeScreen(ui, "", null, text(R.string.home_declined), 0, false, "0.1.0-rc.1", homeActions) },
+        Shot("request-loading") { fetchingScreen(ui) {} },
+        Shot("consent") { consentScreen(ui, words, consent(Query.NATIONALITY or Query.AGE), {}, {}, {}) },
+        Shot("consent-chip-needed-test-registry") { consentScreen(ui, words, consent(Query.AGE or Query.NOT_EXPIRED or Query.CHIP_AUTH, test = true), {}, {}, {}) },
+        Shot("consent-nothing-asked-expired") { consentScreen(ui, words, consent(0, Blocked.EXPIRED), {}, {}, {}) },
+        Shot("passport-details") { mrzScreen(ui, zoneMode = false, problem = null, fromCamera = null, chosen = null, actions = mrzActions).view },
+        Shot("passport-details-from-camera") { mrzScreen(ui, false, null, MrzKey.fromFields("X0000000A", "900101", "350101"), null, mrzActions).view },
+        Shot("passport-details-problem") { mrzScreen(ui, false, words.of(MrzException(MrzProblem.CHECK_DIGIT, MrzField.BIRTH_DATE)), null, null, mrzActions).view },
+        Shot("passport-details-chosen-document") { mrzScreen(ui, false, null, null, second, mrzActions).view },
+        Shot("passport-details-zone") { mrzScreen(ui, zoneMode = true, problem = words.of(MrzException(MrzProblem.ZONE_SHAPE)), fromCamera = null, chosen = null, actions = mrzActions).view },
+        Shot("camera-zone", landscape = true) { camera(FrameGuideView.ZONE, R.string.camera_zone_picture, R.string.camera_zone_hint, R.string.camera_type_instead) },
+        Shot("camera-request-code", landscape = true) { camera(FrameGuideView.CODE, R.string.qr_picture, R.string.qr_hint, R.string.qr_paste_instead) },
+        Shot("chip-waiting") { scanScreen(ui, ScanState.Listening, antenna = null, actions = scanActions).view },
+        Shot("chip-waiting-antenna-known") { scanScreen(ui, ScanState.Listening, antenna, scanActions).apply { status!!.text = text(R.string.scan_reading_security) }.view },
+        Shot("chip-failed-moved") { scanScreen(ui, ScanState.Failed(text(R.string.scan_lost), wrongDetails = false), antenna, scanActions).view },
+        Shot("chip-failed-wrong-details") { scanScreen(ui, ScanState.Failed(text(R.string.scan_denied), wrongDetails = true), null, scanActions).view },
+        Shot("chip-nfc-off") { scanScreen(ui, ScanState.NfcOff, null, scanActions).view },
+        Shot("chip-no-nfc") { scanScreen(ui, ScanState.NoNfc, null, scanActions).view },
+        Shot("prove") { prove() },
+        Shot("prove-remember") { prove().withFirstSwitchOn() },
+        Shot("prove-known-document") { prove(known = "My passport") },
+        Shot("prove-other-document-locked") { prove(notChosen = "Work passport", locked = true) },
+        Shot("prove-no-screen-lock") { prove(canRemember = false) },
+        Shot("proving-new-document") { proving(registering) },
+        Shot("proving-known-document") { proving(answering) },
+        Shot("failure-network") { failureScreen(ui, words.of(IOException()), maybeSent = true, onRetry = {}, onHome = {}, onBack = {}) },
+        Shot("failure-registry-refused") { failureScreen(ui, Failure(text(R.string.error_refused), "request already answered"), false, {}, {}, {}) },
+        Shot("unsupported-document") {
+            unsupportedScreen(ui, "This document uses the hash SHA-224, which this version of the app cannot prove yet.", technicalDetails, {}, {}, {})
+        },
+        Shot("done") {
+            val sees = listOf(text(R.string.result_once), text(R.string.result_nationality, "UTO"), text(R.string.result_age, 18))
+            doneScreen(ui, label, test = false, sees = sees, chipSays = words.of(ChipAuth.AA_FRESH), identifier = "3fa9c1d27be04a61", inHistory = true, onReturn = null, onHome = {})
+        },
+        Shot("done-test-registry-no-chip-key") {
+            val sees = listOf(text(R.string.result_once), text(R.string.result_not_expired))
+            doneScreen(ui, "Demo desk", true, sees, words.of(ChipAuth.NONE_UNSUPPORTED), "9b10e4aa07c35d2f", false, null) {}
+        },
+        Shot("done-with-return-link") {
+            doneScreen(ui, label, false, listOf(text(R.string.result_once)), words.of(ChipAuth.AA_SKIPPED), "3fa9c1d27be04a61", false, onReturn = {}, onHome = {})
+        },
+        Shot("history") { historyScreen(ui, words, on = true, entries = history, actions = HistoryActions({}, {}, {}, {})) },
+        Shot("history-off") { historyScreen(ui, words, on = false, entries = emptyList(), actions = HistoryActions({}, {}, {}, {})) },
+        Shot("documents") { documentsScreen(ui, words, listOf(mine, second, unnamed), usable = true, actions = DocumentActions({ _, _ -> }, {}, {}, {}, {})) },
+        Shot("documents-none-no-screen-lock") { documentsScreen(ui, words, emptyList(), usable = false, actions = DocumentActions({ _, _ -> }, {}, {}, {}, {})) },
+        Shot("documents-choose") { documentPickerScreen(ui, words, listOf(mine, second), {}, {}) },
+        Shot("documents-rename") { renameScreen(ui, mine, {}, {}) },
+        Shot("licences") {
+            licencesScreen(ui, "ic-passport-proof is free software under the Apache License 2.0.\n\nIt contains JMRTD and SCUBA (LGPL), BouncyCastle (MIT), Tesseract and Leptonica, and ZXing (Apache 2.0).", listOf("Apache 2.0" to {}, "LGPL 3.0" to {}), {})
+        },
+    )
+}
