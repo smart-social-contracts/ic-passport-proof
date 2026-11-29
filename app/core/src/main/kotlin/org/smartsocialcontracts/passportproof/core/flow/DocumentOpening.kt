@@ -35,11 +35,15 @@ class DocumentOpening(val salt: BigInteger, val dg1: ByteArray, val privateNulli
         private const val FORMAT_VERSION = 1
 
         /** A fresh opening for a document just read: a random salt, and the private nullifier from its SOD. */
-        fun from(chip: ChipData, random: SecureRandom = SecureRandom()): DocumentOpening {
+        fun from(chip: ChipData, random: SecureRandom = SecureRandom()): DocumentOpening = from(chip, randomSalt(random))
+
+        /** A random field element: 253 random bits are always below the field modulus. */
+        fun randomSalt(random: SecureRandom = SecureRandom()): BigInteger = BigInteger(253, random)
+
+        fun from(chip: ChipData, salt: BigInteger): DocumentOpening {
             val sod = SodParts.parse(chip.sod)
             return DocumentOpening(
-                // 253 random bits are always below the field modulus.
-                salt = BigInteger(253, random),
+                salt = salt,
                 dg1 = chip.dg1,
                 privateNullifier = DocumentCommitments.privateNullifier(chip.dg1, sod.eContent, sod.signature),
                 dg15 = chip.dg15,

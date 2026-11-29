@@ -34,38 +34,16 @@ interface WitnessBuilder {
     fun request(chip: ChipData, opening: DocumentOpening, material: RequestMaterial): CircuitCall
 }
 
-/**
- * Stands in until the circuits' `main` functions are final. The phone-side values they need (leaf, nullifier, path,
- * binding, challenge, public inputs) are computed and tested; the field names and array layouts of each circuit's
- * `Prover.toml` are not known yet, and guessing them would produce proofs that fail late and obscurely.
- */
-object PendingWitnessBuilder : WitnessBuilder {
-    private const val REASON = "Making a proof is not possible in this version: the circuits' input layout is not final yet."
-
-    override fun registration(chip: ChipData, opening: DocumentOpening, trustAnchors: List<CscaEntry>): List<CircuitCall> = throw ProverException(REASON)
-    override fun request(chip: ChipData, opening: DocumentOpening, material: RequestMaterial): CircuitCall = throw ProverException(REASON)
-}
-
 /** The circuit that answers a request for this document (protocol section 5): one per Active Authentication algorithm. */
 object RequestCircuits {
     fun forChip(chip: ChipData): String {
         if (chip.activeAuth !is ActiveAuthOutcome.Done) return "request_noaa"
-        val key = org.jmrtd.lds.icao.DG15File(java.io.ByteArrayInputStream(chip.dg15)).publicKey
-        return when (key) {
-            is java.security.interfaces.RSAPublicKey -> "request_aa_rsa"
-            is java.security.interfaces.ECPublicKey -> "request_aa_ecdsa_" + (curveName(key) ?: throw ProverException("This document's chip key uses a curve this version does not know"))
-            else -> throw ProverException("This document's chip key type is not supported")
+        val key = try {
+            SignerKey.fromDg15(checkNotNull(chip.dg15))
+        } catch (e: SodException) {
+            throw ProverException("This document's chip key could not be read: ${e.message}", e)
         }
-    }
-
-    private fun curveName(key: java.security.interfaces.ECPublicKey): String? {
-        val bits = key.params.curve.field.fieldSize
-        // Provisional names for the NIST curves; the brainpool and other curves follow when the circuits list them.
-        return when (bits) {
-            256 -> "p256"
-            384 -> "p384"
-            521 -> "p521"
-            else -> null
-        }
+        // Only RSA Active Authentication has a circuit so far; ECDSA ones are named request_aa_ecdsa_<curve> (protocol section 6).
+        return if (key is SignerKey.Rsa) "request_aa_rsa" else "request_aa_ecdsa_${key.algorithm}"
     }
 }

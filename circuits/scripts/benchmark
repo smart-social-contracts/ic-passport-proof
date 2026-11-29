@@ -54,11 +54,9 @@ def machine():
 
 
 def main():
-    workspace = (noir.CIRCUITS / "Nargo.toml").read_text()
-    circuit_ids = sorted(path.name for path in (noir.CIRCUITS / "bin").iterdir() if '"bin/%s"' % path.name in workspace)
     load_before = os.getloadavg()[0]
     rows = []
-    for circuit_id in circuit_ids:
+    for circuit_id in noir.circuit_ids():
         size = gates(circuit_id)
         cells = ["`%s`" % circuit_id, "{:,}".format(size), "2^%d" % (size - 1).bit_length()]
         for threads in THREADS:

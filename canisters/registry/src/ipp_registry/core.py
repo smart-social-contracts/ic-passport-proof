@@ -52,6 +52,7 @@ REG_BUCKET = 30
 REG_REFILL_NS = 12 * 10**9  # one token per 12 s
 _U = 1_000_000  # bucket arithmetic in millionths of a token, so it stays in integers
 GC_PER_CALL = 4
+STALE_LOCK_NS = 5 * 60 * 10**9  # a lock older than this was left by a call that trapped after its await
 RECENT_CSCA_ROOTS = 9  # the current root and the 8 before it
 MAX_PAGE_LEAVES = 8192
 MAX_PAGE_LOG = 1000
@@ -273,13 +274,20 @@ class Registry:
         req = self.m.requests.get(rid)
         if req is None:
             raise ApiError("unknown request")
+        now = self.env.now()
         if req["status"] == "verifying":
-            raise ApiError("another proof for this request is being verified")
+            if now - req.get("verifying_since", 0) <= STALE_LOCK_NS:
+                raise ApiError("another proof for this request is being verified")
+            # The last verification never finished (the registry trapped after the verifier answered): forget it.
+            # Its attempt stays counted, and its late answer, if one comes, is refused (finish_submit).
+            if req.get("verifying_nkey") is not None:
+                self._unlock(b"N" + req["verifying_nkey"], rid, req.get("verify_token"))
+            req["status"] = "failed" if req["attempts"] >= MAX_ATTEMPTS else "open"
+            req["last_error"] = "abandoned after %d s" % (STALE_LOCK_NS // 10**9)
         if req["status"] == "verified":
             raise ApiError("this request has already been answered")
         if req["status"] == "failed":
             raise ApiError("this request failed: %d proofs were rejected" % MAX_ATTEMPTS)
-        now = self.env.now()
         if now > req["expires_at"]:
             raise ApiError("this request has expired")
         cid, pf, pis = proof["circuit_id"], proof["proof"], proof["public_inputs"]
@@ -319,19 +327,39 @@ class Registry:
         prior = self.m.nullifiers.get(nkey)
         if prior is not None and CHIP_AUTH_RANK[chip] <= CHIP_AUTH_RANK[prior["chip_auth"]]:
             raise ApiError("this document has already answered a request in this scope (nullifier used)")
-        if self.m.locks.contains_key(b"N" + nkey):
+        lock = self.m.locks.get(b"N" + nkey)
+        if lock is not None and now - lock["since"] <= STALE_LOCK_NS:
             raise ApiError("a proof with this nullifier is being verified")
         # all cheap checks passed: lock, and count the attempt before spending the verifier's cycles
         req["status"] = "verifying"
         req["attempts"] += 1
+        req["verifying_since"] = now
+        req["verifying_nkey"] = nkey
+        req["verify_token"] = req["attempts"]
         self.m.requests.insert(rid, req)
-        self.m.locks.insert(b"N" + nkey, {"request_id": rid, "since": now})
+        self.m.locks.insert(b"N" + nkey, {"request_id": rid, "since": now, "token": req["attempts"]})
         return {"rid": rid, "circuit_id": cid, "proof": pf, "public_inputs": pis, "nkey": nkey,
-                "nullifier": u256be(x["nullifier"]), "chip_auth": chip, "nationality": x["nationality"]}
+                "nullifier": u256be(x["nullifier"]), "chip_auth": chip, "nationality": x["nationality"],
+                "token": req["attempts"]}
+
+    def _unlock(self, key, rid, token):
+        """Remove a lock only if it is still this attempt's (a stale one may have been taken over)."""
+        lock = self.m.locks.get(key)
+        if lock is not None and lock.get("request_id", rid) == rid and lock.get("token") == token:
+            self.m.locks.remove(key)
+
+    def _current(self, t):
+        """The request, if `t` is still its verification in progress; None if that attempt was abandoned."""
+        req = self.m.requests.get(t["rid"])
+        if req is None or req["status"] != "verifying" or req.get("verify_token") != t["token"]:
+            return None
+        return req
 
     def _release_submit(self, t, error):
-        self.m.locks.remove(b"N" + t["nkey"])
-        req = self.m.requests.get(t["rid"])
+        req = self._current(t)
+        if req is None:
+            return None
+        self._unlock(b"N" + t["nkey"], t["rid"], t["token"])
         req["status"] = "failed" if req["attempts"] >= MAX_ATTEMPTS else "open"
         req["last_error"] = error[:200]
         self.m.requests.insert(t["rid"], req)
@@ -340,9 +368,12 @@ class Registry:
     def abort_submit(self, t, error):
         """The verifier call failed or something after it raised: restore the request (attempt still counted)."""
         req = self._release_submit(t, error)
-        return req["status"] == "failed"
+        return req is not None and req["status"] == "failed"
 
     def finish_submit(self, t, ok, error):
+        if self._current(t) is None:
+            raise ApiError("this verification took longer than %d s and was abandoned; submit the proof again"
+                           % (STALE_LOCK_NS // 10**9))
         if not ok:
             closed = self.abort_submit(t, error or "rejected")
             raise ApiError("proof rejected by the verifier: %s%s" % (
@@ -352,7 +383,7 @@ class Registry:
         if prior is not None and CHIP_AUTH_RANK[t["chip_auth"]] <= CHIP_AUTH_RANK[prior["chip_auth"]]:
             self.abort_submit(t, "nullifier used")  # cannot happen while the lock is held; kept as a guard
             raise ApiError("this document has already answered a request in this scope (nullifier used)")
-        self.m.locks.remove(b"N" + t["nkey"])
+        self._unlock(b"N" + t["nkey"], t["rid"], t["token"])
         rid = t["rid"]
         req = self.m.requests.get(rid)
         if prior is not None:
@@ -437,7 +468,8 @@ class Registry:
             raise ApiError("the leaf is the empty value")
         if self.m.leaf_index.contains_key(lb):
             raise ApiError("this leaf is already in the document tree")
-        if self.m.locks.contains_key(b"L" + lb):
+        lock = self.m.locks.get(b"L" + lb)
+        if lock is not None and self.env.now() - lock["since"] <= STALE_LOCK_NS:
             raise ApiError("this leaf is being registered")
         if tree.size_of(self.tree_state()) >= tree.capacity():
             raise ApiError("the document tree is full")
@@ -447,11 +479,14 @@ class Registry:
             wait = ((_U - b[0]) * REG_REFILL_NS // _U + 10**9 - 1) // 10**9
             raise ApiError("registration is rate-limited after too many rejected proofs; retry in %d s" % wait)
         self._charge(1)  # reserved while the proofs are verified
-        self.m.locks.insert(b"L" + lb, {"since": now})
-        return {"steps": steps, "leaf": leaf, "csca_root": u256be(dsc["csca_root"])}
+        self.m.locks.insert(b"L" + lb, {"since": now, "token": now})
+        return {"steps": steps, "leaf": leaf, "csca_root": u256be(dsc["csca_root"]), "token": now}
 
     def abort_register(self, t):
-        self.m.locks.remove(b"L" + u256be(t["leaf"]))
+        key = b"L" + u256be(t["leaf"])
+        lock = self.m.locks.get(key)
+        if lock is not None and lock.get("token") == t["token"]:
+            self.m.locks.remove(key)
 
     def finish_register(self, t, failure):
         """`failure` is None or (step index, message). On success append the leaf and return LeafInfo."""

@@ -1,0 +1,20 @@
+{
+ "nargo": "1.0.0",
+ "bb": "5.2.1",
+ "sha256": {
+  "reg_dg_sha256.json": "41a3e577a52708521a06d5b7d18706199b56fdbf883384ba23e153108f6adedc",
+  "reg_dg_sha256.vk": "f17e7a654539fae4ea64689d2328c5eb3bd31c8e2c914ccc7d7802ea4504180f",
+  "reg_dsc_p384_sha384.json": "f9eecdd32cebb659864a93b7604d50bc0007b3ee234c53d4a264740eb13e1be0",
+  "reg_dsc_p384_sha384.vk": "55e7fd9403d695624e3c54b26fd5f020e7c3e8d902dd724f33dd4d201c5b4faa",
+  "reg_dsc_rsa4096_sha256.json": "32188d752fca74ce9afbaf1839ee6de156e53cb5b1948d1d440e055e4570b9ff",
+  "reg_dsc_rsa4096_sha256.vk": "13c43e0dec5b7be3c66f5217bfbfc6497bec1639c09bde6bf0e5b50ef4c2a82f",
+  "reg_sod_p256_sha256.json": "29592e1c07f0e87e77dc3b39c0e0e2b4003c95683ca7677bfb6155463a7b53e4",
+  "reg_sod_p256_sha256.vk": "f2a6f680fbf7ddf6dd9e0e841bacb9c9a25826732bde40396b3c776ccc09a550",
+  "reg_sod_rsa2048_sha256.json": "6650704e06952b379b0a8e76ad38f267f97f816c5bad4a7cf7c38e1b463f3ba6",
+  "reg_sod_rsa2048_sha256.vk": "94164baa4b45b4d02631059aec033cd29f45473c98d4235095d88eec3b2d8766",
+  "request_aa_rsa.json": "8d58a1df2e3e23eb3fed9295e72a61083d6b670f69aaf8ae195b3170be694d1a",
+  "request_aa_rsa.vk": "2ba96c8074b49e565b7f6f097f447fce7e6aa95475e97a8a3e5b985ee585b26a",
+  "request_noaa.json": "e266676d7663f2b40698cff4c5d10bbeccf3e3e4adc245756859f4ec01810161",
+  "request_noaa.vk": "87001a5030596fc12158a147ed714ffedbeeb1ccd82fa6731516e2c796a3c475"
+ }
+}

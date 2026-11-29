@@ -68,7 +68,18 @@ circuits/sandbox.sh circuits/vectors/generate.py          # crypto-py/tests/vect
 circuits/sandbox.sh circuits/scripts/public-inputs        # PUBLIC_INPUTS.md
 circuits/sandbox.sh circuits/scripts/make-fixtures        # circuits/fixtures: new proofs and keys
 circuits/sandbox.sh circuits/scripts/benchmark            # BENCHMARKS.md
+circuits/sandbox.sh bash -c 'circuits/scripts/build-app-assets $B/app-assets && cp $B/app-assets/manifest.json circuits/app-assets.manifest.json'
 ```
+
+## The app's circuit files
+
+`circuits/scripts/build-app-assets <out-dir>` writes what the app ships in `assets/circuits/`: for each circuit
+the compiled program (`<circuit_id>.json`: Noir version, ABI and bytecode, without the machine's paths) and its
+verification key (`<circuit_id>.vk`), plus a `manifest.json` with the toolchain versions and the sha256 of every
+file. It compiles everything from scratch twice and fails if the results differ.
+[`app-assets.manifest.json`](app-assets.manifest.json) is the committed manifest: CI builds the files again on
+another machine and compares, so the hashes there are the ones a rebuild must give. The keys are the same files
+as `fixtures/vk/`, the ones the verifier canister must hold.
 
 The Python scripts need `pytest` only (`crypto-py/requirements-dev.txt`).
 
@@ -89,6 +100,6 @@ CI ([`circuits.yml`](../.github/workflows/circuits.yml)) runs the same scripts w
 | `lib/aa/` | Active Authentication with RSA: the DG15 key and the ISO/IEC 9796-2 signature. |
 | `vendor/zkpassport/` | Noir libraries reused from zkpassport/circuits (Apache-2.0), with the commit and the changes. |
 | `vectors/` | Runs the Noir functions that [`ipp_crypto`](../crypto-py) mirrors and writes its test vectors. |
-| `scripts/` | `make-fixtures`, `check-fixtures`, `prove-request` (answers a registry request with a synthetic passport), `public-inputs`, `benchmark`. |
+| `scripts/` | `make-fixtures`, `check-fixtures`, `prove-request` (answers a registry request with a synthetic passport), `public-inputs`, `benchmark`, `build-app-assets`. |
 | `tests/` | Executes the circuits on the [synthetic passports](../tools/synthetic-passport): outputs and refusals. |
 | `fixtures/` | Proofs, keys and manifests for the canister tests. |
