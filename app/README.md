@@ -74,6 +74,35 @@ delegation, and on every bit-flipped variant of it.
 - Debug builds only: `adb shell am start -a android.intent.action.VIEW -d 'ipp://request?c=...&r=...' --es ic_host http://localhost:4943 --es ic_root_key <hex DER root key>`
   points the app at a local replica. Release builds ignore both extras.
 
+## Reading the chip (`core/.../chip`, `android/.../nfc`)
+
+JMRTD 0.8.10, scuba 0.1.0 and BouncyCastle, unmodified, from Maven Central (LGPL notices and texts are in the app, under
+"About and licences", and in `NOTICE`).
+
+- `ChipReader` is the seam: `NfcChipReader` reads a real chip, the tests replay a synthetic one. It returns `ChipData`:
+  the raw EF.COM, EF.SOD, EF.DG1 and, if the SOD lists it, EF.DG15, plus the chip's Active Authentication answer.
+  DG2, the photo, is never read (R9).
+- One attempt (`JmrtdChipReader`): PACE with the CAN or the MRZ if EF.CardAccess offers it, else BAC (also if PACE fails
+  for a reason other than a lost link); EF.COM, EF.SOD, EF.DG1; EF.DG15 and `INTERNAL AUTHENTICATE` with the request's
+  8-byte challenge if the SOD lists DG15. A chip that has DG15 but does not answer gives `ActiveAuthOutcome.Failed`, so
+  the proof can say `aa_skipped` instead of silently dropping to `none_unsupported`.
+- Retries (`NfcChipReader`, `RetryPolicy`): failures that holding the document still can fix (lost link, timeout) repeat
+  the whole session up to three times with a longer transceive timeout (8, 12, 16 s, at most 20) and smaller reads
+  (224, 160, 112 bytes). A refused key (`ACCESS_DENIED`) is never retried. The numbers follow the field-tested policy of
+  the Apache-2.0 NFC module of the app the maintainers examined in phase 0; no code was copied (see `NOTICE`).
+- `ChipChecks` runs on the phone before any proof: the data groups must match the SOD's hashes, and the AA answer must
+  verify under the DG15 key (`ActiveAuthVerifier`: ISO 9796-2 scheme 1 for RSA, plain r||s ECDSA). The certificate
+  chain from the state's CSCA to the SOD is checked inside the proof, not here.
+- The screen tells the user where to hold the document and what is happening (unlocking, reading, authenticating, a
+  retry). Reader mode is used, with no NDEF check and a longer presence-check delay.
+- R8 keeps BouncyCastle, JMRTD and scuba whole: BouncyCastle loads its algorithms by class name, which a shrinker cannot
+  see, and this cannot be tested on the JVM. The release APK is about 2.7 MB without the prover.
+
+Tested on the JVM only: AA against BouncyCastle's independent ISO 9796-2 signer (SHA-1 and SHA-256 trailers) and ECDSA
+(NIST and Brainpool); the retry policy; the JMRTD flow against cards that refuse everything or lose the link. **Not
+tested on a real chip or phone** (none was available): PACE, BAC, extended-length reads and the NFC screen need the first
+real passport test.
+
 ## Policy tests (R2, R3, R7, R12, R13)
 
 They run with the unit tests and in `tools/check-apk.sh`, and fail the build on:
