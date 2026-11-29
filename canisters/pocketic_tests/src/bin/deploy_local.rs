@@ -111,12 +111,29 @@ fn main() {
     println!("{}", serde_json::to_string_pretty(&info).unwrap());
     println!("TEST MODE: results carry environment \"test\". Trust anchors: {proposal}.");
     println!("Running. Ctrl-C (or close stdin) to stop; the local IC goes away with this process.");
-    let mut sink = Vec::new();
-    let _ = std::io::stdin().read_to_end(&mut sink);
-    if std::env::var("IPP_LOCAL_FOREVER").is_ok() {
-        loop {
-            std::thread::sleep(std::time::Duration::from_secs(3600));
+    // The PocketIC server shuts down 60 s after its last operation (its --ttl; an idle local IC was gone after 150 s),
+    // so ask it the time every 20 s while waiting for stdin to close (or forever with IPP_LOCAL_FOREVER).
+    let forever = std::env::var("IPP_LOCAL_FOREVER").is_ok();
+    let (closed_tx, closed) = std::sync::mpsc::channel::<()>();
+    std::thread::spawn(move || {
+        let mut sink = Vec::new();
+        let _ = std::io::stdin().read_to_end(&mut sink);
+        let _ = closed_tx.send(());
+    });
+    let keepalive = std::time::Duration::from_secs(20);
+    let mut stdin_open = true;
+    loop {
+        if stdin_open {
+            if closed.recv_timeout(keepalive) != Err(std::sync::mpsc::RecvTimeoutError::Timeout) {
+                if !forever {
+                    break;
+                }
+                stdin_open = false;
+            }
+        } else {
+            std::thread::sleep(keepalive);
         }
+        let _ = pic.get_time();
     }
     pic.stop_live();
 }
