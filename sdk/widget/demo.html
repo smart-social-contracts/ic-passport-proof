@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>passport-proof-request</title>
+<!-- All four states, in both themes. Serve this folder (python3 -m http.server) and open /demo.html: a module script
+     cannot be loaded from a file:// page. A real page sets link and expires-at from its backend's answer. -->
+<style>
+  body { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr)); font-family: system-ui, sans-serif; }
+  section { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1.5rem; padding: 2rem; align-items: start; }
+  .light { background: #f6f6f6; }
+  .dark { background: #000; }
+</style>
+<script type="module" src="./passport-proof-request.js"></script>
+<body>
+<script type="module">
+  const link = "ipp://request?c=ryjl3-tyaaa-aaaaa-aaaba-cai&r=4611686018427387904";
+  const soon = Date.now() + 14 * 60_000 + 32_000;
+  for (const [theme, className] of [["light", "light"], ["dark", "dark"]]) {
+    const section = document.createElement("section");
+    section.className = className;
+    for (const status of ["waiting", "verified", "failed", "expired"]) {
+      const widget = document.createElement("passport-proof-request");
+      widget.setAttribute("link", link);
+      widget.setAttribute("theme", theme);
+      if (status === "waiting") widget.setAttribute("expires-at", String(soon));
+      else widget.setAttribute("status", status);
+      section.append(widget);
+    }
+    document.body.append(section);
+  }
+</script>
+</body>
+</html>

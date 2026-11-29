@@ -46,6 +46,12 @@ These are not engineering choices, and the pipeline cannot make them.
 3. Actions, **release**, Run workflow: branch `main`, `draft` ticked, `tag` = `v<versionName>`. It builds the commit twice
    (docs/REBUILDING.md), fails if the two differ, then signs a copy with a throwaway test key and creates the draft.
 
+The workflow also records GitHub **artifact attestations** (signed SLSA build provenance, through Sigstore) for the
+unsigned APK, the SBOM, the LGPL bundle and `SHA256SUMS`: each says this repository's `release` workflow built the file
+from the draft's commit, in a given run. Anyone can check one with
+`gh attestation verify <file> --repo smart-social-contracts/ic-passport-proof`. They complement the two builds and
+`build/rebuild.sh`; they do not replace your signature, which Android needs to install and update the app.
+
 The draft holds the unsigned APK, the test-signed APK, `SHA256SUMS`, the SBOM and the LGPL source bundle. Its notes say that it is
 a draft, test-signed, never run on a phone, synthetic data only and not for real use. The tag does not exist yet: it is
 created when you publish, at the commit the draft points to.
@@ -109,16 +115,18 @@ section 7.5). Do not sign with Gradle or Android Studio.
    exits 0 if the signed APK is the unsigned build plus the signature. (`apksigcopier` needs `apksigner` on the path.)
 
 5. **Write the checksums and sign them.** `SHA256SUMS` of the release lists what you publish: the signed APK, the SBOM and
-   the LGPL bundle (the SBOM names the unsigned APK's hash: the signed one differs from it by the signature only). Not the test-signed APK, and not the unsigned one (keep that out of the release: the signed APK is the
-   release, and `build/rebuild.sh` makes the unsigned one for anyone who wants it).
+   the LGPL bundle (the SBOM names the unsigned APK's hash: the signed one differs from it by the signature only), and
+   the unsigned APK. Not the test-signed APK. The unsigned APK cannot be installed; it stays in the release so that
+   anyone can check its attestation with `gh attestation verify` and then that your signed APK is it plus a signature,
+   with `apksigcopier compare`, without rebuilding.
 
    ```
-   sha256sum ic-passport-proof-<version>.apk ic-passport-proof-<version>.cdx.json ic-passport-proof-<version>-lgpl-sources.tar.gz > SHA256SUMS
+   sha256sum ic-passport-proof-<version>.apk ic-passport-proof-<version>-unsigned.apk ic-passport-proof-<version>.cdx.json ic-passport-proof-<version>-lgpl-sources.tar.gz > SHA256SUMS
    gpg --armor --detach-sign --output SHA256SUMS.asc SHA256SUMS
    gpg --verify SHA256SUMS.asc SHA256SUMS
    ```
 
-6. **Edit the draft.** Delete the test-signed APK, the unsigned APK and the old `SHA256SUMS` from it. Upload the signed APK,
+6. **Edit the draft.** Delete the test-signed APK and the old `SHA256SUMS` from it; keep the unsigned APK. Upload the signed APK,
    the new `SHA256SUMS` and `SHA256SUMS.asc`. Rewrite the notes: remove the draft text, state the signing certificate's
    fingerprint and the fingerprint of the key that signs `SHA256SUMS`, and say what has been tested on which phones.
    If something in the notes is not true yet, do not publish.

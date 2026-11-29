@@ -1,0 +1,13 @@
+{
+  "name": "ic-passport-proof-request-widget",
+  "version": "0.1.0",
+  "description": "A web component that shows a passport proof request: QR code, link, countdown and status. No dependencies.",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "main": "./passport-proof-request.js",
+  "files": ["passport-proof-request.js", "qr.js"],
+  "scripts": {
+    "test": "node --test test/browser.test.mjs"
+  }
+}
