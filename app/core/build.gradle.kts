@@ -20,5 +20,10 @@ kotlin {
 dependencies {
     // Pairing and hash-to-curve for the BLS signature check on IC certificates.
     implementation(libs.bouncycastle.bcprov)
+    // Reads the passport chip (BAC, PACE, files, Active Authentication). LGPL, used unmodified (docs/phase0/app-stack.md, 3.1).
+    implementation(libs.jmrtd)
+    implementation(libs.scuba.smartcards)
     testImplementation(libs.junit)
+    // Builds synthetic documents (certificates) for the chip tests.
+    testImplementation(libs.bouncycastle.bcpkix)
 }

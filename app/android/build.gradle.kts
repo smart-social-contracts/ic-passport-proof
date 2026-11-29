@@ -36,6 +36,15 @@ android {
     }
     buildTypes.all { vcsInfo.include = false }
 
+    // Libraries ship their licence files and build metadata under META-INF. Several of them use the same names, which
+    // fails the merge. Their licence texts are reproduced in THIRD_PARTY_LICENSES (R19), not taken from here.
+    packaging {
+        resources.excludes += listOf(
+            "META-INF/LICENSE*", "META-INF/NOTICE*", "META-INF/DEPENDENCIES", "META-INF/versions/**", "META-INF/maven/**",
+            "META-INF/MANIFEST.MF", "META-INF/*.SF", "META-INF/*.RSA", "META-INF/*.DSA", "META-INF/INDEX.LIST", "OSGI-INF/**",
+        )
+    }
+
     // Lint downloads a large tool set; the policy tests below check the manifest and the APK instead.
     lint {
         checkReleaseBuilds = false
@@ -52,6 +61,9 @@ kotlin {
 
 dependencies {
     implementation(project(":core"))
+    // The IsoDep adapter for scuba's CardService, so JMRTD can talk to the chip. An AAR with one class.
+    implementation(libs.scuba.smartcards)
+    implementation(libs.scuba.sc.android)
     testImplementation(libs.junit)
 }
 
