@@ -1,0 +1,59 @@
+{
+ "profile": "dg_sha1_sa_sha512",
+ "registration": [
+  {
+   "circuit_id": "reg_dsc_p256_sha256",
+   "inputs": "dg_sha1_sa_sha512/reg_dsc_p256_sha256.inputs.toml"
+  },
+  {
+   "circuit_id": "reg_sod_p521_sha512",
+   "inputs": "dg_sha1_sa_sha512/reg_sod_p521_sha512.inputs.toml"
+  },
+  {
+   "circuit_id": "reg_dg_sha1_sa_sha512",
+   "inputs": "dg_sha1_sa_sha512/reg_dg_sha1_sa_sha512.inputs.toml"
+  }
+ ],
+ "leaf": "0ceaf8ec578112be93f823ba10a72f4c46798059e05766c307e49988e5971193",
+ "requests": [
+  {
+   "name": "request_1",
+   "circuit_id": "request_aa_ecdsa_p256",
+   "inputs": "dg_sha1_sa_sha512/request_1.inputs.toml",
+   "request": {
+    "request_id": 1,
+    "registry": "00000000015000010101",
+    "requester": "00000000015000020101",
+    "scope": "vectors/members",
+    "mask": 15,
+    "min_age": 18,
+    "expires_at_ns": 1795996800000000000,
+    "nonce": "e5c0354ed16ca1eff0d7ea40ee62a15444308ffe6be569db74dd1a6626df2de0",
+    "scope_id": "00fbebc09893b88c5a9cabfb76f6ffebf7f9ab85afe878c972621d7b175860b7",
+    "binding": "a5ae206681e1f2e7f315362c476d79dee76da854bfaf11bbea5a39d4263aef93",
+    "aa_challenge": "a5ae206681e1f2e7",
+    "current_date": 20261129
+   },
+   "aa_response": "9f33e587657b02beb334583e442b4dfd7f1a383768fcbed445c1299884830857990fa37e0e5918216aed06a3b4c755bf7228bc722af0b6562e946baa22a53462"
+  },
+  {
+   "name": "request_2",
+   "circuit_id": "request_noaa",
+   "inputs": "dg_sha1_sa_sha512/request_2.inputs.toml",
+   "request": {
+    "request_id": 2,
+    "registry": "00000000015000010101",
+    "requester": "00000000015000020101",
+    "scope": "vectors/visitors",
+    "mask": 0,
+    "min_age": 0,
+    "expires_at_ns": 1795996800000000000,
+    "nonce": "3f12b951308464eeea5109c08fc9433d16d0cb5136ace12ef15e64ae4365ebc2",
+    "scope_id": "00e6a0717b23e4b72a8851a0bae442fbc27729a5ab996c39c5a75eb98079754d",
+    "binding": "118bdf7ba24e86a2d45d068a876555089b4a003b1815bc36380ba8297ba20b19",
+    "aa_challenge": "118bdf7ba24e86a2",
+    "current_date": 20261129
+   }
+  }
+ ]
+}

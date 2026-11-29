@@ -35,8 +35,13 @@ object CircuitSelection {
         "reg_sod_brainpoolp256r1_sha256", "reg_sod_brainpoolp384r1_sha384", "reg_sod_brainpoolp512r1_sha512",
     )
 
-    /** The hash of the data groups and of the eContent. */
-    val REG_DG = setOf("reg_dg_sha1", "reg_dg_sha256", "reg_dg_sha384", "reg_dg_sha512")
+    /** The hash of the data groups, and after `_sa_` the one of the eContent (the SignerInfo's digest algorithm) where it is another. */
+    val REG_DG = setOf(
+        "reg_dg_sha1", "reg_dg_sha1_sa_sha256", "reg_dg_sha1_sa_sha384", "reg_dg_sha1_sa_sha512",
+        "reg_dg_sha256_sa_sha1", "reg_dg_sha256", "reg_dg_sha256_sa_sha384", "reg_dg_sha256_sa_sha512",
+        "reg_dg_sha384_sa_sha1", "reg_dg_sha384_sa_sha256", "reg_dg_sha384", "reg_dg_sha384_sa_sha512",
+        "reg_dg_sha512_sa_sha1", "reg_dg_sha512_sa_sha256", "reg_dg_sha512_sa_sha384", "reg_dg_sha512",
+    )
 
     val REQUEST = setOf(REQUEST_NOAA, "request_aa_rsa", "request_aa_ecdsa_p256", "request_aa_ecdsa_brainpoolp256r1")
 
@@ -98,13 +103,15 @@ object CircuitSelection {
         return known(REG_SOD, "reg_sod_${keyId}_${signature.hash}", "${describe(keyTitle, signature)} to sign its security file")
     }
 
-    /** One hash serves the data groups and the eContent in `reg_dg_*`, so the SOD must use the same for both. */
+    /**
+     * `reg_dg_*` hashes the data groups with the hash the LDS Security Object names and the eContent with the SignerInfo's
+     * digest algorithm. A document often uses one hash for both, and every pair of the four has a circuit.
+     */
     private fun dgCircuit(sod: SodParts): String {
-        if (sod.dataGroupHash != sod.digestAlgorithm) {
-            throw UnsupportedDocumentException("${Hashes.title(sod.dataGroupHash)} for its data groups and ${Hashes.title(sod.digestAlgorithm)} for its signed attributes")
-        }
         requireHash(sod.dataGroupHash)
-        return known(REG_DG, "reg_dg_${sod.dataGroupHash}", "the hash ${Hashes.title(sod.dataGroupHash)} for its data groups")
+        requireHash(sod.digestAlgorithm)
+        val id = if (sod.dataGroupHash == sod.digestAlgorithm) "reg_dg_${sod.dataGroupHash}" else "reg_dg_${sod.dataGroupHash}_sa_${sod.digestAlgorithm}"
+        return known(REG_DG, id, "${Hashes.title(sod.dataGroupHash)} for its data groups and ${Hashes.title(sod.digestAlgorithm)} for its signed attributes")
     }
 
     private fun activeAuthCircuit(chip: ChipData): String = when (val key = SignerKey.fromDg15(checkNotNull(chip.dg15))) {

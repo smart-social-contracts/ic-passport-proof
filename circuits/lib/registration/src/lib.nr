@@ -48,8 +48,13 @@ pub fn commit_to_dsc<let KEY_SIZE: u32, let TBS_SIZE: u32>(
     hash_salt_country_tbs(salt, country, tbs_certificate)
 }
 
-/// SOD -> data groups: everything `reg_dg_*` proves apart from the hashing, which depends on the algorithm.
+/// SOD -> data groups: everything `reg_dg_*` proves apart from the hashing, which depends on the algorithms.
 /// The caller hashes DG1, DG15 and eContent and passes the digests.
+///
+/// Two hashes are at work, and a document may use two different ones (a SOD can list SHA-1 data group hashes
+/// under a SignerInfo that digests with SHA-256). `data_group_oid` names the one of the data groups, the
+/// `hashAlgorithm` of the LDS Security Object; the digest of eContent is of the one the signed attributes
+/// hold, the SignerInfo's `digestAlgorithm`. Each has its own size.
 ///
 /// - the inputs are the ones `reg_sod_*` committed to in comm_2;
 /// - eContent is what the signed attributes sign;
@@ -58,7 +63,7 @@ pub fn commit_to_dsc<let KEY_SIZE: u32, let TBS_SIZE: u32>(
 ///
 /// Returns the document leaf. It commits to DG15, or to 0 when there is none: the SOD is signed, so a document
 /// with an Active Authentication key cannot get a leaf that says it has none.
-pub fn commit_to_leaf<let HASH_SIZE: u32, let OID_SIZE: u32>(
+pub fn commit_to_leaf<let DATA_GROUP_HASH_SIZE: u32, let E_CONTENT_HASH_SIZE: u32, let OID_SIZE: u32>(
     comm_2: Field,
     salt_2: Field,
     dg1: DG1Data,
@@ -70,10 +75,10 @@ pub fn commit_to_leaf<let HASH_SIZE: u32, let OID_SIZE: u32>(
     dg15: [u8; DG15_MAX_LENGTH],
     dg15_len: u32,
     leaf_salt: Field,
-    hash_algorithm: [u8; OID_SIZE],
-    dg1_digest: [u8; HASH_SIZE],
-    dg15_digest: [u8; HASH_SIZE],
-    e_content_digest: [u8; HASH_SIZE],
+    data_group_oid: [u8; OID_SIZE],
+    dg1_digest: [u8; DATA_GROUP_HASH_SIZE],
+    dg15_digest: [u8; DATA_GROUP_HASH_SIZE],
+    e_content_digest: [u8; E_CONTENT_HASH_SIZE],
 ) -> Field {
     let country = get_country_from_dg1(dg1);
     assert(
@@ -97,7 +102,7 @@ pub fn commit_to_leaf<let HASH_SIZE: u32, let OID_SIZE: u32>(
         "The signed attributes do not sign this eContent",
     );
 
-    let listed = read_data_group_hashes(e_content, e_content_size, hash_algorithm);
+    let listed = read_data_group_hashes(e_content, e_content_size, data_group_oid);
     assert(listed.dg1 == dg1_digest, "DG1 is not the file the SOD lists");
 
     if listed.has_dg15 {

@@ -33,10 +33,14 @@ family ([coverage](../../docs/phase0/coverage.md)); the documents themselves sta
 | `brainpool_aa` | ECDSA brainpoolP384r1 (explicit), SHA-384 | ECDSA brainpoolP256r1 (explicit), SHA-256 | SHA-256 | ECDSA brainpoolP256r1 (explicit), SHA-256 | DE |
 | `brainpool384` | ECDSA brainpoolP256r1 (explicit), SHA-256 | ECDSA brainpoolP384r1, SHA-384 | SHA-384 | none | |
 | `brainpool512` | ECDSA brainpoolP512r1 (explicit), SHA-512 | ECDSA brainpoolP512r1 (explicit), SHA-512 | SHA-512 | none | BR |
+| `dg_<x>_sa_<y>`, twelve of them | ECDSA P-256, SHA-256 | `<y>` = SHA-1: RSA-2048, PKCS#1 v1.5; SHA-256: ECDSA P-256; SHA-384: ECDSA P-384; SHA-512: ECDSA P-521; each with `<y>` | `<x>`, which is not `<y>` | ECDSA P-256, SHA-256 | |
 
 All are TD3 passports with a version-0 LDS Security Object, DG1 and a DG2 placeholder without a face image. One
-hash serves the data groups, the signed attributes and the DSC's signature. PSS uses MGF1 with the same hash and
-a salt as long as the digest. "Explicit" keys spell their curve out in the certificate instead of naming it, as
+hash serves the data groups, the signed attributes and the DSC's signature, except in the twelve `dg_<x>_sa_<y>`
+profiles, one for every pair of different hashes: the LDS Security Object lists the data groups hashed with `<x>`,
+and the SignerInfo digests the eContent (and the DSC signs the signed attributes) with `<y>`. Each has DG14 and DG15,
+so that the hash of the data groups also hashes DG15. They are the documents of the `reg_dg_<x>_sa_<y>` circuits.
+PSS uses MGF1 with the same hash and a salt as long as the digest. "Explicit" keys spell their curve out in the certificate instead of naming it, as
 most real CSCAs do; OpenSSL refuses to build a chain through such a key, so the tests let it check their
 signatures one by one. A chip with an ECDSA Active Authentication key also has DG14, which names the hash.
 

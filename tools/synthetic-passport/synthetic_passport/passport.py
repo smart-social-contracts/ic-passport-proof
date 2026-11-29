@@ -62,7 +62,7 @@ class Passport:
             if isinstance(self.aa_key, ec.EcKey):
                 self.files[14] = lds.dg14_active_authentication(profile.aa.hash_name)
 
-        self.e_content = lds.security_object(profile.sod_hash, self.files)
+        self.e_content = lds.security_object(profile.data_group_hash, self.files)
         self.signed_attributes = lds.signed_attributes(profile.sod_hash, self.e_content)
         self.sod_signature = self.dsc_key.sign(profile.sod_hash, self.signed_attributes)
         self.ef_sod = lds.ef_sod(

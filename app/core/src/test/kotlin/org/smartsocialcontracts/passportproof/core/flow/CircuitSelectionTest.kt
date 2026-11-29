@@ -36,12 +36,12 @@ class CircuitSelectionTest {
     fun theAppKnowsExactlyTheCircuitsOfTheRepository() {
         val circuits = File(WitnessTestSupport.root, "circuits/bin").listFiles { file -> file.isDirectory }!!.map { it.name }.toSet()
         assertEquals(circuits, CircuitSelection.ALL)
-        assertEquals(36, CircuitSelection.ALL.size)
+        assertEquals(48, CircuitSelection.ALL.size)
     }
 
     @Test
     fun everySyntheticDocumentGetsTheCircuitsOfTheReference() {
-        assertEquals(18, profiles.size)
+        assertEquals(30, profiles.size)
         val used = mutableSetOf<String>()
         for (profile in profiles) {
             val manifest = WitnessTestSupport.manifest(profile)
@@ -140,9 +140,29 @@ class CircuitSelectionTest {
     }
 
     @Test
-    fun dataGroupsAndSignedAttributesMustUseOneHash() {
-        val message = refusal { CircuitSelection.registration(sod.copy(dataGroupHash = "sha1"), csca, null) }
-        assertTrue(message, message.contains("SHA-1 for its data groups and SHA-256 for its signed attributes"))
+    fun dataGroupsAndSignedAttributesMayUseTwoHashes() {
+        // The document is SHA-256 throughout; the circuit follows the hash of the LDS Security Object, then the SignerInfo's
+        assertEquals("reg_dg_sha256", CircuitSelection.registration(sod, csca, null).dg)
+        assertEquals("reg_dg_sha1_sa_sha256", CircuitSelection.registration(sod.copy(dataGroupHash = "sha1"), csca, null).dg)
+        assertEquals("reg_dg_sha256_sa_sha384", CircuitSelection.registration(sod.copy(digestAlgorithm = "sha384"), csca, null).dg)
+    }
+
+    @Test
+    fun everyPairOfTheFourHashesHasACircuit() {
+        val hashes = listOf("sha1", "sha256", "sha384", "sha512")
+        val chosen = hashes.flatMap { dataGroups ->
+            hashes.map { eContent -> CircuitSelection.registration(sod.copy(digestAlgorithm = eContent, dataGroupHash = dataGroups), csca, null).dg }
+        }
+        assertEquals(16, chosen.size)
+        assertEquals(CircuitSelection.REG_DG, chosen.toSet())
+    }
+
+    @Test
+    fun aHashOutsideTheFourIsNamedOnWhicheverSideItIs() {
+        for (altered in listOf(sod.copy(dataGroupHash = "sha224"), sod.copy(digestAlgorithm = "sha224"))) {
+            val message = refusal { CircuitSelection.registration(altered, csca, null) }
+            assertTrue(message, message.contains("the hash SHA-224"))
+        }
     }
 
     // The request circuit follows the chip's key.

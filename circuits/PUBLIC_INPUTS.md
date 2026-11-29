@@ -17,7 +17,49 @@ the same task as forging the signature of a key that does have that exponent.
 | 0 | `comm_2` | field | prover | links `reg_sod_*` to `reg_dg_*`: the signed attributes, DG1, eContent and private nullifier, salted |
 | 1 | `leaf` | field | circuit | the document leaf, appended to the document tree |
 
+## `reg_dg_sha1_sa_sha256`
+
+| # | Name | Type | Set by | Meaning |
+|---|---|---|---|---|
+| 0 | `comm_2` | field | prover | links `reg_sod_*` to `reg_dg_*`: the signed attributes, DG1, eContent and private nullifier, salted |
+| 1 | `leaf` | field | circuit | the document leaf, appended to the document tree |
+
+## `reg_dg_sha1_sa_sha384`
+
+| # | Name | Type | Set by | Meaning |
+|---|---|---|---|---|
+| 0 | `comm_2` | field | prover | links `reg_sod_*` to `reg_dg_*`: the signed attributes, DG1, eContent and private nullifier, salted |
+| 1 | `leaf` | field | circuit | the document leaf, appended to the document tree |
+
+## `reg_dg_sha1_sa_sha512`
+
+| # | Name | Type | Set by | Meaning |
+|---|---|---|---|---|
+| 0 | `comm_2` | field | prover | links `reg_sod_*` to `reg_dg_*`: the signed attributes, DG1, eContent and private nullifier, salted |
+| 1 | `leaf` | field | circuit | the document leaf, appended to the document tree |
+
 ## `reg_dg_sha256`
+
+| # | Name | Type | Set by | Meaning |
+|---|---|---|---|---|
+| 0 | `comm_2` | field | prover | links `reg_sod_*` to `reg_dg_*`: the signed attributes, DG1, eContent and private nullifier, salted |
+| 1 | `leaf` | field | circuit | the document leaf, appended to the document tree |
+
+## `reg_dg_sha256_sa_sha1`
+
+| # | Name | Type | Set by | Meaning |
+|---|---|---|---|---|
+| 0 | `comm_2` | field | prover | links `reg_sod_*` to `reg_dg_*`: the signed attributes, DG1, eContent and private nullifier, salted |
+| 1 | `leaf` | field | circuit | the document leaf, appended to the document tree |
+
+## `reg_dg_sha256_sa_sha384`
+
+| # | Name | Type | Set by | Meaning |
+|---|---|---|---|---|
+| 0 | `comm_2` | field | prover | links `reg_sod_*` to `reg_dg_*`: the signed attributes, DG1, eContent and private nullifier, salted |
+| 1 | `leaf` | field | circuit | the document leaf, appended to the document tree |
+
+## `reg_dg_sha256_sa_sha512`
 
 | # | Name | Type | Set by | Meaning |
 |---|---|---|---|---|
@@ -31,7 +73,49 @@ the same task as forging the signature of a key that does have that exponent.
 | 0 | `comm_2` | field | prover | links `reg_sod_*` to `reg_dg_*`: the signed attributes, DG1, eContent and private nullifier, salted |
 | 1 | `leaf` | field | circuit | the document leaf, appended to the document tree |
 
+## `reg_dg_sha384_sa_sha1`
+
+| # | Name | Type | Set by | Meaning |
+|---|---|---|---|---|
+| 0 | `comm_2` | field | prover | links `reg_sod_*` to `reg_dg_*`: the signed attributes, DG1, eContent and private nullifier, salted |
+| 1 | `leaf` | field | circuit | the document leaf, appended to the document tree |
+
+## `reg_dg_sha384_sa_sha256`
+
+| # | Name | Type | Set by | Meaning |
+|---|---|---|---|---|
+| 0 | `comm_2` | field | prover | links `reg_sod_*` to `reg_dg_*`: the signed attributes, DG1, eContent and private nullifier, salted |
+| 1 | `leaf` | field | circuit | the document leaf, appended to the document tree |
+
+## `reg_dg_sha384_sa_sha512`
+
+| # | Name | Type | Set by | Meaning |
+|---|---|---|---|---|
+| 0 | `comm_2` | field | prover | links `reg_sod_*` to `reg_dg_*`: the signed attributes, DG1, eContent and private nullifier, salted |
+| 1 | `leaf` | field | circuit | the document leaf, appended to the document tree |
+
 ## `reg_dg_sha512`
+
+| # | Name | Type | Set by | Meaning |
+|---|---|---|---|---|
+| 0 | `comm_2` | field | prover | links `reg_sod_*` to `reg_dg_*`: the signed attributes, DG1, eContent and private nullifier, salted |
+| 1 | `leaf` | field | circuit | the document leaf, appended to the document tree |
+
+## `reg_dg_sha512_sa_sha1`
+
+| # | Name | Type | Set by | Meaning |
+|---|---|---|---|---|
+| 0 | `comm_2` | field | prover | links `reg_sod_*` to `reg_dg_*`: the signed attributes, DG1, eContent and private nullifier, salted |
+| 1 | `leaf` | field | circuit | the document leaf, appended to the document tree |
+
+## `reg_dg_sha512_sa_sha256`
+
+| # | Name | Type | Set by | Meaning |
+|---|---|---|---|---|
+| 0 | `comm_2` | field | prover | links `reg_sod_*` to `reg_dg_*`: the signed attributes, DG1, eContent and private nullifier, salted |
+| 1 | `leaf` | field | circuit | the document leaf, appended to the document tree |
+
+## `reg_dg_sha512_sa_sha384`
 
 | # | Name | Type | Set by | Meaning |
 |---|---|---|---|---|

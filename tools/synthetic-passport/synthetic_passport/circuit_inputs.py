@@ -32,13 +32,20 @@ def _algorithm(key_spec, exponent_mark=""):
     return _curve_name(parameter)
 
 
+def _reg_dg_circuit(profile):
+    """`reg_dg_<hash>` for a document with one hash, `reg_dg_<data groups>_sa_<signed attributes>` for one with two."""
+    if profile.data_group_hash == profile.sod_hash:
+        return "reg_dg_" + profile.sod_hash
+    return "reg_dg_%s_sa_%s" % (profile.data_group_hash, profile.sod_hash)
+
+
 def registration_circuits(profile):
     """The circuit ids that register a document of this profile, in proof order."""
     csca = _algorithm(profile.csca_key, _CSCA_EXPONENT_MARKS[profile.csca_exponent])
     return (
         "reg_dsc_%s_%s" % (csca, profile.csca_hash),
         "reg_sod_%s_%s" % (_algorithm(profile.dsc_key), profile.sod_hash),
-        "reg_dg_%s" % profile.sod_hash,
+        _reg_dg_circuit(profile),
     )
 
 

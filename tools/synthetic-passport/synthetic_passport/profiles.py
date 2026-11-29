@@ -12,7 +12,18 @@ from synthetic_passport import der, ec
 
 class Profile:
     def __init__(
-        self, name, summary, csca_key, csca_hash, dsc_key, sod_hash, aa, holder, csca_exponent=65537, dsc_exponent=65537
+        self,
+        name,
+        summary,
+        csca_key,
+        csca_hash,
+        dsc_key,
+        sod_hash,
+        aa,
+        holder,
+        csca_exponent=65537,
+        dsc_exponent=65537,
+        data_group_hash=None,
     ):
         self.name = name
         self.summary = summary
@@ -21,7 +32,8 @@ class Profile:
         self.csca_hash = csca_hash  # the hash of the CSCA's signature on the DSC certificate
         self.dsc_key = dsc_key
         self.dsc_exponent = dsc_exponent  # of an RSA document signer; Ireland's use 3
-        self.sod_hash = sod_hash  # data groups, signed attributes and the DSC's signature all use it
+        self.sod_hash = sod_hash  # the signed attributes, the eContent's digest in them and the DSC's signature use it
+        self.data_group_hash = data_group_hash or sod_hash  # the LDS Security Object's hashAlgorithm
         self.aa = aa  # an ActiveAuthentication, or None for a chip without DG15
         self.holder = holder
 
@@ -56,8 +68,47 @@ ORGANIZATION = "SYNTHETIC TEST AUTHORITY - NOT A REAL ISSUER"
 CSCA_VALIDITY = (der.utc(2025, 1, 1), der.utc(2040, 1, 1))
 DSC_VALIDITY = (der.utc(2025, 1, 2), der.utc(2035, 6, 1))
 
+# The hash of the signed attributes -> the document signer's key and its name in a summary. `reg_sod_*` has SHA-1 with
+# RSA-2048 only, and SHA-384 and SHA-512 with P-384 and P-521 only.
+_SIGNERS = {
+    "sha1": (("rsa", 2048), "RSA-2048 PKCS#1 v1.5"),
+    "sha256": (("ec", ec.P256), "ECDSA P-256"),
+    "sha384": (("ec", ec.P384), "ECDSA P-384"),
+    "sha512": (("ec", ec.P521), "ECDSA P-521"),
+}
+_HASH_TITLES = {"sha1": "SHA-1", "sha256": "SHA-256", "sha384": "SHA-384", "sha512": "SHA-512"}
+
+
+def _hash_pair_profiles():
+    """A document for every pair of different hashes of the data groups and of the signed attributes: the twelve
+    `reg_dg_<data group hash>_sa_<signed attributes hash>` circuits. Each has a chip with DG15, which the SOD lists
+    with the hash of the data groups."""
+    pairs = [(data_group, signed) for signed in _SIGNERS for data_group in _SIGNERS if data_group != signed]
+    for number, (data_group, signed) in enumerate(pairs, start=1):
+        key, key_title = _SIGNERS[signed]
+        yield Profile(
+            name="dg_%s_sa_%s" % (data_group, signed),
+            summary="CSCA ECDSA P-256 SHA-256, DSC %s %s, data groups %s, AA ECDSA P-256 SHA-256"
+            % (key_title, _HASH_TITLES[signed], _HASH_TITLES[data_group]),
+            csca_key=("ec", ec.P256),
+            csca_hash="sha256",
+            dsc_key=key,
+            sod_hash=signed,
+            data_group_hash=data_group,
+            aa=ActiveAuthentication(("ec", ec.P256), "sha256"),
+            holder=Holder(
+                "SPECIMEN",
+                "SYNTHETIC DG%s SA%s" % (data_group.upper(), signed.upper()),
+                "X00000%03d" % number,
+                "%d%02d15" % (70 + 2 * number, number),
+                "FM"[number % 2],
+                "%d%02d15" % (30 + number, number),
+            ),
+        )
+
+
 # Each profile after the first two follows the algorithms of real documents: docs/phase0/coverage.md names the
-# states in brackets.
+# states in brackets. The last twelve pair two different hashes (`_hash_pair_profiles`).
 PROFILES = {
     profile.name: profile
     for profile in (
@@ -253,5 +304,6 @@ PROFILES = {
             aa=None,
             holder=Holder("SPECIMEN", "SYNTHETIC OSCAR", "X0000000O", "970802", "F", "340802"),
         ),
+        *_hash_pair_profiles(),
     )
 }
