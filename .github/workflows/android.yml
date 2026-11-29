@@ -31,7 +31,8 @@ jobs:
         run: |
           export JDK_HOME=$TOOLS/jdk17 SDK_HOME=$TOOLS/android-sdk GRADLE_HOME=$TOOLS/gradle
           . app/tools/env.sh
-          app/tools/build.sh :core:test :android:testDebugUnitTest assembleDebug assembleRelease
+          # Maven Central sometimes fails to answer a runner for a moment: try the whole build twice, not forever.
+          app/tools/build.sh :core:test :android:testDebugUnitTest assembleDebug assembleRelease || { sleep 20; app/tools/build.sh :core:test :android:testDebugUnitTest assembleDebug assembleRelease; }
       - name: Policy checks on the APKs
         run: |
           export JDK_HOME=$TOOLS/jdk17 SDK_HOME=$TOOLS/android-sdk GRADLE_HOME=$TOOLS/gradle
@@ -68,7 +69,7 @@ jobs:
         run: |
           export JDK_HOME=$TOOLS/jdk17 SDK_HOME=$TOOLS/android-sdk GRADLE_HOME=$TOOLS/gradle
           . src-a/app/tools/env.sh
-          src-a/app/tools/build.sh assembleRelease
+          src-a/app/tools/build.sh assembleRelease || { sleep 20; src-a/app/tools/build.sh assembleRelease; }
       - id: hash
         run: echo "sha256=$(sha256sum src-a/app/android/build/outputs/apk/release/android-release-unsigned.apk | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
 
@@ -92,7 +93,8 @@ jobs:
           umask 077
           export JDK_HOME=$TOOLS/jdk17 SDK_HOME=$TOOLS/android-sdk GRADLE_HOME=$TOOLS/gradle
           . a/much/longer/and/different/checkout/path/app/tools/env.sh
-          a/much/longer/and/different/checkout/path/app/tools/build.sh --max-workers=1 assembleRelease
+          b=a/much/longer/and/different/checkout/path/app/tools/build.sh
+          $b --max-workers=1 assembleRelease || { sleep 20; $b --max-workers=1 assembleRelease; }
       - id: hash
         run: echo "sha256=$(sha256sum a/much/longer/and/different/checkout/path/app/android/build/outputs/apk/release/android-release-unsigned.apk | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
 
