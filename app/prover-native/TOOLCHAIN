@@ -1,0 +1,15 @@
+# Pinned build toolchain for the prover library. Shell syntax: env.sh and install-toolchain.sh source this file.
+# The sources it compiles are pinned in sources.lock (C++) and Cargo.lock (Rust).
+
+# The NDK compiles and links everything for the phone, and compiles Barretenberg for the host tests too.
+NDK_VERSION=27.1.12297006
+NDK_URL=https://dl.google.com/android/repository/android-ndk-r27b-linux.zip
+NDK_SHA256=33e16af1a6bbabe12cad54b2117085c07eab7e4fa67cdd831805f0e94fd826c1
+# The app's minSdk (app/android/build.gradle.kts).
+ANDROID_API=24
+
+RUST_VERSION=1.99.1
+RUST_URL=https://static.rust-lang.org/dist/rust-1.99.1-x86_64-unknown-linux-gnu.tar.xz
+RUST_SHA256=231fcae47ee950621374725b5fc3b5441d2fbda2955ac45dd7dc816d8876cfe7
+RUST_STD_ANDROID_URL=https://static.rust-lang.org/dist/rust-std-1.99.1-aarch64-linux-android.tar.xz
+RUST_STD_ANDROID_SHA256=7463b06bb5f734c02d3bac967538b4de4da910fb90668398bc21b10b5620e35d

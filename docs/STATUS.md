@@ -10,7 +10,6 @@ _Updated 29 Nov 2026._
   - [chip authentication](phase0/aa-ca.md);
   - [app stack](phase0/app-stack.md);
   - [proving cost](../spikes/proving/RESULTS.md).
-
 - Phase 1, in progress:
   - toolchain pinned: nargo 1.0.0 + bb 5.2.1, checked against the verifier in CI;
   - `crypto-py/ipp_crypto`, the reference encodings, with 84 tests against Noir;
@@ -25,11 +24,14 @@ _Updated 29 Nov 2026._
   - `tools/csca-update`: the four free master lists, signatures verified, 706 CSCAs, split proposals, a weekly CI run.
 - Phase 2, in progress: the app skeleton with policy checks, the IC client (certified calls, BLS), request intake,
   consent, MRZ entry and NFC.
+  - The on-device prover ([app/prover-native](../app/prover-native/README.md)): `libippprover.so` for arm64 builds
+    from source with the NDK, twice to the same bytes, and the same code proves on x86-64 what `nargo` and `bb`
+    prove. It has not run on a phone.
 
 ## Next
 - More circuit variants for the target countries, and ECDSA Active Authentication (in progress).
 - An independent soundness review of the circuits (in progress).
-- The Android native prover: built from source, reproducible, wired into the app (in progress).
+- The native prover wired into the app's build, and its first run on a phone.
 - A host end-to-end run of the app's core against the local deployment.
 - Phase 3: the release pipeline (container image, double build, SBOM, draft release).
 

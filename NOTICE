@@ -37,3 +37,14 @@ This product includes or adapts third-party work. Each item keeps its own licenc
   German (BSI), Italian (Ministry of the Interior), Dutch (npkd.nl, CC BY 4.0, see above) and Swedish (Police
   Authority) master lists, as tools/csca-update merged them on 28 Nov 2026. Used only to measure and test the
   registry; not affiliated with or endorsed by any of these publishers.
+- The on-device prover (app/prover-native) is built from these sources and contains code from them; none is
+  vendored in this repository. app/prover-native/sources.lock and Cargo.lock name every one with its commit or
+  checksum.
+  - Barretenberg (https://github.com/AztecProtocol/aztec-packages), Apache-2.0, Copyright Aztec.
+  - Noir's ACVM, noirc_abi and their dependencies (https://github.com/noir-lang/noir), MIT/Apache-2.0, Copyright
+    the Noir contributors; the arkworks and RustCrypto crates and the jni crate among those dependencies are
+    MIT/Apache-2.0 as well.
+  - msgpack-c (https://github.com/AztecProtocol/msgpack-c), Boost Software License 1.0.
+  - libdeflate (https://github.com/ebiggers/libdeflate), MIT, Copyright Eric Biggers.
+  - JSON for Modern C++ (https://github.com/nlohmann/json), MIT, Copyright Niels Lohmann.
+  - The C++ runtime of the Android NDK (LLVM libc++, libc++abi and libunwind), Apache-2.0 with LLVM exceptions.
