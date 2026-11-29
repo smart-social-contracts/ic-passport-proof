@@ -15,15 +15,22 @@ _Updated 29 Nov 2026._
   - toolchain pinned: nargo 1.0.0 + bb 5.2.1, checked against the verifier in CI;
   - `crypto-py/ipp_crypto`, the reference encodings, with 84 tests against Noir;
   - the synthetic passport generator;
-  - the verifier and registry canisters, with 79 host tests and 17 PocketIC tests. A registration costs about
-    0.95B cycles and a request about 0.27B;
+  - the seven circuits (registration: RSA-4096 and P-384 CSCA, RSA-2048 and P-256 DSC, SHA-256 integrity; requests
+    without AA and with RSA AA), with fixtures and `circuits/scripts/prove-request`;
+  - the verifier and registry canisters. 81 host tests and 19 PocketIC tests, including **end to end with real
+    proofs** for both synthetic profiles: registration, request, replay and rebinding refused, `aa_skipped`, then
+    an `aa_fresh` takeover. A registration costs 1.0–1.15B cycles (~$0.0015), a request ~0.3B (~$0.0004);
+  - `canisters/scripts/deploy-local.sh`: a local PocketIC with an HTTP gateway, both canisters and the synthetic trust
+    anchors;
   - `tools/csca-update`: the four free master lists, signatures verified, 706 CSCAs, split proposals, a weekly CI run.
 - Phase 2, in progress: the app skeleton with policy checks, the IC client (certified calls, BLS), request intake,
   consent, MRZ entry and NFC.
 
 ## Next
-- The circuits and their fixtures, then the end-to-end PocketIC test with real proofs.
-- The Android native prover, built from source, wired into the app.
+- More circuit variants for the target countries, and ECDSA Active Authentication (in progress).
+- An independent soundness review of the circuits (in progress).
+- The Android native prover: built from source, reproducible, wired into the app (in progress).
+- A host end-to-end run of the app's core against the local deployment.
 - Phase 3: the release pipeline (container image, double build, SBOM, draft release).
 
 ## Open questions for the maintainer
