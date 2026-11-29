@@ -1,5 +1,5 @@
 # CSCA trust-anchor updates (R16). Tests run on pull requests. Every week, and on manual dispatch, the tool fetches
-# the master lists, verifies them and uploads a proposal and a diff as a workflow artifact. Nothing is committed and
+# the master lists, verifies them and uploads the proposal files and a diff as a workflow artifact. Nothing is committed and
 # nothing is applied: a controller reviews the diff and applies the proposal to the registry (docs/MAINTENANCE.md).
 name: csca-update
 
@@ -60,7 +60,7 @@ jobs:
         with:
           name: csca-proposal
           path: |
-            out/proposal.json
+            out/proposal-*.json
             out/diff.md
           if-no-files-found: error
           retention-days: 90
