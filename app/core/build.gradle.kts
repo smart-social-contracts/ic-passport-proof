@@ -23,6 +23,8 @@ dependencies {
     // Reads the passport chip (BAC, PACE, files, Active Authentication). LGPL, used unmodified (docs/phase0/app-stack.md, 3.1).
     implementation(libs.jmrtd)
     implementation(libs.scuba.smartcards)
+    // Decodes the QR code of a request link. Apache-2.0, pure Java (app/README.md, "Scanning a request").
+    implementation(libs.zxing.core)
     testImplementation(libs.junit)
 }
 
