@@ -188,6 +188,22 @@ and n - F^d); RSA AA with every trailer hash is also checked against BouncyCastl
 against BouncyCastle's plain ECDSA. The tests read the repository's files through the `repo.root` property, so they
 fail if the tool's `passport.json` layout changes.
 
+## Reading the MRZ with the camera
+
+The MRZ screen has a button that opens the back camera (Camera2, a framework API) and reads the zone with Tesseract and
+Leptonica, **built from source with the NDK** by the `:tesseract` module from the sources of Tesseract4Android at a pinned
+commit (`tools/fetch-tesseract.sh`; no JitPack, no prebuilt library), with the MRZ language data of Doubango's
+tesseractMRZ pinned by commit and SHA-256. The frame is cut to the band of the zone and turned upright (`FrameCrop`), read,
+searched for lines of the right lengths, corrected where letters stand for digits, and accepted only if the check digits of
+the document number and both dates hold and the same key comes out twice in a row (`MrzText`, `MrzScanner`). The result
+fills the manual fields for the user to confirm; typing works exactly as before and keeps working if the camera is denied or
+fails. Provenance, versions, licences, build flags and what is not known: [docs/design/mrz-ocr.md](../docs/design/mrz-ocr.md).
+The four libraries are in `tools/native-allowlist.txt`. **Not run on a phone**: the OCR itself, the camera and the guide
+frame are untested; the text logic and the frame crop are unit tested.
+
+Building needs the NDK and CMake: `tools/fetch-toolchain.sh` now fetches NDK r27b and CMake 3.22.1 by SHA-256 as well, and
+`tools/build.sh` runs `tools/fetch-tesseract.sh` first.
+
 ## Policy tests (R2, R3, R7, R12, R13)
 
 They run with the unit tests and in `tools/check-apk.sh`, and fail the build on:
