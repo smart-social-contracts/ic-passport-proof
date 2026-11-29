@@ -80,19 +80,45 @@ keep it (tested). The verifier principal and test mode are fixed at install.
 
 ```
 export IPP_BUILD=$HOME/dev/ic-passport-proof-build/canister   # build folder: cargo home, target, pinned tools
-canisters/sandbox.sh bash scripts/fetch-tools.sh   # PocketIC 16.1.0, Basilisk 0.17.0 + template, Hypothesis (sha256)
+canisters/sandbox.sh bash scripts/fetch-tools.sh   # PocketIC 16.1.0, Basilisk 0.17.0 + template, Hypothesis,
+                                                   # nargo + bb (circuits/TOOLCHAIN), Noir deps; all checksummed
 canisters/sandbox.sh bash scripts/build.sh         # wasm files into $IPP_BUILD; fails if a .did file is stale
-canisters/sandbox.sh bash scripts/test.sh          # host unit + property tests, then PocketIC tests
+canisters/sandbox.sh bash scripts/test.sh          # host unit + property tests, then PocketIC tests incl. end-to-end
+canisters/sandbox.sh bash scripts/deploy-local.sh  # a local IC with both canisters, for the app (below)
 ```
 
-`sandbox.sh` runs third-party code (cargo, pip, the build, the tests) under `bwrap` with the home directory hidden; in
-CI ([.github/workflows/canisters.yml](../.github/workflows/canisters.yml)) it runs the command directly. Set
-`IPP_MEASUREMENTS=file.jsonl` to collect the measured instructions and cycles.
+`sandbox.sh` runs third-party code (cargo, pip, the build, the tests, the prover) under `bwrap` with the home directory
+hidden; in CI ([.github/workflows/canisters.yml](../.github/workflows/canisters.yml)) it runs the command directly. Set
+`IPP_MEASUREMENTS=file.jsonl` to collect the measured instructions and cycles, `IPP_NO_PROVER=1` to skip the proving
+toolchain (the end-to-end test then skips its request half).
 
-A local deployment is what the PocketIC tests do: install the verifier, install the registry with
-`(record { verifier = <verifier id>; test_mode = true })`, call `verifier.set_clients(vec { <registry id> })` and
-`verifier.set_vk(...)` for each circuit, then `propose_update`/`apply_update` the trust anchors. Do not install with
-`test_mode = false` anywhere but a reviewed production deployment, which the maintainer decides on.
+**End to end** (`pocketic_tests/tests/e2e.rs`): the real verifier with the circuits' keys, the synthetic passports of
+`circuits/fixtures` (profiles `rsa_aa` and `ecdsa_noaa`), a test-mode registry. It applies the shared CSCA proposal
+and checks the root, registers both documents (a tampered proof and a second registration are refused), then
+answers fresh requests with proofs made during the test by `circuits/scripts/prove-request` (nationality and age 18;
+the same proof replayed and rebound to another request are refused; `rsa_aa` answers first without Active
+Authentication, `aa_skipped`, then with it, `aa_fresh`, which takes the identifier over).
+
+### A local IC for the app: `scripts/deploy-local.sh`
+
+Starts PocketIC 16.1.0 in live mode (it follows the real clock and has an HTTP gateway), installs the verifier and a
+**test-mode** registry, calls `set_clients`, loads every key of `circuits/fixtures/vk` (`IPP_VK_DIR` to change)
+and applies `circuits/fixtures/csca_proposal.json` (`IPP_CSCA_PROPOSAL`). It prints, and writes to
+`$IPP_BUILD/deploy-local/canisters.json`:
+
+```
+{ "gateway": "http://127.0.0.1:<port>/", "registry": "<id>", "verifier": "<id>", "controller": "<principal>",
+  "root_key": "<hex: the instance's root key, for certified calls>", "csca_root": "<hex>", ... }
+```
+
+The app talks to the `gateway` URL (an Android emulator reaches it as `10.0.2.2:<port>`) and must use that
+`root_key` instead of the mainnet one. `IPP_LOCAL_PORT` fixes the port, `IPP_LOCAL_BIND=0.0.0.0` lets a phone on the
+LAN in. The controller is a throwaway Ed25519 key made in `$IPP_BUILD/deploy-local/identity.pem`; no user identity
+is used. The local IC lives as long as the script (Ctrl-C ends it; `IPP_LOCAL_FOREVER=1` keeps it running without a
+terminal). Everything on it is test data: results say `environment = "test"`.
+
+A real deployment does the same steps with `test_mode = false` and real trust anchors; only the maintainer decides
+on one.
 
 ## Cost
 
@@ -100,27 +126,39 @@ PocketIC 16.1.0, 13-node application subnet, 29 Nov 2026. Instructions are the r
 counter 1, all callbacks of the call) or, for the verifier, counted from method entry. Cycles are the drop in the
 canister's balance, including the 5M update fee and ingress fees. 1T cycles ≈ $1.37.
 
-| Call | Instructions | Cycles | ≈ USD |
+**Our circuits** (`circuits/fixtures`, bb 5.2.1, ZK flavour), one `verify` each:
+
+| Circuit | Proof | Instructions | Cycles |
 |---|---:|---:|---:|
-| `create_request` (incl. `raw_rand`) | 36M | 49M | $0.00007 |
-| `request_info` as a replicated call | – | 17M | $0.00002 |
-| `submit_proof`, registry part | 31M | 46M | $0.00006 |
-| `verify`, one request proof (log n 12–20) | 175–225M | 195–253M | $0.0003 |
-| **`submit_proof` in total** | | **≈ 0.25–0.3B** | **≈ $0.0004** |
-| `register_document`, registry part (24 Poseidon2 hashes) | 0.21B (0.69B for the first, once) | 0.24B | $0.0003 |
-| `verify`, three registration proofs | ≈ 0.6–0.7B | ≈ 0.7B | $0.001 |
-| **`register_document` in total** | | **≈ 0.95B** | **≈ $0.0013** |
+| `reg_dsc_rsa4096_sha256` | 9,536 B | 216M | 243M |
+| `reg_dsc_p384_sha384` | 9,920 B | 211M | 239M |
+| `reg_sod_rsa2048_sha256` | 9,152 B | 215M | 241M |
+| `reg_sod_p256_sha256` | 9,536 B | 216M | 243M |
+| `reg_dg_sha256` | 9,536 B | 216M | 243M |
+| `request_aa_rsa` | 9,152 B | 214M | 241M |
+| `request_noaa` | 7,616 B | 206M | 229M |
+
+**Whole calls**, end to end with real proofs (`tests/e2e.rs`) and, for the instructions, the registry's own part:
+
+| Call | Registry instructions | Cycles: registry + verifier | ≈ USD |
+|---|---:|---:|---:|
+| `register_document` (3 proofs) | 0.21B (0.70B the first time, once) | 0.33–0.48B + 0.66B ≈ **1.0–1.15B** | $0.0015 |
+| `submit_proof`, `request_noaa` | 31M | 70M + 212M ≈ **0.28B** | $0.0004 |
+| `submit_proof`, `request_aa_rsa` | 31M | 75M + 221M ≈ **0.30B** | $0.0004 |
+| `create_request` (incl. `raw_rand`) | 35M | 48M | $0.00007 |
+| `request_info` as a replicated call | – | 16M | $0.00002 |
 | `propose_update`, 150 real CSCA certificates (326 KB) | 12.0B | 12.7B | $0.017 |
 | `apply_update` of those, tree of 150 leaves | 1.5B | 1.5B | $0.002 |
 | `apply_update` with 706 leaves (model: 11M per leaf) | ≈ 7.9B | | ≈ $0.011 |
+
+The registry's cycles include the ingress bytes of the proofs and its inter-canister calls; the first registration
+of a fresh registry also builds the empty tree.
 
 - One Poseidon2 permutation costs about **8M instructions** in CPython on Wasm (ipp_crypto, pure Python). It is most
   of every registry cost: a registration appends a leaf and recomputes the root (≈ 26 hashes), a CSCA leaf of an
   RSA-4096 key is 8 permutations, a tree rebuild about one per leaf.
 - The full bootstrap (706 certificates, 1.52 MB) is refused as one proposal (it would exceed the budget) and goes in
   5 parts of at most 150: about 5 × 12B to propose and 5–8B per apply, ≈ $0.12 once.
-- The verifier figures are zkVerify's bb v5 fixtures (verifier tests); `tests/e2e.rs` measures our own circuits once
-  `circuits/fixtures` exists.
 - Raw numbers: `IPP_MEASUREMENTS`, and the `canister-measurements` artifact of each CI run.
 
 ## Limits and their residual risks
@@ -140,5 +178,6 @@ canister's balance, including the 5M update fee and ingress fees. 1T cycles ≈ 
   principals can still spend cycles.
 - **Results** stay readable for 30 days after a request expires; then the request and its result are deleted (a few
   per `create_request`). Nullifiers are kept for ever.
-- **A failure after the verifier answered** (an exception in the registry) reopens the request; a trap would leave it
-  `Verifying` until it expires.
+- **A failure after the verifier answered**: an exception reopens the request at once. A trap would leave it
+  `Verifying`; after 5 minutes the next submission takes the request over (the stuck attempt stays counted, and its
+  late answer, if any, is refused). Nullifier and leaf locks older than 5 minutes are ignored the same way.

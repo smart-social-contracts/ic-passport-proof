@@ -257,6 +257,40 @@ class Locks(Base):
         self.assertEqual(self.info(rid)["status"], "Open")
         self.assertEqual(self.reg.m.locks.len(), 0)
 
+    def test_stale_verifying_lock_is_taken_over_after_5_minutes(self):
+        rid = H.create(self.reg, ttl=3600 * H.SEC)
+        p = self.proof_for(rid)
+        stuck = self.reg.begin_submit(rid, p)  # as if the registry trapped after the verifier answered
+        self.env.t += core.STALE_LOCK_NS - H.SEC
+        with self.assertRaisesRegex(ApiError, "being verified"):
+            self.reg.begin_submit(rid, p)
+        self.env.t += 2 * H.SEC
+        fresh = self.reg.begin_submit(rid, p)
+        self.assertEqual(self.info(rid)["attempts"], 2)
+        # the abandoned attempt's late answer is refused and changes nothing
+        with self.assertRaisesRegex(ApiError, "abandoned"):
+            self.reg.finish_submit(stuck, True, None)
+        self.reg.abort_submit(stuck, "late")
+        self.assertEqual(self.info(rid)["status"], "Verifying")
+        v = self.reg.finish_submit(fresh, True, None)
+        self.assertEqual(v["request_id"], rid)
+        self.assertEqual(self.reg.m.locks.len(), 0)
+
+    def test_stale_nullifier_lock_of_another_request(self):
+        a, b = H.create(self.reg, ttl=3600 * H.SEC), H.create(self.reg, ttl=3600 * H.SEC)
+        n = H.word_seed("doc")
+        stuck = self.reg.begin_submit(a, self.proof_for(a, nullifier=n))
+        with self.assertRaisesRegex(ApiError, "nullifier is being verified"):
+            self.reg.begin_submit(b, self.proof_for(b, nullifier=n))
+        self.env.t += core.STALE_LOCK_NS + H.SEC
+        tb = self.reg.begin_submit(b, self.proof_for(b, nullifier=n))
+        self.reg.finish_submit(tb, True, None)
+        # a's late answer meets the used nullifier and reopens a; one answer for the document
+        with self.assertRaisesRegex(ApiError, "nullifier used"):
+            self.reg.finish_submit(stuck, True, None)
+        self.assertEqual(self.info(a)["status"], "Open")
+        self.assertEqual(self.reg.m.locks.len(), 0)
+
     def test_attempt_cap_fails_the_request(self):
         rid = H.create(self.reg)
         garbage = dict(self.proof_for(rid), proof=b"\x00" * 100)

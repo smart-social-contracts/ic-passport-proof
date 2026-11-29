@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Run a command with third-party build code fenced off from this machine's secrets (BRIEF.md section 3).
 # Derived from spikes/canister-verify/sandbox.sh.
-#   Visible:   system dirs read-only; the repository read-only; canisters/ and the build folder $IPP_BUILD read-write;
-#              the Rust toolchains read-only.
+#   Visible:   system dirs read-only; the repository read-only, except canisters/ and circuits/ (the end-to-end
+#              test's prover writes circuits/target and Prover.toml files, both ignored by git); the build folder
+#              $IPP_BUILD read-write; the Rust toolchains read-only.
 #   Hidden:    the rest of /home (ssh keys, gh token, identities, ~/.config), /run (ssh/gpg agents, pcscd), /tmp.
 #   Network:   shared (cargo and pip download pinned, hashed artifacts).
 #   IPP_BUILD=/path/to/build-dir canisters/sandbox.sh <command...>
@@ -22,7 +23,7 @@ exec bwrap \
   --proc /proc --dev /dev --ro-bind /sys /sys \
   --tmpfs /tmp --tmpfs /var/tmp --tmpfs /run --ro-bind /run/systemd/resolve /run/systemd/resolve \
   --tmpfs /home \
-  --bind "$B" "$B" --ro-bind "$R" "$R" --bind "$S" "$S" \
+  --bind "$B" "$B" --ro-bind "$R" "$R" --bind "$S" "$S" --bind "$R/circuits" "$R/circuits" \
   --ro-bind "$U/.rustup" "$U/.rustup" --ro-bind "$U/.cargo/bin" "$U/.cargo/bin" \
   --unshare-all --share-net --hostname ipp-build --die-with-parent --new-session \
   --clearenv \
@@ -31,6 +32,9 @@ exec bwrap \
   --setenv RUSTUP_HOME "$U/.rustup" --setenv CARGO_HOME "$B/home/.cargo" \
   --setenv CARGO_TARGET_DIR "$B/target" --setenv IPP_BUILD "$B" --setenv CI_SANDBOX 1 \
   ${IPP_MEASUREMENTS:+--setenv IPP_MEASUREMENTS "$IPP_MEASUREMENTS"} \
-  ${IPP_E2E_FIXTURES:+--setenv IPP_E2E_FIXTURES "$IPP_E2E_FIXTURES"} \
+  ${IPP_NO_PROVER:+--setenv IPP_NO_PROVER "$IPP_NO_PROVER"} \
+  ${IPP_LOCAL_PORT:+--setenv IPP_LOCAL_PORT "$IPP_LOCAL_PORT"} \
+  ${IPP_LOCAL_BIND:+--setenv IPP_LOCAL_BIND "$IPP_LOCAL_BIND"} \
+  ${IPP_LOCAL_FOREVER:+--setenv IPP_LOCAL_FOREVER "$IPP_LOCAL_FOREVER"} \
   --chdir "$S" \
   "$@"

@@ -2,7 +2,9 @@
 # Fetch the pinned, checksummed tools the canisters need into $IPP_BUILD:
 #   - PocketIC server 16.1.0 (sha256 of the release gz and of the binary);
 #   - a venv with Basilisk 0.17.0 (pip --require-hashes) and its CPython canister template (sha256);
-#   - a venv with the Python test dependencies (Hypothesis; pip --require-hashes).
+#   - a venv with the Python test dependencies (Hypothesis; pip --require-hashes);
+#   - nargo and bb as circuits/TOOLCHAIN pins them, and the Noir dependencies of circuits/deps.lock, for the
+#     end-to-end test's request prover (circuits/scripts/prove-request). IPP_NO_PROVER=1 skips them.
 # Locally run it through canisters/sandbox.sh (pip runs third-party code). Idempotent.
 set -euo pipefail
 S="$(cd "$(dirname "$0")/.." && pwd)"
@@ -47,5 +49,11 @@ fi
 # Python test dependencies
 [ -x "$B/testvenv/bin/python" ] || "$PY" -m venv "$B/testvenv"
 "$B/testvenv/bin/python" -m pip install -q --disable-pip-version-check --require-hashes -r "$S/scripts/requirements-test.txt"
+
+# Proving toolchain for the end-to-end test
+if [ "${IPP_NO_PROVER:-}" != "1" ] && [ -f "$S/../circuits/TOOLCHAIN" ]; then
+  bash "$S/../circuits/install-toolchain.sh" "$B/home/bin"
+  bash "$S/../circuits/deps.sh" fetch
+fi
 
 echo "tools ready in $B"

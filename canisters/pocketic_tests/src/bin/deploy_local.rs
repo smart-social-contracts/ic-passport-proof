@@ -1,0 +1,98 @@
+//! A local IC for the app: PocketIC in live mode with its HTTP gateway, the verifier and a TEST-MODE registry.
+//! Run by canisters/scripts/deploy-local.sh, which prepares the arguments. Keeps running until Ctrl-C or stdin
+//! closes; the instance goes away with it.
+//!
+//!   deploy_local <verifier.wasm> <registry.wasm> <vk dir> <csca proposal> <controller SPKI DER> <out.json>
+//!
+//! The controller is a throwaway Ed25519 identity made by the script in the build folder (its principal is
+//! derived from the public key); PocketIC's management API does not check signatures, the PEM is there so that
+//! an agent (dfx, icp, the app's client) can make controller calls through the gateway later.
+use std::{io::Read, net::IpAddr, path::PathBuf};
+
+use candid::{decode_one, encode_args, encode_one, CandidType, Deserialize, Principal};
+use ipp_pocketic_tests::{registry::InitArgs, Flavour};
+use pocket_ic::PocketIcBuilder;
+use serde_bytes::ByteBuf;
+use sha2::{Digest, Sha224};
+
+fn call<A: candid::utils::ArgumentEncoder, R: CandidType + for<'de> Deserialize<'de>>(
+    pic: &pocket_ic::PocketIc,
+    id: Principal,
+    sender: Principal,
+    method: &str,
+    args: A,
+) -> R {
+    let bytes = pic
+        .update_call(id, sender, method, encode_args(args).unwrap())
+        .unwrap_or_else(|e| panic!("{method}: {}", e.reject_message));
+    decode_one(&bytes).unwrap_or_else(|e| panic!("{method}: {e}"))
+}
+
+fn main() {
+    let a: Vec<String> = std::env::args().skip(1).collect();
+    let [verifier_wasm, registry_wasm, vk_dir, proposal, controller_der, out] = &a[..] else {
+        eprintln!("usage: deploy_local <verifier.wasm> <registry.wasm> <vk dir> <csca proposal> <controller DER> <out.json>");
+        std::process::exit(2);
+    };
+    let der = std::fs::read(controller_der).expect("controller public key (DER)");
+    let mut p = Sha224::digest(&der).to_vec();
+    p.push(0x02); // self-authenticating principal
+    let controller = Principal::from_slice(&p);
+
+    let mut pic = PocketIcBuilder::new().with_nns_subnet().with_application_subnet().build();
+    let ip: Option<IpAddr> = std::env::var("IPP_LOCAL_BIND").ok().map(|s| s.parse().expect("IPP_LOCAL_BIND"));
+    let port: Option<u16> = std::env::var("IPP_LOCAL_PORT").ok().map(|s| s.parse().expect("IPP_LOCAL_PORT"));
+    let gateway = pic.make_live_with_params(ip, port, None, None);
+
+    let app_subnet = pic.topology().get_app_subnets()[0];
+    let install = |pic: &pocket_ic::PocketIc, wasm: &str, arg: Vec<u8>| {
+        let id = pic.create_canister_on_subnet(Some(controller), None, app_subnet);
+        pic.add_cycles(id, 100_000_000_000_000);
+        pic.install_canister(id, std::fs::read(wasm).expect(wasm), arg, Some(controller));
+        id
+    };
+    let verifier = install(&pic, verifier_wasm, encode_args(()).unwrap());
+    let registry = install(&pic, registry_wasm, encode_one(InitArgs { verifier, test_mode: true }).unwrap());
+    let r: Result<(), String> = call(&pic, verifier, controller, "set_clients", (vec![registry],));
+    r.unwrap();
+    let mut keys = vec![];
+    let mut entries: Vec<PathBuf> = std::fs::read_dir(vk_dir).expect(vk_dir).flatten().map(|e| e.path()).collect();
+    entries.sort();
+    for path in entries.into_iter().filter(|p| p.extension().map(|x| x == "vk").unwrap_or(false)) {
+        let cid = path.file_stem().unwrap().to_string_lossy().into_owned();
+        let r: Result<ByteBuf, String> =
+            call(&pic, verifier, controller, "set_vk", (cid.clone(), ByteBuf::from(std::fs::read(&path).unwrap()), Flavour::Zk));
+        r.unwrap_or_else(|e| panic!("set_vk {cid}: {e}"));
+        keys.push(cid);
+    }
+    let text = std::fs::read_to_string(proposal).expect(proposal);
+    let pid: Result<u64, String> = call(&pic, registry, controller, "propose_update", (text,));
+    let applied: Result<ipp_pocketic_tests::registry::LogEntry, String> =
+        call(&pic, registry, controller, "apply_update", (pid.unwrap(),));
+    applied.unwrap();
+    let csca_root: ByteBuf = decode_one(&pic.query_call(registry, Principal::anonymous(), "csca_root", encode_args(()).unwrap()).unwrap()).unwrap();
+
+    let info = serde_json::json!({
+        "gateway": gateway.as_str(),
+        "registry": registry.to_text(),
+        "verifier": verifier.to_text(),
+        "controller": controller.to_text(),
+        "root_key": pic.root_key().map(|k| ipp_pocketic_tests::registry::hexs(&k)),
+        "test_mode": true,
+        "verification_keys": keys,
+        "csca_root": ipp_pocketic_tests::registry::hexs(&csca_root),
+        "link_example": format!("ipp://request?c={}&r=<request id>", registry.to_text()),
+    });
+    std::fs::write(out, serde_json::to_string_pretty(&info).unwrap() + "\n").unwrap();
+    println!("{}", serde_json::to_string_pretty(&info).unwrap());
+    println!("TEST MODE: synthetic trust anchors; results carry environment \"test\" and verify nothing real.");
+    println!("Running. Ctrl-C (or close stdin) to stop; the local IC goes away with this process.");
+    let mut sink = Vec::new();
+    let _ = std::io::stdin().read_to_end(&mut sink);
+    if std::env::var("IPP_LOCAL_FOREVER").is_ok() {
+        loop {
+            std::thread::sleep(std::time::Duration::from_secs(3600));
+        }
+    }
+    pic.stop_live();
+}
