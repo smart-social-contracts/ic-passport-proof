@@ -144,12 +144,27 @@ the user to check with the requester before trying again, because a request is a
 `"production"` as a test: the consent screen and the result screen start with a red strip, "Test registry: not a
 real verification", and the result is titled "Proof accepted by a test registry".
 
-**What is stubbed.** The prover (`UnavailableProver`: every call says the library is not in this build) and the witness
-builder (`PendingWitnessBuilder`): the field names and array layouts of each circuit's inputs come with the circuits'
-`main` functions, and are not guessed. Until both exist the app stops at "The proof was not made", sends nothing, and
-says why. The flow, its checks and the registry calls are tested with an in-memory registry, a fake prover that echoes the
-public inputs it is given, and a fake witness builder. The registry's Candid answers (`Verified`, `TreeInfo`, `CscaEntry`)
-follow protocol section 8; the registry is not on main yet, so they are not tested against it.
+**Witness builder.** `NoirWitnessBuilder` builds the inputs of the seven circuits of `circuits/bin` (`reg_dsc_rsa4096_sha256`,
+`reg_dsc_p384_sha384`, `reg_sod_rsa2048_sha256`, `reg_sod_p256_sha256`, `reg_dg_sha256`, `request_noaa`, `request_aa_rsa`)
+as the JSON the native prover reads (Noir's ABI input format: an object of the circuit's `main` parameters; integers and
+fields as decimal strings, byte arrays as arrays of numbers, arrays of fields as arrays of strings, `country` as a string; compact,
+in the parameter order of the reference). It is a port of `tools/synthetic-passport/synthetic_passport/circuit_inputs.py`.
+`WitnessFixturesTest` rebuilds the inputs of both synthetic profiles from the chip files (`tools/synthetic-passport/documents`),
+the trust anchors of the scenario and the fixtures' manifests, and compares them with the reference's own `Prover.toml` files
+in `circuits/fixtures`, converted to the same JSON (the reference writes TOML, not JSON, so the format of the text itself is
+the app's): every parameter, in the same order, with the same value, for all five registration proofs and both request proofs of each profile.
+That test also checks the document leaf of the manifest, so the SOD is read the way the circuits read it:
+`e_content` is the LDS Security Object inside the signed data, `signed_attributes` the DER `SET` the signature covers (JMRTD calls the
+latter its "eContent"; an earlier version of this app used it as the former and computed a wrong private nullifier).
+The CSCA that signed a document signer certificate is found by trying the registry's trust-anchor keys on the certificate's
+signature (the registry lists keys, not certificates; RSA exponents 65537 and 3 are tried). A document whose algorithms need a
+circuit that does not exist yet, or whose CSCA the registry does not list, is refused before any work, with the name of what
+is missing.
+
+**What is stubbed.** The prover (`UnavailableProver`: every call says the library is not in this build) and the adapter for
+`NativeProver` (the prover teammate's class, not on main yet; assets, SRS copy and the Poseidon2 and Merkle path calls of the native library follow
+it). The flow, its checks and the registry calls are tested with an in-memory registry, a fake prover that echoes the
+public inputs it is given, and a fake witness builder; the real builder is tested against the fixtures as above.
 
 **Known cost.** The phone computes its Merkle path itself (protocol section 8), which hashes every leaf once. Poseidon2
 in Kotlin takes about 0.6 ms per hash on a loaded laptop, so a tree of 10^4 leaves costs about 13 s and 10^5 about two

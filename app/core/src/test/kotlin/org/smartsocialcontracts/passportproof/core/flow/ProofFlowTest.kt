@@ -145,12 +145,6 @@ class ProofFlowTest {
     }
 
     @Test
-    fun theDefaultWitnessBuilderSaysWhyItCannotProceed() {
-        val e = assertThrows(ProverException::class.java) { flow(witness = PendingWitnessBuilder).run(request, chip(), false, noEvents) }
-        assertTrue(e.message!!.contains("not final"))
-    }
-
-    @Test
     fun noAaDocumentsUseTheCircuitWithoutIt() {
         val plain = ToolPassport.noAa()
         val chip = ReplayChipReader(plain).read(plain.key, Protocol.aaChallenge(request.binding)) {}

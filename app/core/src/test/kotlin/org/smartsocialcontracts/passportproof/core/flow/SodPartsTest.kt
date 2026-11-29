@@ -40,12 +40,15 @@ class SodPartsTest {
         // Opening the signature with the public key gives a PKCS#1 block that ends in the digest of the signed data.
         val block = BigInteger(1, parts.signature).modPow(key.publicExponent, key.modulus).toByteArray()
         assertEquals(0x01, block[if (block[0].toInt() == 0) 1 else 0].toInt())
-        assertArrayEquals(sod.eContent, parts.eContent)
+        // JMRTD's "eContent" is what the signature covers, the signed attributes; the circuits' e_content is the LDS
+        // Security Object inside it, which JMRTD calls the contents of the signed data.
+        assertArrayEquals(sod.eContent, parts.signedAttributes)
+        assertEquals(0x30, parts.eContent[0].toInt())
     }
 
     @Test
     fun shortRsaSignaturesAreLeftPadded() {
-        val key = ToolPassport.rsaAa().aaPublic!!
+        val key = ToolPassport.rsaAa().aaPublic!!.let { SignerKey.Rsa(it.modulus, it.publicExponent) }
         val padded = SodParts.rsaSignature(byteArrayOf(0, 0, 5, 6), key)
         assertEquals(key.modulus.bitLength() / 8, padded.size)
         assertEquals("0506", padded.takeLast(2).toByteArray().toHex())
@@ -61,12 +64,12 @@ class SodPartsTest {
             val width = (key.params.curve.field.fieldSize + 7) / 8
             val r = BigInteger.valueOf(0x1234)
             val high = order.subtract(BigInteger.valueOf(5))
-            val result = SodParts.ecdsaSignature(der(r, high), key)
+            val result = SodParts.ecdsaSignature(der(r, high), order, width)
             assertEquals(2 * width, result.size)
             assertEquals(r, BigInteger(1, result.copyOfRange(0, width)))
             assertEquals("$curve: s becomes n - s", BigInteger.valueOf(5), BigInteger(1, result.copyOfRange(width, 2 * width)))
             // A signature that is already low stays as it is.
-            assertEquals(result.toHex(), SodParts.ecdsaSignature(der(r, BigInteger.valueOf(5)), key).toHex())
+            assertEquals(result.toHex(), SodParts.ecdsaSignature(der(r, BigInteger.valueOf(5)), order, width).toHex())
         }
     }
 
@@ -74,9 +77,9 @@ class SodPartsTest {
     fun malformedEcdsaSignaturesAreRejected() {
         val key = ecKey("secp256r1")
         for (bad in listOf("", "3000", "300602010102", "3006020101020100", "3007020101020201", "30060201010301ff", "3105020101020101")) {
-            assertThrows(bad, SodException::class.java) { SodParts.ecdsaSignature(bad.hexToBytes(), key) }
+            assertThrows(bad, SodException::class.java) { SodParts.ecdsaSignature(bad.hexToBytes(), key.params.order, 32) }
         }
-        assertThrows(SodException::class.java) { SodParts.ecdsaSignature(der(BigInteger.ONE.shiftLeft(300), BigInteger.ONE), key) }
+        assertThrows(SodException::class.java) { SodParts.ecdsaSignature(der(BigInteger.ONE.shiftLeft(300), BigInteger.ONE), key.params.order, 32) }
     }
 
     @Test
