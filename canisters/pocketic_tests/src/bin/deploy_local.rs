@@ -42,6 +42,12 @@ fn main() {
     p.push(0x02); // self-authenticating principal
     let controller = Principal::from_slice(&p);
 
+    // Start the server first, with a 30-day TTL, and let the builder reuse it. The default TTL is 60 s since the last
+    // operation, and the keepalive below cannot run while the laptop sleeps: after a 28-minute suspend the local IC
+    // was gone.
+    tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(pocket_ic::start_server(
+        pocket_ic::StartServerParams { reuse: true, ttl: Some(std::time::Duration::from_secs(30 * 24 * 3600)), ..Default::default() },
+    ));
     let mut pic = PocketIcBuilder::new().with_nns_subnet().with_application_subnet().build();
     let ip: Option<IpAddr> = std::env::var("IPP_LOCAL_BIND").ok().map(|s| s.parse().expect("IPP_LOCAL_BIND"));
     let port: Option<u16> = std::env::var("IPP_LOCAL_PORT").ok().map(|s| s.parse().expect("IPP_LOCAL_PORT"));
