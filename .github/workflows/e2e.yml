@@ -30,7 +30,6 @@ jobs:
     timeout-minutes: 150
     env:
       IPP_PYTHON: python3
-      RUSTUP_TOOLCHAIN: "1.99.1"
     steps:
       - name: Build folders outside the checkout
         run: |

@@ -52,9 +52,11 @@ in_canisters() { IPP_BUILD="$CB" IPP_NO_PROVER=1 "$REPO/canisters/sandbox.sh" "$
 in_circuits() {
   if [ "$CI_RUN" = 1 ]; then (cd "$REPO" && "$@"); else B="$B/circuits" "$REPO/circuits/sandbox.sh" "$@"; fi
 }
-in_prover() {
-  if [ "$CI_RUN" = 1 ]; then (cd "$REPO" && B="$B/prover" "$@")
-  else B="$B/prover" RUSTUP_TOOLCHAIN="${RUSTUP_TOOLCHAIN:-1.99.1-x86_64-unknown-linux-gnu}" "$REPO/app/prover-native/sandbox.sh" "$@"; fi
+in_prover() { # with the prover's pinned Rust (app/prover-native/TOOLCHAIN) from rustup
+  local rust
+  rust="$(. "$REPO/app/prover-native/TOOLCHAIN" && echo "$RUST_VERSION")"
+  if [ "$CI_RUN" = 1 ]; then (cd "$REPO" && B="$B/prover" RUSTUP_TOOLCHAIN="$rust" "$@")
+  else B="$B/prover" RUSTUP_TOOLCHAIN="$rust" "$REPO/app/prover-native/sandbox.sh" "$@"; fi
 }
 in_gradle() {
   if [ "$CI_RUN" = 1 ]; then (cd "$REPO/app" && . tools/env.sh && "$@")
