@@ -14,7 +14,8 @@ This product includes or adapts third-party work. Each item keeps its own licenc
 - py_ecc 8.0.0 (https://github.com/ethereum/py_ecc), MIT, Copyright (c) 2015 Vitalik Buterin: vendored in
   spikes/canister-verify/py/src/py_ecc for the phase-0 measurement only.
 - ultrahonk-no-std (https://github.com/zkVerify/ultrahonk_verifier), MIT/Apache-2.0, Copyright Horizen Labs and Aztec:
-  used as a dependency of the verifier canister.
+  used as a dependency of the verifier canister; its bb v5.0.0 test vectors are copied unchanged into
+  canisters/verifier/tests/fixtures/zkverify-bb5.
 - Test data for the Android app's IC client (app/core/src/test/resources/mainnet-certificate-2022.hex): a public IC
   mainnet certificate from the agent-rs and icp-js-core test suites (https://github.com/dfinity/agent-rs,
   https://github.com/dfinity/icp-js-core), Apache-2.0, Copyright DFINITY Foundation. It is used to check the client's

@@ -1,7 +1,7 @@
 """The current trust-anchor set, as a committed snapshot (current.json) of what the registry holds.
 
-Until the registry canister can list its anchors, the snapshot is updated by hand after a controller applies a
-proposal: `csca-update record-applied proposal.json`. It stores a description of each certificate, not the DER.
+Until the registry canister can list its anchors, the snapshot is updated by hand after a controller applies the
+proposal files: `csca-update record-applied proposal-*.json`. It stores a description of each certificate, not the DER.
 """
 import base64
 import binascii

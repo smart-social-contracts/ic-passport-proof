@@ -16,7 +16,7 @@ controller decides and applies.
 - Every Monday 04:23 UTC, and when started by hand (Actions, csca-update, Run workflow): the tests, then
   `csca-update propose`. It downloads the four free official lists (Germany BSI, Italy, Netherlands NPKD, Sweden),
   verifies each one against the publisher's CSCA pinned in `tools/csca-update/sources.json`, compares the result with
-  `tools/csca-update/current.json`, and uploads `proposal.json` and `diff.md` as the workflow artifact
+  `tools/csca-update/current.json`, and uploads the proposal files (`proposal-001.json`, ...) and `diff.md` as the workflow artifact
   `csca-proposal` (kept 90 days).
 
 It commits nothing and applies nothing. If a list is refused (wrong signer, broken signature, not reachable) the job
@@ -41,19 +41,23 @@ Open `diff.md` of the run. Check, in this order:
    certificates.
 4. **Expired** and **unreadable** sections are information: they are not in the proposal.
 
-The first proposal adds everything (about 700 certificates, 1.5 MB). An empty proposal says `No change`.
+The first proposal adds everything: about 700 certificates in 5 files of at most 150 additions. The diff lists the
+files with their sizes and SHA-256. An empty proposal says `No change`: there is nothing to apply.
 
 ### Applying a proposal (controllers only)
 
-1. Download `proposal.json` from the run's artifact. To check it, run the tool again with the same
-   `--created-at` (the `created_at` inside the file): if the publishers' lists have not changed since, the output is
-   byte-identical; the `sha256` of each list is in the file.
-2. Call `propose_update` on the registry with the file, then `apply_update` with the id it returns. The exact calls,
-   the argument encoding and the size limit (an ingress message is at most 2 MiB) are in
+1. Download the proposal files and `diff.md` from the run's artifact. To check them, run the tool again with the same
+   `--created-at` (the `created_at` inside the files): if the publishers' lists have not changed since, the output is
+   byte-identical; the `sha256` of each list is in the files, and the SHA-256 of each file is in the diff.
+2. Apply the files **in order** (`proposal-001.json` first, which also holds the removals). For each file, call
+   `propose_update` on the registry with it, then `apply_update` with the id it returns. Each file is its own logged
+   change, under 1 MiB so that it fits one call. The exact calls and the argument encoding are in
    [canisters/registry/PROPOSALS.md](../canisters/registry/PROPOSALS.md). Both calls are controller-only. The change
-   log records the SHA-256 of the proposal.
-3. Record it in the snapshot and commit that in a pull request, so that the next run compares with the right set:
-   `python3 -I tools/csca-update/csca-update record-applied proposal.json` updates `tools/csca-update/current.json`.
+   log records the SHA-256 of each file. If one file fails, stop: the earlier ones stay applied, and the next run
+   proposes what is still missing.
+3. Record what was applied in the snapshot and commit that in a pull request, so that the next run compares with the
+   right set: `python3 -I tools/csca-update/csca-update record-applied proposal-*.json` (the files you applied, in
+   order) updates `tools/csca-update/current.json`. If you stopped early, list only the files that were applied.
    (When the registry can list its anchors, that listing replaces the snapshot.)
 
 ### Changing a source or a publisher's CSCA

@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Run a command with third-party build code fenced off from this machine's secrets (BRIEF.md section 3).
+# Derived from spikes/canister-verify/sandbox.sh.
+#   Visible:   system dirs read-only; the repository read-only; canisters/ and the build folder $IPP_BUILD read-write;
+#              the Rust toolchains read-only.
+#   Hidden:    the rest of /home (ssh keys, gh token, identities, ~/.config), /run (ssh/gpg agents, pcscd), /tmp.
+#   Network:   shared (cargo and pip download pinned, hashed artifacts).
+#   IPP_BUILD=/path/to/build-dir canisters/sandbox.sh <command...>
+# In CI (CI=true) the runner is already a throwaway machine, so this runs the command directly.
+set -euo pipefail
+S="$(cd "$(dirname "$0")" && pwd)"
+R="$(cd "$S/.." && pwd)"
+B="${IPP_BUILD:-$HOME/dev/ic-passport-proof-build/canister}"
+if [ "${CI:-}" = "true" ] || [ "${IPP_NO_SANDBOX:-}" = "1" ]; then
+  cd "$S" && exec "$@"
+fi
+U="${SANDBOX_USER_HOME:-$HOME}"
+mkdir -p "$B/home"
+exec bwrap \
+  --ro-bind /usr /usr --ro-bind /etc /etc \
+  --symlink usr/bin /bin --symlink usr/sbin /sbin --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
+  --proc /proc --dev /dev --ro-bind /sys /sys \
+  --tmpfs /tmp --tmpfs /var/tmp --tmpfs /run --ro-bind /run/systemd/resolve /run/systemd/resolve \
+  --tmpfs /home \
+  --bind "$B" "$B" --ro-bind "$R" "$R" --bind "$S" "$S" \
+  --ro-bind "$U/.rustup" "$U/.rustup" --ro-bind "$U/.cargo/bin" "$U/.cargo/bin" \
+  --unshare-all --share-net --hostname ipp-build --die-with-parent --new-session \
+  --clearenv \
+  --setenv HOME "$B/home" --setenv USER builder --setenv LANG C.UTF-8 --setenv TERM dumb \
+  --setenv PATH "$B/home/bin:$B/venv/bin:$U/.cargo/bin:/usr/bin:/bin" \
+  --setenv RUSTUP_HOME "$U/.rustup" --setenv CARGO_HOME "$B/home/.cargo" \
+  --setenv CARGO_TARGET_DIR "$B/target" --setenv IPP_BUILD "$B" --setenv CI_SANDBOX 1 \
+  ${IPP_MEASUREMENTS:+--setenv IPP_MEASUREMENTS "$IPP_MEASUREMENTS"} \
+  ${IPP_E2E_FIXTURES:+--setenv IPP_E2E_FIXTURES "$IPP_E2E_FIXTURES"} \
+  --chdir "$S" \
+  "$@"
