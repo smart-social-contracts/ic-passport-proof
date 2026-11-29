@@ -48,6 +48,10 @@ trusted because a controller applied it.
 - the validity: a certificate already expired (by UTC date) is refused;
 - the public key: for RSA (`rsaEncryption` or `id-RSASSA-PSS`) the modulus, big-endian, in key-size bytes; for EC
   (`id-ecPublicKey`, named or explicit curve) the uncompressed point's X ‖ Y. Compressed points are refused.
+- for RSA, the public exponent: it must be **65537**. The leaf does not commit to the exponent and the RSA CSCA→DSC
+  circuits hard-code 65537, so a CSCA with another exponent is refused (`tools/csca-update` leaves such certificates
+  out and lists them in the diff under "Refused: RSA exponent ≠ 65537". In the four master lists of 28 Nov 2026
+  that is 23 of 706 certificates: 16 with e = 3 (CN 10, KR 5, VA 1) and 7 with other exponents (NG 5, IR 1, SN 1).
 
 Each certificate gets one leaf per issuing-state code of its country (today exactly one,
 `ipp_crypto` `issuing_state`: ISO 3166-1 alpha-3, Germany `DEU`, `EU`→`EUE`, `UN`→`UNO`, `XO`→`XOM`, `KS`/`XK`→`RKS`).

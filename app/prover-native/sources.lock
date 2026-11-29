@@ -1,0 +1,9 @@
+# The C++ sources build.rs compiles: <directory> <git url> <commit> <sha256> <checked-out directories...>
+# fetch-sources.sh checks out only the listed directories of each commit and fails unless the checkout hashes to
+# the sha256 here (sha256 over the sorted `sha256sum` lines of its files).
+# Barretenberg v5.2.1. The four others are what its CMake fetches, at the commits cmake/*.cmake names.
+aztec-packages https://github.com/AztecProtocol/aztec-packages 20a398740d3716f09d36154f20e5968a37c05214 5e03e52d023f898dccf187d2a78ed7a07cc9653eef43e46d7c3ee14485da01b5 barretenberg/cpp/src
+msgpack-c https://github.com/AztecProtocol/msgpack-c c0334576ed657fb3b3c49e8e61402989fb84146d 87852c7c30d678eceecd566b34a6f2bf858898192efece19579aedae160f0560 include
+tracy https://github.com/wolfpld/tracy 5d542dc09f3d9378d005092a4ad446bd405f819a 0e353e97e6340d046a23e0d0d34625d046ecdb3c1c5ac620e525d7c409f8639d public/tracy public/common
+libdeflate https://github.com/ebiggers/libdeflate 96836d7d9d10e3e0d53e6edb54eb908514e336c4 bd6516d2c363d9099e5243451fc169d21da308ea7bc22ddb8870d01b92b6a9cc lib
+nlohmann-json https://github.com/nlohmann/json 9cca280a4d0ccf0c08f47a99aa71d1b0e52f8d03 da099b467874bab16a1f1139770c9dae6e637d3eee17a0493aff9ed91eb5f1a7 include

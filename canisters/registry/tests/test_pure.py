@@ -104,10 +104,11 @@ class Der(unittest.TestCase):
         self.assertEqual(c["not_after"], 20351231)
         self.assertEqual(c["not_after_unix"], 2082758399)
         self.assertEqual(c["not_before"], 20250101)
-        self.assertEqual((c["key_kind"], c["public_key"]), ("rsa", n.to_bytes(512, "big")))
+        self.assertEqual((c["key_kind"], c["public_key"], c["rsa_exponent"]), ("rsa", n.to_bytes(512, "big"), 65537))
+        self.assertEqual(der.parse_certificate(H.synthetic_cert("DE", exponent=3))["rsa_exponent"], 3)
         xy = bytes(range(64))
         c = der.parse_certificate(H.synthetic_cert("NL", 6, kind="ec", key=xy))
-        self.assertEqual((c["key_kind"], c["public_key"]), ("ec", xy))
+        self.assertEqual((c["key_kind"], c["public_key"], c["rsa_exponent"]), ("ec", xy, None))
 
     def test_times(self):
         self.assertEqual(der._parse_time(0x17, b"360101000000Z"), (20360101, 2082758400))
@@ -237,6 +238,13 @@ class Proposals(unittest.TestCase):
         for name, f in cases.items():
             with self.assertRaises(proposals.ProposalError, msg=name):
                 self.parse(mutate(f))
+
+    def test_rsa_exponent_must_be_65537(self):
+        for e in (3, 17, 122125):
+            with self.assertRaisesRegex(proposals.ProposalError, "RSA exponent is %d" % e):
+                self.parse(H.proposal_text(add=[(H.synthetic_cert("DE", exponent=e), "DE", "synthetic")]))
+        self.parse(H.proposal_text(add=[(H.synthetic_cert("DE", exponent=65537), "DE", "synthetic")]))
+        self.parse(H.proposal_text(add=[(H.synthetic_cert("DE", kind="ec"), "DE", "synthetic")]))
 
     def test_expired_and_no_country(self):
         old = H.synthetic_cert("DE", not_after="20261128000000Z")

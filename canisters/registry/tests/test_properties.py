@@ -84,8 +84,7 @@ class BindingProperties(unittest.TestCase):
         if changed == honest:
             self.assertEqual(r[0], "Ok")
             return
-        harmless = name == "nullifier" or (name == "current_date" and value in (20261128, 20261130)) or (
-            name == "chip_auth" and value in (1, 2))
+        harmless = name == "nullifier" or (name == "chip_auth" and value in (1, 2))
         if harmless:
             self.assertEqual(r[0], "Ok", r)  # the circuit decides these; any fresh value is a valid answer
         else:

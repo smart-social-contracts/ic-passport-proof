@@ -1,6 +1,6 @@
 """Write csca-bootstrap-part1.json: the first 150 certificates of a real tools/csca-update bootstrap proposal.
 
-    python3 -I make_bootstrap_fixture.py <proposal.json> <tools/csca-update/sources.json> <out.json>
+    python3 -I make_bootstrap_fixture.py <proposal-001.json> <tools/csca-update/sources.json> <out.json>
 
 The input was made by a local run (`file://` source URLs); each source is renamed to its official https URL from
 sources.json, matched by file name. Certificates and list hashes are copied unchanged. These are public CSCA

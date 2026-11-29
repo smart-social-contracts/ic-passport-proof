@@ -52,7 +52,8 @@ REG_BUCKET = 30
 REG_REFILL_NS = 12 * 10**9  # one token per 12 s
 _U = 1_000_000  # bucket arithmetic in millionths of a token, so it stays in integers
 GC_PER_CALL = 4
-STALE_LOCK_NS = 5 * 60 * 10**9  # a lock older than this was left by a call that trapped after its await
+STALE_LOCK_NS = 5 * 60 * 10**9
+DATE_GRACE_NS = 10 * 60 * 10**9  # current_date may be yesterday's until 00:10 UTC, tomorrow's from 23:50  # a lock older than this was left by a call that trapped after its await
 RECENT_CSCA_ROOTS = 9  # the current root and the 8 before it
 MAX_PAGE_LEAVES = 8192
 MAX_PAGE_LOG = 1000
@@ -266,6 +267,17 @@ class Registry:
 
     # ---- submit_proof -----------------------------------------------------------------------------------------
 
+    @staticmethod
+    def date_accepted(current_date, now):
+        """`current_date` (YYYYMMDD) is the UTC date of `now`, or the neighbouring date within DATE_GRACE_NS of
+        midnight. Age and expiry are judged on that date, so a wider window would pass "age >= N" a day early."""
+        day = dates.day_of_yyyymmdd(current_date)
+        if day is None:
+            return False
+        today, into = divmod(now, dates.NS_PER_DAY)
+        return day == today or (day == today - 1 and into < DATE_GRACE_NS) or (
+            day == today + 1 and into >= dates.NS_PER_DAY - DATE_GRACE_NS)
+
     def begin_submit(self, rid, proof):
         """Every check of section 5 that needs no verifier; then mark the request Verifying and lock the nullifier.
         Returns the ticket for finish_submit / abort_submit."""
@@ -305,9 +317,9 @@ class Registry:
             raise ApiError("scope_id does not match the request")
         if (x["binding_hi"], x["binding_lo"]) != binding_halves(req["binding"]):
             raise ApiError("binding does not match the request")
-        day = dates.day_of_yyyymmdd(x["current_date"])
-        if day is None or abs(day - dates.utc_day(now)) > 1:
-            raise ApiError("current_date is not within one day of the registry's UTC date")
+        if not self.date_accepted(x["current_date"], now):
+            raise ApiError("current_date must be the registry's UTC date (the day before until 00:10, the day after "
+                           "from 23:50)")
         if x["mask"] != req["mask"]:
             raise ApiError("mask does not match the request")
         if x["min_age"] != req["min_age"]:

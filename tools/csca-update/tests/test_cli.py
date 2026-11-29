@@ -125,6 +125,18 @@ def test_an_expired_certificate_is_not_added_and_is_reported(tmp_path):
     assert hashlib.sha256(expired).hexdigest() in expired_section and "2026-09-22" in expired_section
 
 
+def test_an_rsa_csca_with_another_exponent_than_65537_is_refused_and_reported(tmp_path):
+    e3 = csca("NL", key_kind="rsa-e3")
+    ws = Workspace(tmp_path)
+    ws.add_source("A", Publisher("A"), [csca("FR"), csca("ES", key_kind="rsa"), e3])
+    code, proposal, diff = propose(tmp_path, ws)
+    assert code == 0
+    assert sorted(a["country"] for a in proposal["add"]) == ["ES", "FR"]
+    refused = diff.split("## Refused: RSA exponent ≠ 65537")[1].split("\n## ")[0]
+    assert hashlib.sha256(e3).hexdigest() in refused and "| 3 |" in refused
+    assert "| Refused: RSA exponent ≠ 65537 (not added) | 1 |" in diff
+
+
 def test_a_certificate_counts_as_expired_on_the_creation_date_given(tmp_path):
     ws = Workspace(tmp_path)
     ws.add_source("A", Publisher("A"), [csca("FR", not_after=day(2026, 12, 15))])

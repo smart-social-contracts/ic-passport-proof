@@ -91,15 +91,17 @@ anyone with the same DG15 could recognise it.
 | 1 | `scope_id` | prover | equals the request's `scope_id` |
 | 2 | `binding_hi` | prover | equals the request's binding |
 | 3 | `binding_lo` | prover | equals the request's binding |
-| 4 | `current_date` (YYYYMMDD) | prover | within ±1 day of the registry's UTC date |
+| 4 | `current_date` (YYYYMMDD) | prover | equals the registry's UTC date (the previous date is accepted until 00:10 UTC, the next from 23:50) |
 | 5 | `mask` | prover | equals the request's mask |
 | 6 | `min_age` | prover | equals the request's min_age (0 if not asked) |
 | 7 | `nullifier` | circuit | not yet used for this `scope_id` |
 | 8 | `nationality` (3 ASCII bytes, big-endian; 0 if not asked) | circuit | reported in the result |
 | 9 | `chip_auth` (0 `none_unsupported`, 1 `aa_fresh`, 2 `aa_skipped`) | circuit | must be 1 if mask bit 8 |
 
-There is one request circuit per Active Authentication algorithm (RSA ISO/IEC 9796-2 with e = 65537 or 3 and every
-hash trailer; ECDSA per curve), plus one without a signature check (`chip_auth` 0 or 2). Each has a `circuit_id`
+There is one request circuit per Active Authentication algorithm family, plus one without a signature check
+(`chip_auth` 0 or 2). `request_aa_rsa` covers ISO/IEC 9796-2 with 1024/1536/2048-bit keys, e = 65537 or 3, and the
+SHA-1 and SHA-256 trailers (BC, 33CC, 34CC). Other trailers or key sizes get a separate circuit later; until then such
+documents can answer only `aa_skipped`. ECDSA AA gets one circuit per curve. Each has a `circuit_id`
 (e.g. `request_aa_rsa2048`, `request_aa_ecdsa_p256`, `request_noaa`); the verifier stores one key per `circuit_id`.
 The leaf therefore commits to whether the SOD contains DG15 and, if so, to the DG15 public key.
 
@@ -111,7 +113,11 @@ The leaf therefore commits to whether the SOD contains DG15 and, if so, to the D
 | DSC→SOD (`reg_sod_<alg>`) | `comm_1`, `comm_2` | `comm_1` equals the previous proof's |
 | SOD→DGs (`reg_dg_<hash>`) | `comm_2`, `leaf` | `comm_2` equals the previous proof's; `leaf` not already in the tree |
 
-The exact input lists (some circuits also take `current_date`) are fixed in `circuits/PUBLIC_INPUTS.md`, generated
+RSA CSCA circuits hard-code e = 65537, because the trust-anchor leaf does not commit to the exponent. The registry and
+`tools/csca-update` refuse RSA CSCAs with any other exponent (review finding 1, [reviews](../reviews/circuits-2026-11-29.md)).
+No circuit checks certificate validity dates or key usage, as in ZKPassport's.
+
+The exact input lists are fixed in `circuits/PUBLIC_INPUTS.md`, generated
 from the compiled circuits. That file and `ipp_crypto` are the source of truth for the registry. The encodings
 (document leaf, trust-anchor leaf, trees, frontier bytes) are defined in [crypto-py/README.md](../../crypto-py/README.md):
 

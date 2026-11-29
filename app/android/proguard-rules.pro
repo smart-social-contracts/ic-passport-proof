@@ -10,3 +10,5 @@
 -keep class org.ejbca.cvc.** { *; }
 -dontwarn javax.smartcardio.**
 -dontwarn org.bouncycastle.**
+# JNI finds a native method by its class and method name (prover/NativeProver.kt).
+-keepclasseswithmembernames class * { native <methods>; }

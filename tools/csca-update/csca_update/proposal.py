@@ -16,13 +16,16 @@ are in the first one.
 """
 import base64
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from .errors import CscaUpdateError
 from .snapshot import PROPOSAL_FORMAT
 from .times import utc
 
 MAX_PART_BYTES = 1024 * 1024
+# The RSA CSCA->DSC circuits hard-code the CSCA's public exponent (the trust-anchor leaf does not commit to it), and
+# the registry refuses any other: such certificates are left out and listed in the diff.
+RSA_EXPONENT = 65537
 
 
 @dataclass
@@ -53,6 +56,7 @@ class Plan:
     expired: list        # Candidate: in the lists but expired, so not added
     remove: list         # Removal, ordered by hash
     retained: int        # snapshot entries that are in no list but did not come from a configured one
+    refused: list = field(default_factory=list)  # Candidate: RSA exponent other than RSA_EXPONENT, so not added
 
 
 def build_plan(results, current, created_at):
@@ -62,12 +66,15 @@ def build_plan(results, current, created_at):
         for cert in result.verified.certs:
             found.setdefault(cert.sha256, Candidate(cert, [])).listed_in.append(result.source)
 
-    add, expired = [], []
+    add, expired, refused = [], [], []
     for candidate in sorted(found.values(), key=lambda c: (c.cert.country, c.cert.sha256)):
         if candidate.cert.not_after < created_at:
             expired.append(candidate)
         elif candidate.cert.sha256 not in current:
-            add.append(candidate)
+            if candidate.cert.rsa_exponent not in (None, RSA_EXPONENT):
+                refused.append(candidate)
+            else:
+                add.append(candidate)
 
     # Only certificates that a configured list could have brought in are removed because the lists dropped them.
     # Anything else (added by hand, or from a source url that has since changed) is only removed when it expires.
@@ -81,7 +88,8 @@ def build_plan(results, current, created_at):
                 remove.append(Removal(entry, "no longer in any source list"))
             else:
                 retained += 1
-    return Plan(created_at, sorted(results, key=lambda r: r.source.url), current, add, expired, remove, retained)
+    return Plan(created_at, sorted(results, key=lambda r: r.source.url), current, add, expired, remove, retained,
+                refused)
 
 
 @dataclass
