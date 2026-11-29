@@ -4,10 +4,11 @@
 - management canister raw_rand() -> (blob)
 
 The decoder reads the type table, so it accepts any valid encoding of those reply types, and refuses anything else.
+It also reads the first argument of an incoming call (a request id), for inspect_message.
 """
 MAGIC = b"DIDL"
 
-T_NULL, T_BOOL, T_NAT8, T_TEXT, T_OPT, T_VEC, T_RECORD, T_VARIANT = -1, -2, -5, -15, -18, -19, -20, -21
+T_NULL, T_BOOL, T_NAT8, T_NAT64, T_TEXT, T_OPT, T_VEC, T_RECORD, T_VARIANT = -1, -2, -5, -8, -15, -18, -19, -20, -21
 _PRIMITIVE_OK = {T_NULL, T_BOOL, T_NAT8, T_TEXT}
 
 
@@ -152,3 +153,15 @@ def decode_unit_result_reply(data):
     if h == HASH_ERR and ft == T_TEXT:
         return False, bytes(r.take(r.uleb())).decode("utf-8", "replace")
     raise ValueError("candid: expected variant { Ok : null; Err : text }")
+
+
+def first_nat64_arg(data):
+    """The first argument of a call, if it is a nat64; None for anything else, including an encoding this reader does
+    not know. Used by inspect_message, which only ever drops a call it has understood."""
+    try:
+        r, _, args = _parse_header(data)
+        if not args or args[0] != T_NAT64:
+            return None
+        return int.from_bytes(r.take(8), "little")
+    except ValueError:
+        return None

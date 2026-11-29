@@ -66,7 +66,7 @@ class ProofFlow(
         var tree = Tree.download(registry, pageSize)
         var index = tree.indexOf(opening.leaf)
         if (index < 0) {
-            register(chip, opening, onEvent)
+            register(request, chip, opening, onEvent)
             // Registering takes a while and changes the tree: read it again before proving the request.
             tree = Tree.download(registry, pageSize)
             index = tree.indexOf(opening.leaf)
@@ -88,7 +88,8 @@ class ProofFlow(
         return registry.submitProof(request.requestId, ProofData(call.circuitId, proof.proof, proof.publicInputs))
     }
 
-    private fun register(chip: ChipData, opening: DocumentOpening, onEvent: (FlowEvent) -> Unit) {
+    /** The registry takes a registration only for an open request of an allowed requester, so it names this request. */
+    private fun register(request: RequestInfo, chip: ChipData, opening: DocumentOpening, onEvent: (FlowEvent) -> Unit) {
         val anchors = generateSequence(0L) { it + pageSize }
             .map { registry.cscaEntries(it, pageSize) }
             .takeWhile { it.isNotEmpty() }
@@ -103,7 +104,7 @@ class ProofFlow(
         val last = proofs.last()
         val leaf = PublicInputs.parse(last.circuitId, last.publicInputs)["leaf"]
         if (leaf != opening.leaf) throw ProverException("The registration proof is for another document leaf than this phone computed. Nothing was sent.")
-        registry.registerDocument(proofs)
+        registry.registerDocument(request.requestId, proofs)
     }
 
     private fun prove(call: CircuitCall): ProofBytes = prover.prove(circuits.circuit(call.circuitId), call.inputsJson)

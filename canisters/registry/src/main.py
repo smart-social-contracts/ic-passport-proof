@@ -15,6 +15,7 @@ from basilisk import (
     blob,
     ic,
     init,
+    inspect_message,
     nat8,
     nat32,
     nat64,
@@ -35,6 +36,7 @@ from ipp_registry.core import ApiError, Maps, Registry
 class InitArgs(Record):
     verifier: Principal
     test_mode: bool
+    requesters: Vec[Principal]
 
 
 class RequestSpec(Record):
@@ -197,8 +199,13 @@ class ApplyResult(Variant, total=False):
     Err: text
 
 
+class RequesterResult(Variant, total=False):
+    Ok: LogEntry
+    Err: text
+
+
 # ---- state -------------------------------------------------------------------------------------------------------
-# Memory ids 0-13. Basilisk reserves 254 for its file store.
+# Memory ids 0-14. Basilisk reserves 254 for its file store.
 
 MAPS = Maps(
     config=StableBTreeMap[text, text](memory_id=0, max_key_size=64, max_value_size=4096),
@@ -215,6 +222,7 @@ MAPS = Maps(
     rates=StableBTreeMap[blob, text](memory_id=11, max_key_size=48, max_value_size=64),
     metrics=StableBTreeMap[text, text](memory_id=12, max_key_size=64, max_value_size=128),
     entries=StableBTreeMap[nat64, text](memory_id=13, max_key_size=16, max_value_size=1024),
+    requesters=StableBTreeMap[blob, bool](memory_id=14, max_key_size=32, max_value_size=16),
 )
 
 
@@ -267,12 +275,33 @@ def _metric(name):
 
 @init
 def init_registry(args: InitArgs) -> void:
-    REG.init(_caller(), args["verifier"].to_str(), args["test_mode"])
+    REG.init(_caller(), args["verifier"].to_str(), args["test_mode"], [p.bytes for p in args["requesters"]])
 
 
 @post_upgrade
 def upgrade_registry() -> void:
     REG.on_upgrade(_caller())
+
+
+@inspect_message
+def inspect_ingress() -> void:
+    """Drops an ingress call that the method would refuse, before it runs, so that it costs no cycles. This is only an
+    optimisation: it is not run for calls from other canisters, and the methods check everything again. It never drops
+    a call it did not understand."""
+    refusal = None
+    try:
+        method = ic.method_name()
+        if method == "create_request":
+            REG.check_requester(_caller())
+        elif method == "register_document":
+            rid = candid_raw.first_nat64_arg(ic.arg_data_raw())
+            if rid is not None:
+                REG.check_registration_request(rid)
+    except ApiError as e:
+        refusal = str(e)
+    if refusal is not None:
+        ic.trap(refusal)
+    ic.accept_message()
 
 
 # ---- requests ----------------------------------------------------------------------------------------------------
@@ -352,10 +381,11 @@ def submit_proof(request_id: nat64, proof: Proof) -> Async[SubmitResult]:
 # ---- documents ---------------------------------------------------------------------------------------------------
 
 @update
-def register_document(proofs: Vec[Proof]) -> Async[RegisterResult]:
-    """Register a document: the CSCA->DSC, DSC->SOD and SOD->DG proofs, in this order. Appends the leaf."""
+def register_document(request_id: nat64, proofs: Vec[Proof]) -> Async[RegisterResult]:
+    """Register a document for an open request of an allowed requester: the CSCA->DSC, DSC->SOD and SOD->DG proofs, in
+    this order. Appends the leaf. A request allows 3 registrations."""
     try:
-        t = REG.begin_register(proofs)
+        t = REG.begin_register(request_id, proofs)
     except ApiError as e:
         return {"Err": str(e)}
     failure = None
@@ -451,6 +481,34 @@ def proposal(proposal_id: nat64) -> Opt[ProposalInfo]:
         return None
     p["by"] = _principal(p["by"])
     return p
+
+
+@query
+def requesters() -> Vec[Principal]:
+    """The principals that may create requests. Empty means nobody may."""
+    return [_principal(p) for p in REG.requesters()]
+
+
+@update
+def add_requester(requester: Principal) -> RequesterResult:
+    """Controllers only. Allows a principal to create requests; the change is appended to the change log."""
+    try:
+        e = REG.add_requester(_caller(), requester.bytes)
+    except ApiError as e:
+        return {"Err": str(e)}
+    _metric("add_requester")
+    return {"Ok": _log_entry(e)}
+
+
+@update
+def remove_requester(requester: Principal) -> RequesterResult:
+    """Controllers only. Stops a principal creating requests, and stops registrations and proofs for its open ones."""
+    try:
+        e = REG.remove_requester(_caller(), requester.bytes)
+    except ApiError as e:
+        return {"Err": str(e)}
+    _metric("remove_requester")
+    return {"Ok": _log_entry(e)}
 
 
 @query

@@ -8,18 +8,6 @@ use ipp_pocketic_tests::{protocol::*, registry::*, *};
 use serde_bytes::ByteBuf;
 use serde_json::json;
 
-fn ready() -> Reg {
-    let r = Reg::new(true);
-    r.add_anchor("synthetic-anchor-1.json");
-    let leaf = word_from_seed("pocketic-leaf-0");
-    r.register(r.registration(leaf)).unwrap();
-    r
-}
-
-fn nul(s: &str) -> [u8; 32] {
-    word_from_seed(&format!("nullifier/{s}"))
-}
-
 #[test]
 fn request_lifecycle_and_cost() {
     let r = Reg::new(true);
@@ -39,8 +27,9 @@ fn request_lifecycle_and_cost() {
 
     for i in 0..3 {
         let leaf = word_from_seed(&format!("pocketic-leaf-{i}"));
+        let rid = r.open_request();
         let (res, cycles) = r.env.update_measured::<_, ApiResult<LeafInfo>>(
-            r.id, Principal::anonymous(), "register_document", (r.registration(leaf),), &[r.id]);
+            r.id, Principal::anonymous(), "register_document", (rid, r.registration(leaf)), &[r.id]);
         let info = res.unwrap().unwrap();
         assert_eq!(info.index, i);
         assert_eq!(hexs(&info.root), v["doc_roots"][i as usize].as_str().unwrap());
@@ -314,7 +303,7 @@ fn registration_checks_and_token_bucket() {
 fn governance_is_controller_only_and_logged() {
     let r = Reg::new(true);
     let stranger = principal("stranger");
-    assert_eq!(r.log().iter().map(|e| e.kind.as_str()).collect::<Vec<_>>(), ["init"]);
+    assert_eq!(r.log().iter().map(|e| e.kind.as_str()).collect::<Vec<_>>(), ["init", "requester_add"]);
     assert!(r.propose(stranger, &fixture("synthetic-anchor-1.json")).unwrap_err().contains("not authorised"));
     let pid = r.propose(r.env.controller, &fixture("synthetic-anchor-1.json")).unwrap();
     assert!(r.apply(stranger, pid).unwrap_err().contains("not authorised"));
@@ -322,13 +311,13 @@ fn governance_is_controller_only_and_logged() {
     let entry = r.apply(r.env.controller, pid).unwrap();
     assert!(r.apply(r.env.controller, pid).unwrap_err().contains("applied"));
     let log = r.log();
-    assert_eq!(log.iter().map(|e| e.kind.as_str()).collect::<Vec<_>>(), ["init", "propose", "csca_update"]);
-    assert_eq!(log[2], entry);
-    assert_eq!(log[2].by, r.env.controller);
+    assert_eq!(log.iter().map(|e| e.kind.as_str()).collect::<Vec<_>>(), ["init", "requester_add", "propose", "csca_update"]);
+    assert_eq!(log[3], entry);
+    assert_eq!(log[3].by, r.env.controller);
     use sha2::{Digest, Sha256};
-    assert_eq!(log[2].proposal_sha256.as_ref(), Sha256::digest(fixture("synthetic-anchor-1.json").as_bytes()).as_slice());
-    let page: Vec<LogEntry> = r.env.query(r.id, Principal::anonymous(), "change_log", (1u64, 1u32));
-    assert_eq!(page, vec![log[1].clone()]);
+    assert_eq!(log[3].proposal_sha256.as_ref(), Sha256::digest(fixture("synthetic-anchor-1.json").as_bytes()).as_slice());
+    let page: Vec<LogEntry> = r.env.query(r.id, Principal::anonymous(), "change_log", (2u64, 1u32));
+    assert_eq!(page, vec![log[2].clone()]);
 
     // additions keep older roots, removal keeps only the new one
     let v = vectors();
@@ -415,6 +404,7 @@ fn upgrade_keeps_state() {
     assert_eq!(after, entries);
     let status: Status = r.env.query(r.id, Principal::anonymous(), "status", ());
     assert_eq!((status.verifier, status.test_mode), (r.verifier, true));
+    assert_eq!(r.requesters(), vec![r.requester], "the allowlist survives an upgrade");
     // and it keeps working: the nullifier table survived too
     r.submit(rid, request_proof(&r.inputs(rid, nul("v"), 0, None))).unwrap();
     let again = r.create("vote", 0, 0, 600).unwrap();

@@ -15,18 +15,37 @@ Two canisters, tested on a local PocketIC. Nothing here deploys to the IC mainne
 
 Results are `variant { Ok : T; Err : text }`. A refused call returns `Err` with a reason and changes nothing.
 
-**Requests** (requester = any non-anonymous principal; the app calls as anonymous)
+**Who may ask.** Only principals on the registry's requester list can create requests, and the list starts as the
+installer made it: **a registry installed with an empty list takes no request from anyone** (the installer says so by
+writing `requesters = vec {}`). Controllers change the list; every change is an entry of `change_log`.
 
-- `create_request({scope, mask, min_age, expires_at_ns}) -> Result<nat64>`: the caller becomes the requester. The
-  registry draws a 32-byte nonce from `raw_rand`, computes `scope_id`, `query_hash`, `binding` and `aa_challenge`
-  (protocol section 3) and returns a random 63-bit request id. `mask` bits: 1 nationality, 2 age ≥ `min_age`
+- `requesters() -> vec principal` (query): who may create requests. Anyone can read it.
+- `add_requester(principal) -> Result<LogEntry>` and `remove_requester(principal) -> Result<LogEntry>`: controllers
+  only, through the same `is_authorised` as the trust anchors; kinds `requester_add` and `requester_remove`, the
+  principal in the summary. Adding a requester that is listed, removing one that is not, and adding the anonymous
+  principal are refused and not logged. At most 1,000 requesters.
+- A removed requester's open requests stay stored and readable, but nothing that spends cycles goes through for them
+  any more: `register_document` and `submit_proof` refuse them. What was answered stays readable to its requester.
+  Adding the principal again revives them.
+- `inspect_message` drops an ingress call to `create_request` from a principal that is not listed, and one to
+  `register_document` for a request that would refuse it (unknown, not open, requester no longer listed, or its three
+  registrations used), before the call runs: it costs the registry no cycles and the caller sees the reason. This is an
+  optimisation, not the check: the IC does not run it for calls from other canisters, and the methods check everything
+  again. It only drops a call it understood, so a call it cannot read goes on to the method.
+
+**Requests** (the app calls as anonymous)
+
+- `create_request({scope, mask, min_age, expires_at_ns}) -> Result<nat64>`: the caller, which must be a listed
+  requester, becomes the requester. The registry draws a 32-byte nonce from `raw_rand`, computes `scope_id`,
+  `query_hash`, `binding` and `aa_challenge` (protocol section 3) and returns a random 63-bit request id. `mask` bits:
+  1 nationality, 2 age ≥ `min_age`
   (then `min_age` is 1–150, otherwise 0), 4 not expired, 8 require `aa_fresh`. The expiry is at most 24 hours ahead.
   At most 120 requests per requester per minute.
 - `request_info(id) -> opt RequestInfo` (query; also works as a replicated call, for a certified answer): what the
   phone needs to prove: requester, scope, mask, min_age, expiry, nonce, scope_id, binding, aa_challenge, status,
   attempts.
 - `submit_proof(id, Proof) -> Result<Verified>`: anyone. Runs every check of protocol section 5 that needs no
-  verifier (request open and unexpired; tree root among the last 64; scope_id, binding, mask and min_age equal the
+  verifier (request open and unexpired, its requester still listed; tree root among the last 64; scope_id, binding, mask and min_age equal the
   request's; current_date is the registry's UTC date (yesterday's until 00:10, tomorrow's from 23:50: age and expiry are
   judged on that date); chip_auth valid and `aa_fresh` if required;
   nationality a 3-letter code when asked, else 0; nullifier unused in the scope, or a takeover). Only then it marks the
@@ -41,10 +60,15 @@ Results are `variant { Ok : T; Err : text }`. A refused call returns `Err` with 
 
 **Documents**
 
-- `register_document(vec Proof) -> Result<{index, root}>`: anyone. The `reg_dsc_*`, `reg_sod_*`, `reg_dg_*` proofs in
-  this order. Checks first, without the verifier: `csca_root` is current or recent, `comm_1` and `comm_2` chain, the
-  leaf is not zero, not in the tree and not being registered, the tree is not full. Then it verifies the proofs one at
-  a time, stopping at the first failure, and appends the leaf to the depth-24 tree (the last 64 roots are kept).
+- `register_document(request_id, vec Proof) -> Result<{index, root}>`: anyone, **for an open request of a listed
+  requester**. The `reg_dsc_*`, `reg_sod_*`, `reg_dg_*` proofs in this order. A request allows **3 registrations**,
+  successful or not (an attempt that reaches the verifier counts; a refusal before it does not). One document needs
+  one; the other two cover a retry after a lost reply (the phone then makes a new leaf) or a trust-anchor change while
+  the proofs were verified. A registration costs about 1B cycles, so a request costs the operator at most about 3.5B
+  for registrations and 1.4B for proofs. Checks first, without the verifier: the request, `csca_root` is current or
+  recent, `comm_1` and `comm_2` chain, the leaf is not zero, not in the tree and not being registered, the tree is not
+  full. Then it verifies the proofs one at a time, stopping at the first failure, and appends the leaf to the depth-24
+  tree (the last 64 roots are kept).
 - `document_tree() -> {size, root, recent_roots}`, `leaves(from, limit)` (at most 8,192): the phone downloads the
   leaves and computes its own path, so the registry never learns which leaf it uses.
 
@@ -57,13 +81,15 @@ Results are `variant { Ok : T; Err : text }`. A refused call returns `Err` with 
   phone downloads them all to build its own path), `csca_leaves()`, `trust_anchors(from, limit)` (DER and provenance),
   `proposal(id)`.
 - `change_log(from, limit)`: append-only `{seq, at, by, kind, summary, proposal_sha256}`; kinds `init`, `upgrade`,
-  `propose`, `csca_update`.
+  `propose`, `csca_update`, `requester_add`, `requester_remove`.
 
 **Operations**: `status()` (version, environment, verifier, crypto implementation, counts), `metrics()` (instructions of
 the registry's own part of each update method, from performance counter 1).
 
-Install argument: `record { verifier : principal; test_mode : bool }`. All state is in stable structures, so upgrades
-keep it (tested). The verifier principal and test mode are fixed at install.
+Install argument: `record { verifier : principal; test_mode : bool; requesters : vec principal }`. All state is in
+stable structures, so upgrades keep it (tested). The verifier principal and test mode are fixed at install; the
+installer's requesters are logged one by one like later additions. A registry upgraded from a version without the list
+has none until a controller adds them.
 
 ## Verifier API ([verifier/verifier.did](verifier/verifier.did))
 
@@ -95,7 +121,8 @@ toolchain (the end-to-end test then skips its request half).
 
 **End to end** (`pocketic_tests/tests/e2e.rs`): the real verifier with the circuits' keys, the synthetic passports of
 `circuits/fixtures` (profiles `rsa_aa` and `ecdsa_noaa`), a test-mode registry. It applies the shared CSCA proposal
-and checks the root, registers both documents (a tampered proof and a second registration are refused), then
+and checks the root, registers both documents, each for a request of the listed requester (a tampered proof and a
+second registration are refused), then
 answers fresh requests with proofs made during the test by `circuits/scripts/prove-request` (nationality and age 18;
 the same proof replayed and rebound to another request are refused; `rsa_aa` answers first without Active
 Authentication, `aa_skipped`, then with it, `aa_fresh`, which takes the identifier over).
@@ -125,8 +152,36 @@ against today, and wants the official `http(s)` source URLs of `sources.json`. A
 `adb reverse tcp:<port> tcp:<port>`, then a debug build of the app opens the request with the `ic_host` and
 `ic_root_key` extras ([app/README.md](../app/README.md)).
 
+`IPP_REQUESTERS` lists the principals (comma or space separated) that may create requests, installed as the registry's
+`requesters`. With none set nobody can: call `add_requester` as the controller (the identity is in `deploy-local/`)
+or restart with the variable. The requester principals go in `canisters.json` too.
+
 A real deployment does the same steps with `test_mode = false` and real trust anchors; only the maintainer decides
 on one.
+
+### What a deployer needs, in order
+
+Nothing in the canisters names a principal or canister id of this project: the installer chooses every one. The
+reference for the calls is `pocketic_tests/src/bin/deploy_local.rs`; there is no script for a network yet.
+
+1. **Install the verifier** (no argument), then **the registry** with
+   `record { verifier = principal "<verifier id>"; test_mode = false; requesters = vec { principal "<requester>"; ... } }`.
+   `test_mode = false` refuses synthetic trust anchors and marks results `production`. An empty `requesters` makes a
+   closed registry (the step 5 list can come later). The canisters' controllers are whoever created them; they are
+   the only principals that can make the calls below.
+2. **`set_clients(vec { <registry id> })`** on the verifier, so only the registry can make it verify.
+3. **`set_vk(circuit_id, vk, variant { zk })`** on the verifier for every key in `circuits/fixtures/vk/` (the file
+   name without `.vk` is the `circuit_id`). The verifier must hold all of them, also those of circuits no one uses
+   yet. Compare with `vk(circuit_id)`, or rebuild the keys from `circuits/` (`circuits/README.md`).
+4. **The trust anchors**: run `tools/csca-update propose --out-dir <dir>` and, for each `proposal-*.json` in name
+   order, `propose_update(text)` and then `apply_update(id)` on the registry. Each part is a logged change.
+5. **The requester allowlist**: `add_requester(principal)` for each service that may ask (and `remove_requester`
+   to stop one). Check `requesters()` and the `requester_*` entries of `change_log`.
+6. Then give the registry canister id to the app build (`app/core/.../KnownRegistries.kt`, [app/README.md](../app/README.md))
+   and to the requesters.
+
+Cycles: the operator pays for everything a requester's requests cause, bounded as in "Limits" below. The registry
+and the verifier each need cycles; `status()` and `metrics()` show use.
 
 ## Cost
 
@@ -175,15 +230,21 @@ of a fresh registry also builds the empty tree.
   only if it carries the request's exact public inputs. Then at most 5 verifications (≈ 1.3B cycles) per request, after
   which the request is `Failed`. Anyone who sees a request's id (it is in the QR code) can fail it this way; ids are
   random, so requests cannot be enumerated, but a requester facing this has to create a new request.
+- **Who spends the operator's cycles.** Creating requests, and so everything on a request, needs a listed requester
+  (120 requests a minute each). A registration needs an open request of a listed requester, and each request allows
+  3 of them (≈ 3.5B cycles) and 5 proofs (≈ 1.4B): at the rate limit one requester can cause at most about 0.6T cycles a
+  minute, so list only services you trust. The anonymous callers of `register_document` and `submit_proof` can use
+  only the requests whose ids they know. Removing a requester stops that spending at once.
 - **Garbage registrations.** The caller is anonymous, so the limit is global: a token bucket of 30 failed
   verifications, refilled at 5 per minute; a registration reserves a token while it is verified, a success returns it,
   a failure keeps one token per proof verified. At most 5 garbage verifications a minute get through: ≈ 7,200 a day, ≈ 1.8T cycles
   (≈ $2.5) a day with the registry's part. An attacker who keeps the bucket empty blocks registrations, but has to keep sending, and
   requests (which need no registration) are unaffected. A proof-of-work stamp would raise the attacker's cost; not done.
-- **Valid registrations are not limited.** One passport can register many leaves (each salted, so they look
-  unrelated). Each costs a registration (≈ 3 verifications) and 32 bytes of tree.
-- **Request creation** costs the registry ≈ 49M cycles and is limited per requester (120 a minute); many
-  principals can still spend cycles.
+- **Valid registrations** are limited by the requests, not by passports: one passport can register many leaves (each
+  salted, so they look unrelated), each ≈ 3 verifications and 32 bytes of tree, but only 3 per request. Anyone who
+  sees a request's id can use up its registrations with garbage, as with its 5 proofs; the requester then creates a
+  new request.
+- **Request creation** costs the registry ≈ 49M cycles and is limited per requester (120 a minute).
 - **Results** stay readable for 30 days after a request expires; then the request and its result are deleted (a few
   per `create_request`). Nullifiers are kept for ever.
 - **A failure after the verifier answered**: an exception reopens the request at once. A trap would leave it

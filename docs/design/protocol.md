@@ -151,7 +151,7 @@ from the compiled circuits. That file and `ipp_crypto` are the source of truth f
 ```
 create_request : (RequestSpec { scope : text; mask : nat8; min_age : nat8; expires_at_ns : nat64 }) -> (Result<nat64, text>)
 request_info   : (nat64) -> (opt RequestInfo) query          // the app calls it as a replicated call (certified)
-register_document : (vec Proof) -> (Result<LeafInfo { index : nat64; root : blob }, text>)
+register_document : (nat64, vec Proof) -> (Result<LeafInfo { index : nat64; root : blob }, text>)   // (request id, proofs)
 submit_proof   : (nat64, Proof) -> (Result<Verified, text>)
 result         : (nat64) -> (opt RequestResult) query
 document_tree  : () -> (TreeInfo { size : nat64; root : blob; recent_roots : vec blob }) query
@@ -160,6 +160,9 @@ csca_root      : () -> (blob) query
 csca_entries   : (nat64, nat32) -> (vec CscaEntry) query     // all trust-anchor leaves, so the phone builds its own path
 change_log     : (nat64, nat32) -> (vec LogEntry) query
 propose_update / apply_update                                   // controllers only
+requesters     : () -> (vec principal) query                    // who may create requests
+add_requester / remove_requester : (principal) -> (Result<LogEntry, text>)   // controllers only
+init argument  : record { verifier : principal; test_mode : bool; requesters : vec principal }
 Proof    = record { circuit_id : text; proof : blob; public_inputs : blob }   // public_inputs: 32-byte big-endian words
 RequestInfo = record { requester : principal; scope : text; mask : nat8; min_age : nat8; expires_at_ns : nat64;
                        nonce : blob; scope_id : blob; binding : blob; aa_challenge : blob;
@@ -170,8 +173,9 @@ Verified = record { request_id : nat64; nullifier : blob; nationality : opt text
                     expiry_checked : bool; chip_auth : ChipAuth; verified_at_ns : nat64 }
 ```
 
-- `create_request` rejects the anonymous principal. `submit_proof` and `register_document` accept it: the app calls as
-  anonymous (section 6 of the brief).
+- `create_request` rejects the anonymous principal and any principal that is not on the requester list (below).
+  `submit_proof` and `register_document` accept anonymous callers: the app calls as anonymous (section 6 of the brief).
+  What they need is a request (next points).
 - `submit_proof` marks the request `Verifying` before calling the verifier and restores it if the call fails, so two
   racing submissions can't both pass. A request is answered once; later submissions are rejected.
 - `expiry_checked` is true when the request asked for "not expired" (mask bit 4) and the proof showed it. It is never
@@ -182,8 +186,44 @@ Verified = record { request_id : nat64; nullifier : blob; nationality : opt text
   phone is about to use. The phone downloads the leaves (32 bytes each, cached incrementally) and computes its own
   path. That is fine to about 10^5 documents (3 MB); beyond that, v2 needs a better scheme.
 
+### Who may ask, and what a registration needs
+
+The operator pays for every verification, and the registry is public, so it answers only the services the operator
+lists. Without this anyone could make requests and registrations until the cycles ran out.
+
+- **Requester list.** `create_request` succeeds only for a principal on the list. The installer gives the first list
+  (`requesters` in the init argument); an empty list is a closed registry, which is the safe default for a fresh
+  install. Controllers change it with `add_requester` and `remove_requester` (the same `is_authorised` as the trust
+  anchors, so a governance canister can take it over). Each change is a change-log entry (`requester_add`,
+  `requester_remove`, the principal in the summary), and so is each principal of the init list. `requesters()` is
+  public, so a holder can see who may ask. A change that changes nothing is refused and not logged.
+- **A registration belongs to a request.** `register_document(request_id, proofs)` runs only if the request exists, is
+  `Open` (not expired, answered or failed) and its requester is still on the list. The phone knows the request id
+  (it came in the link) and registers while answering it, so honest use is unchanged.
+- **The bound: 3 registrations per request**, counted when the registry decides to verify, whether the registration
+  then succeeds or not. One document needs one. The others cover a retry: if the reply is lost, an app that keeps no
+  opening makes a new leaf and registers again; a trust-anchor change during verification also fails one. Three
+  registrations are at most about 3.5B cycles, next to the 5 verifications (about 1.4B) a request already allows
+  (`max_attempts`). A refusal that costs no verification (wrong number of proofs, a leaf already in the tree) does not
+  count. The global token bucket of failed registrations stays as the second limit.
+- **A removed requester.** Open requests of a requester that is removed stay stored and `request_info` still answers,
+  but `register_document` and `submit_proof` refuse them: removing a requester must stop the spending at once, and a
+  request could otherwise run for up to 24 hours. The answered requests and their results are untouched, and the
+  requester still reads them. Adding the principal again makes its open requests work again. (The alternative, ending
+  those requests, would need an index of requests by requester that the registry does not keep.)
+- **`inspect_message`.** An ingress call to `create_request` from a principal that is not listed, or to
+  `register_document` for a request that would refuse it, is rejected before it runs, so it costs no cycles and the
+  caller gets the reason. It is only an optimisation: the IC does not run it for calls from other canisters, and the
+  methods check the same rules. It never drops a call it could not read. `submit_proof` is not inspected.
+
 ## 9. Request delivery to the phone
 
 A QR code or link carries `ipp://request?c=<registry canister id>&r=<request id>`. The phone's own camera app
 scans it, and our app opens it as a deep link, so our app uses the camera only for MRZ (R7). A pasted or typed code
 works too.
+
+The link names a registry, and a link can come from anyone, so a build answers only the registries it was built for:
+the canister ids are a committed list in the app's source (`KnownRegistries.kt`), empty until a registry is deployed,
+and a request for any other canister is refused before the app asks anything. A debug build pointed at a local replica
+accepts the link's registry instead (app/README.md). This is the phone's side of "who may ask"; the registry's list
+is the other.

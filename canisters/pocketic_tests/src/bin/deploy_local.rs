@@ -2,10 +2,11 @@
 //! Run by canisters/scripts/deploy-local.sh, which prepares the arguments. Keeps running until Ctrl-C or stdin
 //! closes; the instance goes away with it.
 //!
-//!   deploy_local <verifier.wasm> <registry.wasm> <vk dir> <csca proposal> <controller SPKI DER> <out.json>
+//!   deploy_local <verifier.wasm> <registry.wasm> <vk dir> <csca proposal> <controller SPKI DER> <out.json> <requesters>
 //!
 //! <csca proposal> is one proposal file, or a directory of tools/csca-update's parts (proposal-*.json), applied in
-//! name order.
+//! name order. <requesters> are the principals (text, separated by commas or spaces) allowed to create requests; the empty
+//! string means nobody can, as on any registry installed without a list.
 //!
 //! The controller is a throwaway Ed25519 identity made by the script in the build folder (its principal is
 //! derived from the public key); PocketIC's management API does not check signatures, the PEM is there so that
@@ -33,10 +34,15 @@ fn call<A: candid::utils::ArgumentEncoder, R: CandidType + for<'de> Deserialize<
 
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
-    let [verifier_wasm, registry_wasm, vk_dir, proposal, controller_der, out] = &a[..] else {
-        eprintln!("usage: deploy_local <verifier.wasm> <registry.wasm> <vk dir> <csca proposal> <controller DER> <out.json>");
+    let [verifier_wasm, registry_wasm, vk_dir, proposal, controller_der, out, requesters] = &a[..] else {
+        eprintln!("usage: deploy_local <verifier.wasm> <registry.wasm> <vk dir> <csca proposal> <controller DER> <out.json> <requesters>");
         std::process::exit(2);
     };
+    let requesters: Vec<Principal> = requesters
+        .split([',', ' '])
+        .filter(|t| !t.is_empty())
+        .map(|t| Principal::from_text(t).unwrap_or_else(|e| panic!("requester {t}: {e}")))
+        .collect();
     let der = std::fs::read(controller_der).expect("controller public key (DER)");
     let mut p = Sha224::digest(&der).to_vec();
     p.push(0x02); // self-authenticating principal
@@ -61,7 +67,7 @@ fn main() {
         id
     };
     let verifier = install(&pic, verifier_wasm, encode_args(()).unwrap());
-    let registry = install(&pic, registry_wasm, encode_one(InitArgs { verifier, test_mode: true }).unwrap());
+    let registry = install(&pic, registry_wasm, encode_one(InitArgs { verifier, test_mode: true, requesters: requesters.clone() }).unwrap());
     let r: Result<(), String> = call(&pic, verifier, controller, "set_clients", (vec![registry],));
     r.unwrap();
     let mut keys = vec![];
@@ -108,6 +114,7 @@ fn main() {
         "controller": controller.to_text(),
         "root_key": pic.root_key().map(|k| ipp_pocketic_tests::registry::hexs(&k)),
         "test_mode": true,
+        "requesters": requesters.iter().map(|p| p.to_text()).collect::<Vec<_>>(),
         "verification_keys": keys,
         "csca_root": ipp_pocketic_tests::registry::hexs(&csca_root),
         "csca_proposals": files.iter().map(|f| f.display().to_string()).collect::<Vec<_>>(),
@@ -116,6 +123,9 @@ fn main() {
     std::fs::write(out, serde_json::to_string_pretty(&info).unwrap() + "\n").unwrap();
     println!("{}", serde_json::to_string_pretty(&info).unwrap());
     println!("TEST MODE: results carry environment \"test\". Trust anchors: {proposal}.");
+    if requesters.is_empty() {
+        println!("No requester is allowed: nobody can create requests yet. Pass IPP_REQUESTERS=<principal>,... or call add_requester as the controller.");
+    }
     println!("Running. Ctrl-C (or close stdin) to stop; the local IC goes away with this process.");
     // The PocketIC server shuts down 60 s after its last operation (its --ttl; an idle local IC was gone after 150 s),
     // so ask it the time every 20 s while waiting for stdin to close (or forever with IPP_LOCAL_FOREVER).

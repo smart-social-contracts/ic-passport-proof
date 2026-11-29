@@ -20,6 +20,7 @@ import android.text.InputType
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager
+import org.smartsocialcontracts.passportproof.core.RegistryPolicy
 import org.smartsocialcontracts.passportproof.core.chip.ActiveAuthOutcome
 import org.smartsocialcontracts.passportproof.core.chip.ChipChecks
 import org.smartsocialcontracts.passportproof.core.chip.ChipData
@@ -192,6 +193,8 @@ class MainActivity : Activity() {
     }
 
     private fun fetch(ref: RequestRef) {
+        // A link can name any canister; the app answers only the registries it was built for, before it asks anything.
+        RegistryPolicy().refusal(ref.canister, anyRegistry = config.allowLocal)?.let { return showHome(it) }
         show(ui.screen(ui.title("Request"), ui.spinner("Asking the Internet Computer. The answer is checked against the network's root key.")), back = ::showHome)
         worker.execute {
             val result = try {

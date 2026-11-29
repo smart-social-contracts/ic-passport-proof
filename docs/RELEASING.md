@@ -32,6 +32,10 @@ These are not engineering choices, and the pipeline cannot make them.
    repository has run on a phone. For the last line, the exceptions are written in
    [docs/decisions/0001-stack.md](decisions/0001-stack.md) (for instance, R5 narrowed from "AA and/or CA" to AA, which it asks
    the maintainer to accept) and in `docs/STATUS.md`.
+6. **The registry the app talks to.** The app answers only the registry canisters listed in
+   `app/core/src/main/kotlin/org/smartsocialcontracts/passportproof/core/KnownRegistries.kt`, which is empty until a
+   registry is deployed. A release built with the list empty answers no request: put the registry's canister id there
+   (and merge) before the tag, and fill the registry's requester list (canisters/README.md, "What a deployer needs").
 
 ## Make the draft
 

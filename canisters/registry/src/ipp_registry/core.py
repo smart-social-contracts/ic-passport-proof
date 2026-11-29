@@ -26,6 +26,7 @@ from .protocol import (
     binding_halves,
     named_inputs,
     nationality_text,
+    principal_text,
     query_hash,
     scope_id,
     sha256,
@@ -39,6 +40,11 @@ VERSION = "0.1.0"
 
 # Limits. Changing one is a code change, reviewed like any other.
 MAX_ATTEMPTS = 5  # verifications per request; then it is closed
+# Registrations per request, successful or not (each is up to 3 verifications, about 1B cycles). One document needs
+# one; the other two cover a retry after a lost reply or a trust-anchor change while the proofs were verified. A
+# request has one answer, so it never needs more than a few documents registered for it.
+MAX_REGISTRATIONS_PER_REQUEST = 3
+MAX_REQUESTERS = 1000  # the allowlist is read whole by the `requesters` query
 MAX_TTL_NS = 24 * 3600 * 10**9  # longest request lifetime
 RETENTION_NS = 30 * 24 * 3600 * 10**9  # requests and results are deleted this long after they expire
 MAX_SCOPE_BYTES = 256
@@ -79,7 +85,7 @@ class Maps:
     """The named maps the registry uses. Each needs get, insert, remove, contains_key, range(start, end, limit), len."""
 
     NAMES = ("config", "requests", "results", "nullifiers", "locks", "leaves", "leaf_index", "anchors",
-             "proposals", "log", "expiry", "rates", "metrics", "entries")
+             "proposals", "log", "expiry", "rates", "metrics", "entries", "requesters")
 
     def __init__(self, **maps):
         for n in self.NAMES:
@@ -101,14 +107,18 @@ class Registry:
     def set_cfg(self, key, value):
         self.m.config.insert(key, value)
 
-    def init(self, caller, verifier_text, test_mode):
+    def init(self, caller, verifier_text, test_mode, requesters=()):
+        """`requesters` are the principals allowed to create requests. None means a closed registry: nobody may ask."""
         self.set_cfg("verifier", verifier_text)
         self.set_cfg("test_mode", bool(test_mode))
-        self.log(caller, "init", "registry %s installed; verifier %s; test_mode %s" % (VERSION, verifier_text, bool(test_mode)))
+        self.log(caller, "init", "registry %s installed; verifier %s; test_mode %s; %d requesters"
+                 % (VERSION, verifier_text, bool(test_mode), len(requesters)))
+        for p in requesters:
+            self._add_requester(caller, p)
 
     def on_upgrade(self, caller):
-        self.log(caller, "upgrade", "registry upgraded to %s; %d documents, %d trust anchors kept"
-                 % (VERSION, tree.size_of(self.tree_state()), self.m.anchors.len()))
+        self.log(caller, "upgrade", "registry upgraded to %s; %d documents, %d trust anchors, %d requesters kept"
+                 % (VERSION, tree.size_of(self.tree_state()), self.m.anchors.len(), self.m.requesters.len()))
 
     @property
     def test_mode(self):
@@ -144,6 +154,42 @@ class Registry:
     def metrics(self):
         return [(k, v) for k, v in self.m.metrics.range("", None, 100)]
 
+    # ---- who may ask ------------------------------------------------------------------------------------------------
+
+    def requesters(self):
+        return [k for k, _ in self.m.requesters.range(b"", None, MAX_REQUESTERS)]
+
+    def check_requester(self, caller):
+        """Raises ApiError unless `caller` may create requests. Only reads, so inspect_message can use it too."""
+        if caller == ANONYMOUS:
+            raise ApiError("the anonymous principal cannot create requests")
+        if not self.m.requesters.contains_key(caller):
+            raise ApiError("%s is not an allowed requester of this registry; the controllers add requesters, and the "
+                           "`requesters` query lists them" % principal_text(caller))
+
+    def add_requester(self, caller, principal):
+        if not self.is_authorised(caller, "add_requester"):
+            raise ApiError("not authorised: only controllers may change the allowed requesters")
+        return self._add_requester(caller, principal)
+
+    def _add_requester(self, caller, principal):
+        if principal in (b"", ANONYMOUS):
+            raise ApiError("the anonymous principal cannot be a requester")
+        if self.m.requesters.contains_key(principal):
+            raise ApiError("%s is already an allowed requester" % principal_text(principal))
+        if self.m.requesters.len() >= MAX_REQUESTERS:
+            raise ApiError("at most %d requesters" % MAX_REQUESTERS)
+        self.m.requesters.insert(principal, True)
+        return self.log(caller, "requester_add", "requester %s added" % principal_text(principal))
+
+    def remove_requester(self, caller, principal):
+        """Open requests of a removed requester stay stored but can no longer be registered for or answered."""
+        if not self.is_authorised(caller, "remove_requester"):
+            raise ApiError("not authorised: only controllers may change the allowed requesters")
+        if self.m.requesters.remove(principal) is None:
+            raise ApiError("%s is not an allowed requester" % principal_text(principal))
+        return self.log(caller, "requester_remove", "requester %s removed" % principal_text(principal))
+
     def status(self):
         return {
             "version": VERSION,
@@ -160,8 +206,7 @@ class Registry:
 
     def begin_create_request(self, caller, spec):
         """Checks before drawing the nonce. Counts the request against the requester's rate."""
-        if caller == ANONYMOUS:
-            raise ApiError("the anonymous principal cannot create requests")
+        self.check_requester(caller)
         scope, mask, min_age, expires = spec["scope"], spec["mask"], spec["min_age"], spec["expires_at_ns"]
         sb = scope.encode("utf-8")
         if not 0 < len(sb) <= MAX_SCOPE_BYTES:
@@ -302,6 +347,7 @@ class Registry:
             raise ApiError("this request failed: %d proofs were rejected" % MAX_ATTEMPTS)
         if now > req["expires_at"]:
             raise ApiError("this request has expired")
+        self._require_allowed_requester(req)
         cid, pf, pis = proof["circuit_id"], proof["proof"], proof["public_inputs"]
         if not valid_circuit_id(cid) or not cid.startswith(REQUEST_PREFIX):
             raise ApiError("circuit_id must be a request circuit (request_...)")
@@ -451,8 +497,30 @@ class Registry:
     def registration_tokens(self):
         return self._bucket(self.env.now())[0] / _U
 
-    def begin_register(self, proofs):
-        """Every check of section 6 that needs no verifier, the global failure budget, then lock the leaf."""
+    def _require_allowed_requester(self, req):
+        # Removing a requester stops everything that spends cycles on its requests, including those already open.
+        if not self.m.requesters.contains_key(req["requester"]):
+            raise ApiError("the requester of this request is no longer allowed")
+
+    def check_registration_request(self, rid):
+        """The request a registration is for. It must be open, belong to a requester that is still allowed, and have
+        registrations left. Returns it. Only reads, so inspect_message can use it too."""
+        req = self.m.requests.get(rid) if 0 < rid < 1 << 63 else None
+        if req is None:
+            raise ApiError("unknown request")
+        status = self.status_of(req, self.env.now())
+        if status != "Open":
+            raise ApiError("this request is %s; a document can be registered only for an open request" % status)
+        self._require_allowed_requester(req)
+        if req.get("registrations", 0) >= MAX_REGISTRATIONS_PER_REQUEST:
+            raise ApiError("this request has already been used for %d registrations, the most it allows"
+                           % MAX_REGISTRATIONS_PER_REQUEST)
+        return req
+
+    def begin_register(self, rid, proofs):
+        """Every check of section 6 that needs no verifier, the global failure budget, then lock the leaf and count
+        the registration against the request."""
+        req = self.check_registration_request(rid)
         if len(proofs) != len(REGISTRATION_STEPS):
             raise ApiError("register_document takes %d proofs: reg_dsc_*, reg_sod_*, reg_dg_*" % len(REGISTRATION_STEPS))
         steps, x = [], []
@@ -492,6 +560,8 @@ class Registry:
             raise ApiError("registration is rate-limited after too many rejected proofs; retry in %d s" % wait)
         self._charge(1)  # reserved while the proofs are verified
         self.m.locks.insert(b"L" + lb, {"since": now, "token": now})
+        req["registrations"] = req.get("registrations", 0) + 1
+        self.m.requests.insert(rid, req)
         return {"steps": steps, "leaf": leaf, "csca_root": u256be(dsc["csca_root"]), "token": now}
 
     def abort_register(self, t):
