@@ -4,6 +4,8 @@ import pytest
 import noir
 from ipp_crypto import document
 from synthetic_passport import circuit_inputs, ec
+from synthetic_passport.passport import Passport
+from synthetic_passport.profiles import Profile
 
 PROFILES = ["rsa_aa", "ecdsa_noaa"]
 
@@ -33,6 +35,23 @@ def test_a_csca_listed_for_another_state_is_refused(scenario):
     inputs["country"] = "FRA"
     with pytest.raises(noir.CircuitRejected, match="The CSCA is not under the trust-anchor root"):
         noir.execute(circuit_id, inputs)
+
+
+def test_a_csca_with_another_public_exponent_is_refused(scenario):
+    # The trust-anchor leaf holds a CSCA's modulus, not its exponent. While the exponent was an input, this
+    # certificate registered under e = 7 with the leaf of the same modulus; now the circuit computes with 65537.
+    holder = scenario.passports["rsa_aa"].profile.holder
+    name = "CSCA with e = 7"
+    profile = Profile(name, name, ("rsa", 4096), "sha256", ("ec", ec.P256), "sha256", None, holder, csca_exponent=7)
+    passport = Passport(profile)
+    csca = passport.csca_key
+    opened = pow(int.from_bytes(passport.dsc.signature, "big"), 7, csca.n).to_bytes(512, "big")
+    assert csca.e == 7 and opened.startswith(b"\x00\x01\xff"), "the certificate is validly signed under e = 7"
+
+    inputs = circuit_inputs.reg_dsc(passport, [circuit_inputs.csca_leaf(passport)], 0, 1)
+    assert "exponent" not in inputs
+    with pytest.raises(noir.CircuitRejected, match="Failed constraint"):
+        noir.execute("reg_dsc_rsa4096_sha256", inputs)
 
 
 @pytest.mark.parametrize("profile, message", [("rsa_aa", "Failed constraint"), ("ecdsa_noaa", "ECDSA signature")])

@@ -16,8 +16,9 @@ Derived from the reused ZKPassport code (circuits/vendor/zkpassport/lib/commitme
 - `public_key` is the key the circuits verify the DSC signature with:
   RSA: the modulus, big-endian, in exactly key-size bytes (512 for RSA-4096);
   ECDSA: X || Y, each big-endian and left-padded to the curve's field size (48 + 48 bytes for P-384).
-  The RSA public exponent is not part of the leaf (as upstream): the prover supplies it, and a wrong one fails
-  the signature check.
+  The RSA public exponent is not part of the leaf (as upstream), so a leaf cannot hold a prover to the exponent
+  of its certificate. Every RSA `reg_dsc_*` circuit fixes the exponent at 65537 instead: an RSA CSCA with another
+  exponent cannot be a trust anchor.
 """
 import hashlib
 
