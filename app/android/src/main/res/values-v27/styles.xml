@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 8.1 and later can also draw dark icons on a light navigation bar. -->
+<resources>
+    <style name="Theme.App" parent="Theme.App.Common">
+        <item name="android:windowLightNavigationBar">@bool/dark_icons_on_bars</item>
+    </style>
+</resources>
