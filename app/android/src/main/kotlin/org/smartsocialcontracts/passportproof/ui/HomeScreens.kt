@@ -11,6 +11,8 @@ class HomeActions(
     /** The link the user typed or pasted. */
     val open: (String) -> Unit,
     val documents: () -> Unit,
+    /** Read a passport to add it to My documents, without a request. */
+    val addDocument: () -> Unit,
     val history: () -> Unit,
     val about: () -> Unit,
 )
@@ -36,6 +38,9 @@ fun homeScreen(ui: Ui, typed: String, problem: Failure?, remark: String?, docume
         ui.divider(top = Ui.GAP_SECTION),
         ui.link(ui.text(R.string.home_documents), if (documents > 0) documents.toString() else "", actions.documents),
         ui.divider(),
+        // With nothing in the list yet, the way to put the first passport into it is on the home screen too.
+        if (documents == 0) ui.link(ui.text(R.string.documents_add), onClick = actions.addDocument) else null,
+        if (documents == 0) ui.divider() else null,
         ui.link(ui.text(R.string.home_history), ui.text(if (historyOn) R.string.on else R.string.off), actions.history),
         ui.divider(),
         ui.link(ui.text(R.string.home_about), onClick = actions.about),

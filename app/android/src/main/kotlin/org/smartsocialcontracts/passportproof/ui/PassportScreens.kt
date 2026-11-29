@@ -40,10 +40,11 @@ class MrzScreen(val view: View, private val ui: Ui, private val problems: Linear
 
 /**
  * The details that open the chip, typed as three fields or as the zone's lines. [fromCamera] is what the camera read,
- * for the user to compare; [chosen] the remembered document the user picked, whose expiry date is filled in.
+ * for the user to compare; [chosen] the remembered document the user picked, whose expiry date is filled in. [title]
+ * says what the passport is read for.
  */
-fun mrzScreen(ui: Ui, zoneMode: Boolean, problem: String?, fromCamera: MrzKey?, chosen: RememberedDocument?, actions: MrzActions): MrzScreen {
-    val content = mutableListOf<View>(ui.title(ui.text(R.string.mrz_title)), ui.lead(ui.text(R.string.mrz_lead)))
+fun mrzScreen(ui: Ui, title: String, zoneMode: Boolean, problem: String?, fromCamera: MrzKey?, chosen: RememberedDocument?, actions: MrzActions): MrzScreen {
+    val content = mutableListOf<View>(ui.title(title), ui.lead(ui.text(R.string.mrz_lead)))
     chosen?.let { content.add(ui.remark(ui.text(R.string.mrz_chosen, it.nickname.ifEmpty { ui.text(R.string.document_unnamed) }))) }
     if (fromCamera != null) content.add(ui.remark(ui.text(R.string.mrz_from_camera)))
     val problems = ui.column()
@@ -81,7 +82,7 @@ fun mrzScreen(ui: Ui, zoneMode: Boolean, problem: String?, fromCamera: MrzKey?, 
     }
     content.add(ui.textButton(ui.text(if (zoneMode) R.string.mrz_use_fields else R.string.mrz_use_zone), actions.otherWay))
     val buttons = listOf(ui.primaryButton(ui.text(R.string.continue_)) { actions.next(read) }, ui.textButton(ui.text(R.string.cancel), actions.cancel))
-    return MrzScreen(ui.screen(ui.text(R.string.mrz_title), actions.back, content, buttons), ui, problems)
+    return MrzScreen(ui.screen(title, actions.back, content, buttons), ui, problems)
 }
 
 /** A value and, narrower beside it, its optional check digit. With large text the two go under each other, so that both stay readable. */

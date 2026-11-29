@@ -262,13 +262,18 @@
 
     <!-- My documents -->
     <string name="documents_lead">Documenti che hai scelto di ricordare. Restano solo su questo telefono, cifrati dietro il blocco schermo.</string>
-    <string name="documents_empty">Nessun documento è ricordato. Puoi ricordarne uno quando rispondi a una richiesta.</string>
+    <string name="documents_empty">Nessun documento è ricordato. Aggiungi un passaporto qui, o ricordane uno quando rispondi a una richiesta.</string>
     <string name="documents_unlock">Sblocca i miei documenti</string>
     <string name="documents_unlock_text">Conferma il blocco schermo per aprire i documenti ricordati su questo telefono.</string>
     <string name="documents_locked">I miei documenti sono rimasti bloccati.</string>
     <string name="documents_no_lock">Imposta un blocco schermo su questo telefono per usare i miei documenti.</string>
     <string name="documents_first_version_deleted">Il documento ricordato da una versione precedente dell\'app è stato eliminato. Per ricordare un documento ora serve un blocco schermo su questo telefono.</string>
     <string name="documents_unreadable">Alcuni documenti ricordati non si possono più aprire, perché il blocco schermo di questo telefono è stato rimosso o cambiato. Si possono solo eliminare.</string>
+    <string name="documents_add">Aggiungi un passaporto</string>
+    <string name="add_save">Aggiungi ai miei documenti</string>
+    <string name="add_later">Verrà registrato la prima volta che rispondi a una richiesta con questo passaporto. Ora non viene inviato nulla.</string>
+    <string name="add_kept">Restano solo su questo telefono, cifrati dietro il blocco schermo: un soprannome, il paese, la data di scadenza e gli ultimi tre caratteri del numero. Non il tuo nome, a meno che tu non lo attivi.</string>
+    <string name="add_already">Questo passaporto è già nei miei documenti: «%s».</string>
     <string name="documents_which">Quale documento?</string>
     <string name="document_unnamed">Documento</string>
     <string name="document_number_ends">Numero che termina con %s</string>

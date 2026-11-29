@@ -50,6 +50,8 @@ private fun historyCard(ui: Ui, words: Words, entry: HistoryEntry, onDelete: (Hi
 }
 
 class DocumentActions(
+    /** Read a passport to add it. Null on a phone without a screen lock, where nothing can be kept. */
+    val add: (() -> Unit)?,
     val showName: (RememberedDocument, Boolean) -> Unit,
     val rename: (RememberedDocument) -> Unit,
     val delete: (RememberedDocument) -> Unit,
@@ -68,7 +70,7 @@ fun documentsScreen(ui: Ui, words: Words, documents: List<RememberedDocument>, u
     val content = mutableListOf<View>(ui.title(ui.text(R.string.home_documents)), ui.lead(ui.text(R.string.documents_lead)))
     if (!usable) content.add(ui.alert(ui.text(R.string.documents_no_lock)))
     if (kept > documents.size) content.add(ui.alert(ui.text(R.string.documents_unreadable)))
-    if (kept == 0) content.add(ui.note(ui.text(R.string.documents_empty)))
+    if (kept == 0 && usable) content.add(ui.note(ui.text(R.string.documents_empty)))
     documents.forEach { document ->
         val name = nameOf(ui, document)
         val line = listOfNotNull(
@@ -82,8 +84,34 @@ fun documentsScreen(ui: Ui, words: Words, documents: List<RememberedDocument>, u
         )
         content.add(ui.card(summary(ui, words, document), *line.toTypedArray()))
     }
-    val buttons = if (kept == 0) emptyList() else listOf(ui.secondaryButton(ui.text(R.string.delete_all), actions.deleteAll))
+    val buttons = listOfNotNull(
+        actions.add?.let { ui.primaryButton(ui.text(R.string.documents_add), it) },
+        if (kept == 0) null else ui.secondaryButton(ui.text(R.string.delete_all), actions.deleteAll),
+    )
     return ui.screen(ui.text(R.string.home_documents), actions.back, content, buttons)
+}
+
+/**
+ * A passport was read to be added to My documents, without a request: ask for a nickname and whether to show the
+ * name, and say that nothing is sent now. [known] is the nickname under which this passport is in the list already;
+ * [problem] is why it could not be added.
+ */
+fun addDocumentScreen(ui: Ui, known: String?, problem: String?, onAdd: (Remember) -> Unit, onCancel: () -> Unit): View {
+    val content = mutableListOf<View>(ui.title(ui.text(R.string.documents_add)), ui.body(ui.text(R.string.prove_read)))
+    problem?.let { content.add(ui.alert(it)) }
+    if (known != null) {
+        content.add(ui.remark(ui.text(R.string.add_already, known)))
+        return ui.screen(ui.text(R.string.documents_add), onCancel, content, listOf(ui.primaryButton(ui.text(R.string.home_documents), onCancel)))
+    }
+    val nickname = ui.field(ui.text(R.string.document_nickname), ui.text(R.string.document_nickname_hint))
+    val showName = ui.switch(ui.text(R.string.document_show_name), checked = false) {}
+    content.add(ui.card(nickname.view, showName, ui.note(ui.text(R.string.add_kept))))
+    content.add(ui.body(ui.text(R.string.add_later)))
+    val buttons = listOf(
+        ui.primaryButton(ui.text(R.string.add_save)) { onAdd(Remember(nickname.input.text.toString().trim(), showName.isChecked)) },
+        ui.textButton(ui.text(R.string.cancel), onCancel),
+    )
+    return ui.screen(ui.text(R.string.documents_add), onCancel, content, buttons)
 }
 
 /** Which remembered document the user is about to read: tapping one chooses it. */

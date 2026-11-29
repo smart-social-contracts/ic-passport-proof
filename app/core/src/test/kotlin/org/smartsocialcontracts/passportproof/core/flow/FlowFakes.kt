@@ -36,20 +36,24 @@ class FakeRegistry(override val canister: Principal = Principal.fromText("ryjl3-
     /** Runs while a registration is being handled: other people register at the same time. */
     var duringRegistration: () -> Unit = {}
     val submitted = mutableListOf<Pair<Long, ProofData>>()
+    /** How often the registry was asked or told anything at all. */
+    var calls = 0
 
-    override fun requestInfo(requestId: Long): RequestInfo? = null
+    override fun requestInfo(requestId: Long): RequestInfo? = null.also { calls++ }
 
     override fun documentTree(): TreeInfo {
+        calls++
         val root = MerkleTree.root(leaves, MerkleTree.DOCUMENT_TREE_DEPTH)
         return TreeInfo(leaves.size.toLong(), Protocol.u256be(root), if (staleRoots) emptyList() else listOf(Protocol.u256be(root)))
     }
 
     override fun leaves(from: Long, limit: Int): List<ByteArray> =
-        leaves.drop(from.toInt()).take(limit).map(Protocol::u256be)
+        leaves.drop(from.toInt()).take(limit).map(Protocol::u256be).also { calls++ }
 
-    override fun cscaEntries(from: Long, limit: Int): List<CscaEntry> = emptyList()
+    override fun cscaEntries(from: Long, limit: Int): List<CscaEntry> = emptyList<CscaEntry>().also { calls++ }
 
     override fun registerDocument(requestId: Long, proofs: List<ProofData>): LeafInfo {
+        calls++
         registered.add(proofs)
         registeredFor.add(requestId)
         leaves.add(PublicInputs.parse(proofs.last().circuitId, proofs.last().publicInputs).getValue("leaf"))
@@ -58,6 +62,7 @@ class FakeRegistry(override val canister: Principal = Principal.fromText("ryjl3-
     }
 
     override fun submitProof(requestId: Long, proof: ProofData): Verified {
+        calls++
         submitted.add(requestId to proof)
         return Verified(requestId, ByteArray(32), "UTO", 18, true, ChipAuth.AA_FRESH, 1L, "production")
     }

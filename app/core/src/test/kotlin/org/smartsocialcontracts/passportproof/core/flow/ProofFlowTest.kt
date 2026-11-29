@@ -8,6 +8,7 @@ import org.smartsocialcontracts.passportproof.core.chip.ActiveAuthOutcome
 import org.smartsocialcontracts.passportproof.core.chip.ChipData
 import org.smartsocialcontracts.passportproof.core.chip.ReplayChipReader
 import org.smartsocialcontracts.passportproof.core.chip.ToolPassport
+import org.smartsocialcontracts.passportproof.core.documents.Documents
 import org.smartsocialcontracts.passportproof.core.protocol.Protocol
 import org.smartsocialcontracts.passportproof.core.protocol.RequestInfo
 import org.smartsocialcontracts.passportproof.core.prover.ProverException
@@ -80,6 +81,34 @@ class ProofFlowTest {
         assertEquals("only the request proof", listOf("request_aa_rsa"), prover.proved)
         assertEquals(1, registry.registered.size)
         assertTrue("the plan lists no registration", FlowEvent.Plan(emptyList(), "request_aa_rsa") in events)
+    }
+
+    @Test
+    fun aPassportAddedWithoutARequestIsRegisteredByTheFirstRequestAndSkippedByTheNext() {
+        // "Add a passport" in My documents: the passport is read and kept. There is no request, so the chip is not
+        // challenged, and nothing is registered: the registry takes a registration only for a request.
+        val registry = FakeRegistry()
+        val storage = MemoryDocumentStorage()
+        val documents = Documents(storage, MemoryFirstVersion())
+        documents.remember(DocumentOpening.from(chip(challengeOf = null)), "Mine", showName = false)
+        assertEquals("the record is kept", 1, storage.records.size)
+        assertEquals("adding asks and tells the registry nothing", 0, registry.calls)
+
+        // The first request answered with it registers it, for that request.
+        val first = chip()
+        val prover = FakeProver()
+        flow(registry, prover).run(request, first, documents.find(first)!!.opening(first), noEvents)
+        assertEquals(listOf(7L), registry.registeredFor)
+        assertEquals("three registration proofs and the request's", 4, prover.proved.size)
+
+        // The next request finds it registered.
+        val next = TestRequests.build(requestId = 8)
+        val second = chip(challengeOf = Protocol.aaChallenge(next.binding))
+        val again = FakeProver()
+        flow(registry, again).run(next, second, documents.find(second)!!.opening(second), noEvents)
+        assertEquals("only the request proof", listOf("request_aa_rsa"), again.proved)
+        assertEquals("still registered once", 1, registry.registered.size)
+        assertEquals(2, registry.submitted.size)
     }
 
     @Test

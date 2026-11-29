@@ -83,7 +83,7 @@ class ScreensTest {
     fun deleteAllIsOfferedWheneverAnythingIsKeptEvenIfNothingCanBeShown() {
         val ui = Ui(paparazzi.context)
         var deleted = false
-        val actions = DocumentActions({ _, _ -> }, {}, {}, deleteAll = { deleted = true }, back = {})
+        val actions = DocumentActions(add = null, showName = { _, _ -> }, rename = {}, delete = {}, deleteAll = { deleted = true }, back = {})
         fun deleteAll(kept: Int) = buttons(documentsScreen(ui, Words(paparazzi.context), emptyList(), usable = false, kept = kept, actions = actions))
             .singleOrNull { it.text == ui.text(R.string.delete_all) }
 

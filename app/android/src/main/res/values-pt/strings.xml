@@ -262,13 +262,18 @@
 
     <!-- My documents -->
     <string name="documents_lead">Documentos que você escolheu guardar. Ficam só neste telefone, criptografados e protegidos pelo seu bloqueio de tela.</string>
-    <string name="documents_empty">Nenhum documento guardado. Você pode guardar um ao responder a um pedido.</string>
+    <string name="documents_empty">Nenhum documento guardado. Adicione um passaporte aqui, ou guarde um ao responder a um pedido.</string>
     <string name="documents_unlock">Desbloquear Meus documentos</string>
     <string name="documents_unlock_text">Confirme o seu bloqueio de tela para abrir os documentos guardados neste telefone.</string>
     <string name="documents_locked">Meus documentos continuaram bloqueados.</string>
     <string name="documents_no_lock">Defina um bloqueio de tela neste telefone para usar Meus documentos.</string>
     <string name="documents_first_version_deleted">O documento guardado por uma versão anterior do app foi excluído. Guardar um documento agora exige um bloqueio de tela neste telefone.</string>
     <string name="documents_unreadable">Alguns documentos guardados não podem mais ser abertos, porque o bloqueio de tela deste telefone foi removido ou alterado. Só é possível excluí-los.</string>
+    <string name="documents_add">Adicionar um passaporte</string>
+    <string name="add_save">Adicionar a Meus documentos</string>
+    <string name="add_later">Ele será registrado na primeira vez que você responder a um pedido com ele. Nada é enviado agora.</string>
+    <string name="add_kept">Só isto fica neste telefone, criptografado e protegido pelo seu bloqueio de tela: um apelido, o país, a data de validade e os três últimos caracteres do número. Seu nome não, a menos que você ative.</string>
+    <string name="add_already">Este passaporte já está em Meus documentos: “%s”.</string>
     <string name="documents_which">Qual documento?</string>
     <string name="document_unnamed">Documento</string>
     <string name="document_number_ends">Número terminado em %s</string>

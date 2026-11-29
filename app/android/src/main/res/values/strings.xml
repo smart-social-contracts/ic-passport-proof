@@ -270,13 +270,18 @@
 
     <!-- My documents -->
     <string name="documents_lead">Documents you chose to remember. Kept only on this phone, encrypted behind your screen lock.</string>
-    <string name="documents_empty">No document is remembered. You can remember one when you answer a request.</string>
+    <string name="documents_empty">No document is remembered. Add a passport here, or remember one when you answer a request.</string>
     <string name="documents_unlock">Unlock My documents</string>
     <string name="documents_unlock_text">Confirm your screen lock to open the documents remembered on this phone.</string>
     <string name="documents_locked">My documents stayed locked.</string>
     <string name="documents_no_lock">Set a screen lock on this phone to use My documents.</string>
     <string name="documents_first_version_deleted">The document an earlier version of the app remembered was deleted. Remembering a document now needs a screen lock on this phone.</string>
     <string name="documents_unreadable">Some remembered documents can no longer be opened, because the screen lock of this phone was removed or changed. They can only be deleted.</string>
+    <string name="documents_add">Add a passport</string>
+    <string name="add_save">Add to My documents</string>
+    <string name="add_later">It will be registered the first time you answer a request with it. Nothing is sent now.</string>
+    <string name="add_kept">Kept only on this phone, encrypted behind your screen lock: a nickname, the country, the expiry date and the last three characters of the number. Not your name, unless you turn it on.</string>
+    <string name="add_already">This passport is already in My documents: “%s”.</string>
     <string name="documents_which">Which document?</string>
     <string name="document_unnamed">Document</string>
     <string name="document_number_ends">Number ending in %s</string>

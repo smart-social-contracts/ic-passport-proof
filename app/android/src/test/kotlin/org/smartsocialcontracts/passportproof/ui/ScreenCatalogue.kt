@@ -53,10 +53,13 @@ class ScreenCatalogue(private val context: Context) {
     private val second = document("Work passport", "NLD", "X7K", showName = false, name = null)
     private val unnamed = document("", "UTO", "4B2", showName = true, name = null)
 
-    private val homeActions = HomeActions({}, {}, {}, {}, {})
+    private val homeActions = HomeActions({}, {}, {}, {}, {}, {})
     private val mrzActions = MrzActions({}, {}, {}, {}, {}, {})
     private val scanActions = ScanActions({}, {}, {}, {}, {})
-    private val documentActions = DocumentActions({ _, _ -> }, {}, {}, {}, {})
+    private val noLockActions = DocumentActions(add = null, showName = { _, _ -> }, rename = {}, delete = {}, deleteAll = {}, back = {})
+    private val addActions = MrzActions({}, {}, {}, choose = null, cancel = {}, back = {})
+    private val documentActions = DocumentActions(add = {}, showName = { _, _ -> }, rename = {}, delete = {}, deleteAll = {}, back = {})
+    private val detailsTitle = text(R.string.mrz_title)
     private val antenna = AntennaSpot.of(deviceWidthMm = 71, deviceHeightMm = 152, antennaXMm = 36, antennaYMm = 40)
 
     private val history = listOf(
@@ -112,6 +115,7 @@ class ScreenCatalogue(private val context: Context) {
 
     val shots: List<Shot> = listOf(
         Shot("home") { homeScreen(ui, "", null, null, documents = 2, historyOn = true, version = "0.1.0-rc.1", actions = homeActions) },
+        Shot("home-first-time") { homeScreen(ui, "", null, null, documents = 0, historyOn = false, version = "0.1.0-rc.1", actions = homeActions) },
         Shot("home-not-a-link") { homeScreen(ui, "https://example.org", Failure(text(R.string.home_not_a_link)), null, 0, false, "0.1.0-rc.1", homeActions) },
         Shot("home-refused") { homeScreen(ui, "", Failure(text(R.string.error_rejected), "Rejected (5): canister ryjl3-tyaaa-aaaaa-aaaba-cai is stopped"), null, 0, false, "0.1.0-rc.1", homeActions) },
         Shot("home-declined") { homeScreen(ui, "", null, text(R.string.home_declined), 0, false, "0.1.0-rc.1", homeActions) },
@@ -119,11 +123,11 @@ class ScreenCatalogue(private val context: Context) {
         Shot("consent") { consentScreen(ui, words, consent(Query.NATIONALITY or Query.AGE), {}, {}, {}) },
         Shot("consent-chip-needed-test-registry") { consentScreen(ui, words, consent(Query.AGE or Query.NOT_EXPIRED or Query.CHIP_AUTH, test = true), {}, {}, {}) },
         Shot("consent-nothing-asked-expired") { consentScreen(ui, words, consent(0, Blocked.EXPIRED), {}, {}, {}) },
-        Shot("passport-details") { mrzScreen(ui, zoneMode = false, problem = null, fromCamera = null, chosen = null, actions = mrzActions).view },
-        Shot("passport-details-from-camera") { mrzScreen(ui, false, null, MrzKey.fromFields("X0000000A", "900101", "350101"), null, mrzActions).view },
-        Shot("passport-details-problem") { mrzScreen(ui, false, words.of(MrzException(MrzProblem.CHECK_DIGIT, MrzField.BIRTH_DATE)), null, null, mrzActions).view },
-        Shot("passport-details-chosen-document") { mrzScreen(ui, false, null, null, second, mrzActions).view },
-        Shot("passport-details-zone") { mrzScreen(ui, zoneMode = true, problem = words.of(MrzException(MrzProblem.ZONE_SHAPE)), fromCamera = null, chosen = null, actions = mrzActions).view },
+        Shot("passport-details") { mrzScreen(ui, detailsTitle, zoneMode = false, problem = null, fromCamera = null, chosen = null, actions = mrzActions).view },
+        Shot("passport-details-from-camera") { mrzScreen(ui, detailsTitle, false, null, MrzKey.fromFields("X0000000A", "900101", "350101"), null, mrzActions).view },
+        Shot("passport-details-problem") { mrzScreen(ui, detailsTitle, false, words.of(MrzException(MrzProblem.CHECK_DIGIT, MrzField.BIRTH_DATE)), null, null, mrzActions).view },
+        Shot("passport-details-chosen-document") { mrzScreen(ui, detailsTitle, false, null, null, second, mrzActions).view },
+        Shot("passport-details-zone") { mrzScreen(ui, detailsTitle, zoneMode = true, problem = words.of(MrzException(MrzProblem.ZONE_SHAPE)), fromCamera = null, chosen = null, actions = mrzActions).view },
         Shot("camera-zone", landscape = true) { camera(FrameGuideView.ZONE, R.string.camera_zone_picture, R.string.camera_zone_hint, R.string.camera_type_instead) },
         Shot("camera-request-code", landscape = true) { camera(FrameGuideView.CODE, R.string.qr_picture, R.string.qr_hint, R.string.qr_paste_instead) },
         Shot("chip-waiting") { scanScreen(ui, ScanState.Listening, antenna = null, actions = scanActions).view },
@@ -158,8 +162,12 @@ class ScreenCatalogue(private val context: Context) {
         Shot("history") { historyScreen(ui, words, on = true, entries = history, actions = HistoryActions({}, {}, {}, {})) },
         Shot("history-off") { historyScreen(ui, words, on = false, entries = emptyList(), actions = HistoryActions({}, {}, {}, {})) },
         Shot("documents") { documentsScreen(ui, words, listOf(mine, second, unnamed), usable = true, kept = 3, actions = documentActions) },
-        Shot("documents-none-no-screen-lock") { documentsScreen(ui, words, emptyList(), usable = false, kept = 0, actions = documentActions) },
-        Shot("documents-unreadable-no-screen-lock") { documentsScreen(ui, words, emptyList(), usable = false, kept = 2, actions = documentActions) },
+        Shot("documents-none") { documentsScreen(ui, words, emptyList(), usable = true, kept = 0, actions = documentActions) },
+        Shot("documents-none-no-screen-lock") { documentsScreen(ui, words, emptyList(), usable = false, kept = 0, actions = noLockActions) },
+        Shot("documents-unreadable-no-screen-lock") { documentsScreen(ui, words, emptyList(), usable = false, kept = 2, actions = noLockActions) },
+        Shot("documents-add-details") { mrzScreen(ui, text(R.string.documents_add), zoneMode = false, problem = null, fromCamera = null, chosen = null, actions = addActions).view },
+        Shot("documents-add") { addDocumentScreen(ui, known = null, problem = null, onAdd = {}, onCancel = {}) },
+        Shot("documents-add-already-there") { addDocumentScreen(ui, known = "My passport", problem = null, onAdd = {}, onCancel = {}) },
         Shot("documents-choose") { documentPickerScreen(ui, words, listOf(mine, second), {}, {}) },
         Shot("documents-rename") { renameScreen(ui, mine, {}, {}) },
         Shot("licences") {

@@ -262,13 +262,18 @@
 
     <!-- My documents -->
     <string name="documents_lead">Documents que vous avez choisi de mémoriser. Conservés seulement sur ce téléphone, chiffrés derrière votre verrouillage d\'écran.</string>
-    <string name="documents_empty">Aucun document n\'est mémorisé. Vous pouvez en mémoriser un quand vous répondez à une demande.</string>
+    <string name="documents_empty">Aucun document n\'est mémorisé. Ajoutez un passeport ici, ou mémorisez-en un quand vous répondez à une demande.</string>
     <string name="documents_unlock">Déverrouiller Mes documents</string>
     <string name="documents_unlock_text">Confirmez votre verrouillage d\'écran pour ouvrir les documents mémorisés sur ce téléphone.</string>
     <string name="documents_locked">Mes documents sont restés verrouillés.</string>
     <string name="documents_no_lock">Définissez un verrouillage d\'écran sur ce téléphone pour utiliser Mes documents.</string>
     <string name="documents_first_version_deleted">Le document qu\'une version précédente de l\'application avait mémorisé a été supprimé. Mémoriser un document demande maintenant un verrouillage d\'écran sur ce téléphone.</string>
     <string name="documents_unreadable">Certains documents mémorisés ne peuvent plus être ouverts, car le verrouillage d\'écran de ce téléphone a été retiré ou modifié. Ils peuvent seulement être supprimés.</string>
+    <string name="documents_add">Ajouter un passeport</string>
+    <string name="add_save">Ajouter à Mes documents</string>
+    <string name="add_later">Il sera inscrit la première fois que vous répondrez à une demande avec lui. Rien n\'est envoyé maintenant.</string>
+    <string name="add_kept">Conservés seulement sur ce téléphone, chiffrés derrière votre verrouillage d\'écran : un surnom, le pays, la date d\'expiration et les trois derniers caractères du numéro. Pas votre nom, sauf si vous l\'activez.</string>
+    <string name="add_already">Ce passeport est déjà dans Mes documents : « %s ».</string>
     <string name="documents_which">Quel document ?</string>
     <string name="document_unnamed">Document</string>
     <string name="document_number_ends">Numéro se terminant par %s</string>

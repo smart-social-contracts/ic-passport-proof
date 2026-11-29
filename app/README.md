@@ -341,6 +341,15 @@ up, sealed with AES-256-GCM keys that live in the Android Keystore (`store/Keyst
   files and the key. "Delete all" is offered whenever anything is kept, also when nothing can be shown: a record whose
   key is dead can still be deleted. The photo is not read (R9): the list shows a plain figure in its place, and
   `RememberedDocument.photo` is always empty until a later change reads DG2.
+- **Add a passport** (the maintainer's decision of 29 Nov 2026) puts a passport in the list without a request: from My
+  documents, and from the home screen while the list is empty. It is the same path as in a request (the details typed
+  or read by the camera, the chip read with the same guidance, the same checks of what was read), then a nickname and
+  the "Show name" switch. There is no request, so the chip is not asked to sign anything, and **nothing is sent and
+  nothing is registered**: the registry takes a registration only for an open request (`register_document(request_id,
+  proofs)`). The phone keeps the same record as above, with a salt it drew and the private nullifier worked out from
+  the document, and the first request answered with that passport registers it; later ones skip registration. The
+  screen says so: "It will be registered the first time you answer a request with it. Nothing is sent now." A passport
+  that is in the list already is not added twice.
 - The key of My documents works only for 30 seconds after the user confirmed the phone's screen lock or fingerprint
   (`setUserAuthenticationRequired`). The app asks with the system's own confirm screen
   (`KeyguardManager.createConfirmDeviceCredentialIntent`, `store/DeviceAuth`) whenever the list is opened, and again if
@@ -372,8 +381,13 @@ up, sealed with AES-256-GCM keys that live in the Android Keystore (`store/Keyst
 two sealed files of `FirstVersionOpening` are as the platform documents them and are untested. Unit tested with the
 storage replaced (`DocumentsTest`, `HistoryTest`): the records, the list's rules, and what happens to the first
 version's document (moved when the list is unlocked, kept if the list cannot be written, deleted when it cannot be
-opened or the phone has no screen lock). `MainActivity` only calls these at the right moments; those calls are not
-tested.
+opened or the phone has no screen lock). A passport added without a request is tested through the same parts
+(`ProofFlowTest`): the record is kept and the registry is neither asked nor told anything, the first request answered
+with it registers it for that request, and the next one sends only the request's proof. Adding uses
+`DocumentOpening.from` and `Documents.remember` only, and neither has a way to the network. `MainActivity` only calls
+these at the right moments; those calls are not tested. Adding a passport checks what the chip gave (`ChipChecks`) but
+not whether a circuit covers the document: that needs the registry's list of country keys, so it is known at the
+first request.
 
 ## The screens (`android/.../ui`)
 

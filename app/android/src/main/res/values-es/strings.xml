@@ -262,13 +262,18 @@
 
     <!-- My documents -->
     <string name="documents_lead">Documentos que elegiste recordar. Se guardan solo en este teléfono, cifrados tras tu bloqueo de pantalla.</string>
-    <string name="documents_empty">No se recuerda ningún documento. Puedes recordar uno cuando respondas a una solicitud.</string>
+    <string name="documents_empty">No se recuerda ningún documento. Añade un pasaporte aquí, o recuerda uno cuando respondas a una solicitud.</string>
     <string name="documents_unlock">Desbloquear Mis documentos</string>
     <string name="documents_unlock_text">Confirma tu bloqueo de pantalla para abrir los documentos recordados en este teléfono.</string>
     <string name="documents_locked">Mis documentos siguieron bloqueados.</string>
     <string name="documents_no_lock">Configura un bloqueo de pantalla en este teléfono para usar Mis documentos.</string>
     <string name="documents_first_version_deleted">Se eliminó el documento que recordaba una versión anterior de la app. Recordar un documento ahora requiere un bloqueo de pantalla en este teléfono.</string>
     <string name="documents_unreadable">Algunos documentos recordados ya no se pueden abrir, porque se quitó o se cambió el bloqueo de pantalla de este teléfono. Solo se pueden eliminar.</string>
+    <string name="documents_add">Añadir un pasaporte</string>
+    <string name="add_save">Añadir a Mis documentos</string>
+    <string name="add_later">Se registrará la primera vez que respondas a una solicitud con él. Ahora no se envía nada.</string>
+    <string name="add_kept">Se guarda solo en este teléfono, cifrado tras tu bloqueo de pantalla: un apodo, el país, la fecha de caducidad y los tres últimos caracteres del número. No tu nombre, salvo que lo actives.</string>
+    <string name="add_already">Este pasaporte ya está en Mis documentos: «%s».</string>
     <string name="documents_which">¿Qué documento?</string>
     <string name="document_unnamed">Documento</string>
     <string name="document_number_ends">Número que termina en %s</string>

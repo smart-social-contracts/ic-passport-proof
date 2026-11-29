@@ -262,13 +262,18 @@
 
     <!-- My documents -->
     <string name="documents_lead">Dokumente, die Sie zum Merken gewählt haben. Nur auf diesem Smartphone gespeichert, verschlüsselt hinter Ihrer Bildschirmsperre.</string>
-    <string name="documents_empty">Es ist kein Dokument gemerkt. Beim Beantworten einer Anfrage können Sie eines merken.</string>
+    <string name="documents_empty">Es ist kein Dokument gemerkt. Fügen Sie hier einen Reisepass hinzu, oder merken Sie einen beim Beantworten einer Anfrage.</string>
     <string name="documents_unlock">Meine Dokumente entsperren</string>
     <string name="documents_unlock_text">Bestätigen Sie Ihre Bildschirmsperre, um die auf diesem Smartphone gemerkten Dokumente zu öffnen.</string>
     <string name="documents_locked">Meine Dokumente blieben gesperrt.</string>
     <string name="documents_no_lock">Richten Sie auf diesem Smartphone eine Bildschirmsperre ein, um Meine Dokumente zu nutzen.</string>
     <string name="documents_first_version_deleted">Das Dokument, das sich eine frühere Version der App gemerkt hatte, wurde gelöscht. Um sich ein Dokument zu merken, braucht die App jetzt eine Bildschirmsperre auf diesem Smartphone.</string>
     <string name="documents_unreadable">Einige gemerkte Dokumente lassen sich nicht mehr öffnen, weil die Bildschirmsperre dieses Smartphones entfernt oder geändert wurde. Sie können nur noch gelöscht werden.</string>
+    <string name="documents_add">Reisepass hinzufügen</string>
+    <string name="add_save">Zu Meine Dokumente hinzufügen</string>
+    <string name="add_later">Er wird registriert, wenn Sie zum ersten Mal eine Anfrage damit beantworten. Jetzt wird nichts gesendet.</string>
+    <string name="add_kept">Nur auf diesem Smartphone gespeichert, verschlüsselt hinter Ihrer Bildschirmsperre: ein Spitzname, das Land, das Ablaufdatum und die letzten drei Zeichen der Nummer. Nicht Ihr Name, außer Sie schalten es ein.</string>
+    <string name="add_already">Dieser Reisepass ist schon in Meine Dokumente: „%s“.</string>
     <string name="documents_which">Welches Dokument?</string>
     <string name="document_unnamed">Dokument</string>
     <string name="document_number_ends">Nummer endet auf %s</string>

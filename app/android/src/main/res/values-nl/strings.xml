@@ -262,13 +262,18 @@
 
     <!-- My documents -->
     <string name="documents_lead">Documenten die je hebt laten onthouden. Alleen op deze telefoon bewaard, versleuteld achter je schermvergrendeling.</string>
-    <string name="documents_empty">Er wordt geen document onthouden. Je kunt er een laten onthouden als je een verzoek beantwoordt.</string>
+    <string name="documents_empty">Er wordt geen document onthouden. Voeg hier een paspoort toe, of laat er een onthouden als je een verzoek beantwoordt.</string>
     <string name="documents_unlock">Mijn documenten ontgrendelen</string>
     <string name="documents_unlock_text">Bevestig je schermvergrendeling om de documenten te openen die op deze telefoon zijn onthouden.</string>
     <string name="documents_locked">Mijn documenten bleef vergrendeld.</string>
     <string name="documents_no_lock">Stel een schermvergrendeling in op deze telefoon om Mijn documenten te gebruiken.</string>
     <string name="documents_first_version_deleted">Het document dat een eerdere versie van de app had onthouden, is verwijderd. Om een document te onthouden is nu een schermvergrendeling op deze telefoon nodig.</string>
     <string name="documents_unreadable">Sommige onthouden documenten kunnen niet meer worden geopend, omdat de schermvergrendeling van deze telefoon is verwijderd of gewijzigd. Je kunt ze alleen nog verwijderen.</string>
+    <string name="documents_add">Paspoort toevoegen</string>
+    <string name="add_save">Toevoegen aan Mijn documenten</string>
+    <string name="add_later">Het wordt geregistreerd de eerste keer dat je er een verzoek mee beantwoordt. Nu wordt er niets verstuurd.</string>
+    <string name="add_kept">Alleen op deze telefoon bewaard, versleuteld achter je schermvergrendeling: een bijnaam, het land, de vervaldatum en de laatste drie tekens van het nummer. Je naam niet, tenzij je dat aanzet.</string>
+    <string name="add_already">Dit paspoort staat al in Mijn documenten: “%s”.</string>
     <string name="documents_which">Welk document?</string>
     <string name="document_unnamed">Document</string>
     <string name="document_number_ends">Nummer eindigend op %s</string>
