@@ -1,0 +1,146 @@
+[
+ {
+  "diagnostic": "bug: Brillig function call isn't properly covered by a manual constraint",
+  "at": "bin/reg_dg_sha256/src/main.nr:27:18",
+  "code": "unsafe { utils::unsafe_get_asn1_element_length(signed_attributes) };",
+  "verdict": "False positive (circuit review of 29 Nov 2026). The length is not established here: comm_2, a public input, commits to the signed attributes together with this length as reg_sod_* signed them, and commit_to_leaf asserts that commitment.",
+  "circuits": [
+   "reg_dg_sha256"
+  ]
+ },
+ {
+  "diagnostic": "bug: Brillig function call isn't properly covered by a manual constraint",
+  "at": "github.com/noir-lang/sha256/v0.3.0/src/sha256.nr:167:18",
+  "code": "unsafe { build_msg_block_helper(msg, message_size, msg_start) };",
+  "verdict": "False positive (circuit review of 29 Nov 2026). build_msg_block rebuilds every word of the block from the message bytes and asserts it equal to the hint.",
+  "circuits": [
+   "request_aa_rsa"
+  ]
+ },
+ {
+  "diagnostic": "bug: Brillig function call isn't properly covered by a manual constraint",
+  "at": "github.com/noir-lang/sha256/v0.3.0/src/sha256.nr:207:29",
+  "code": "let (lo, hi) = unsafe { encode_len(message_size) };",
+  "verdict": "False positive (circuit review of 29 Nov 2026). The two u32 limbs are asserted to add up to 8 * message_size.",
+  "circuits": [
+   "request_aa_rsa"
+  ]
+ },
+ {
+  "diagnostic": "bug: Brillig function call isn't properly covered by a manual constraint",
+  "at": "github.com/zac-williamson/sha1/v0.11/src/base4_decoding.nr:27:27",
+  "code": "let slices = unsafe { __split_into_base4_5bit_slices(encoded) };",
+  "verdict": "False positive (circuit review of 29 Nov 2026). The slices are asserted to add up to the input, and each one indexes a table of 1024 entries, which bounds it to 10 bits.",
+  "circuits": [
+   "request_aa_rsa"
+  ]
+ },
+ {
+  "diagnostic": "bug: Brillig function call isn't properly covered by a manual constraint",
+  "at": "github.com/zac-williamson/sha1/v0.11/src/base4_decoding.nr:50:29",
+  "code": "let slices_A = unsafe { __split_into_base4_5bit_slices(encoded_a) };",
+  "verdict": "False positive (circuit review of 29 Nov 2026). The slices are asserted to add up to the input, and each one indexes a table of 1024 entries, which bounds it to 10 bits.",
+  "circuits": [
+   "request_aa_rsa"
+  ]
+ },
+ {
+  "diagnostic": "bug: Brillig function call isn't properly covered by a manual constraint",
+  "at": "github.com/zac-williamson/sha1/v0.11/src/base4_decoding.nr:62:29",
+  "code": "let slices_B = unsafe { __split_into_base4_5bit_slices(encoded_b) };",
+  "verdict": "False positive (circuit review of 29 Nov 2026). The slices are asserted to add up to the input, and each one indexes a table of 1024 entries, which bounds it to 10 bits.",
+  "circuits": [
+   "request_aa_rsa"
+  ]
+ },
+ {
+  "diagnostic": "bug: Brillig function call isn't properly covered by a manual constraint",
+  "at": "github.com/zac-williamson/sha1/v0.11/src/base4_decoding.nr:81:27",
+  "code": "let slices = unsafe { __split_into_base4_5bit_slices(encoded) };",
+  "verdict": "False positive (circuit review of 29 Nov 2026). The slices are asserted to add up to the input, and each one indexes a table of 1024 entries, which bounds it to 10 bits.",
+  "circuits": [
+   "request_aa_rsa"
+  ]
+ },
+ {
+  "diagnostic": "bug: Brillig function call isn't properly covered by a manual constraint",
+  "at": "github.com/zac-williamson/sha1/v0.11/src/base4_encoding.nr:23:22",
+  "code": "let s = unsafe { decompose_into_8bit_chunks(input) };",
+  "verdict": "False positive (circuit review of 29 Nov 2026). The four chunks are asserted to add up to the input, and each one indexes a table of 256 entries, which bounds it to 8 bits.",
+  "circuits": [
+   "request_aa_rsa"
+  ]
+ },
+ {
+  "diagnostic": "bug: Brillig function call isn't properly covered by a manual constraint",
+  "at": "github.com/zkpassport/sha512/v0.2.0/src/encoding.nr:218:33",
+  "code": "let s: [u32; 12] = unsafe { __decompose_witness(w) };",
+  "verdict": "False positive (checked for the variants task, 29 Nov 2026). The twelve slices (1, 5, 1, 1, 8, 3, 8, 8, 8, 9, 9, 3 bits) are asserted to add up to the input with the matching weights, and each one indexes a table of exactly 2^bits entries.",
+  "circuits": [
+   "reg_dsc_p384_sha384"
+  ]
+ },
+ {
+  "diagnostic": "bug: Brillig function call isn't properly covered by a manual constraint",
+  "at": "github.com/zkpassport/sha512/v0.2.0/src/encoding.nr:319:22",
+  "code": "let s = unsafe { __decompose_e(e) };",
+  "verdict": "False positive (checked for the variants task, 29 Nov 2026). The nine slices (8, 6, 4, 6, 8, 9, 7, 8, 8 bits) are asserted to add up to the input with the matching weights, and each one indexes a table of exactly 2^bits entries.",
+  "circuits": [
+   "reg_dsc_p384_sha384"
+  ]
+ },
+ {
+  "diagnostic": "bug: Brillig function call isn't properly covered by a manual constraint",
+  "at": "github.com/zkpassport/sha512/v0.2.0/src/encoding.nr:404:22",
+  "code": "let s = unsafe { __decompose_a(a) };",
+  "verdict": "False positive (checked for the variants task, 29 Nov 2026). The nine slices (8, 8, 8, 4, 6, 5, 9, 8, 8 bits) are asserted to add up to the input with the matching weights, and each one indexes a table of exactly 2^bits entries.",
+  "circuits": [
+   "reg_dsc_p384_sha384"
+  ]
+ },
+ {
+  "diagnostic": "bug: Brillig function call isn't properly covered by a manual constraint",
+  "at": "github.com/zkpassport/sha512/v0.2.0/src/encoding.nr:497:27",
+  "code": "let slices = unsafe { __split_into_base4_5bit_slices(encoded) };",
+  "verdict": "False positive (checked for the variants task, 29 Nov 2026). The slices are asserted to add up to the input, and each one indexes a table of 1024 entries, which bounds it to 10 bits. Thirteen such slices are 130 bits, less than the field, so the sum cannot wrap.",
+  "circuits": [
+   "reg_dsc_p384_sha384"
+  ]
+ },
+ {
+  "diagnostic": "bug: Brillig function call isn't properly covered by a manual constraint",
+  "at": "github.com/zkpassport/sha512/v0.2.0/src/encoding.nr:534:31",
+  "code": "let lhs_slices = unsafe { __split_into_base4_5bit_slices(two_e_plus_g) };",
+  "verdict": "False positive (checked for the variants task, 29 Nov 2026). The slices are asserted to add up to the input, and each one indexes a table of 1024 entries, which bounds it to 10 bits. Thirteen such slices are 130 bits, less than the field, so the sum cannot wrap.",
+  "circuits": [
+   "reg_dsc_p384_sha384"
+  ]
+ },
+ {
+  "diagnostic": "bug: Brillig function call isn't properly covered by a manual constraint",
+  "at": "github.com/zkpassport/sha512/v0.2.0/src/encoding.nr:560:31",
+  "code": "let rhs_slices = unsafe { __split_into_base4_5bit_slices(e_plus_f) };",
+  "verdict": "False positive (checked for the variants task, 29 Nov 2026). The slices are asserted to add up to the input, and each one indexes a table of 1024 entries, which bounds it to 10 bits. Thirteen such slices are 130 bits, less than the field, so the sum cannot wrap.",
+  "circuits": [
+   "reg_dsc_p384_sha384"
+  ]
+ },
+ {
+  "diagnostic": "bug: Brillig function call isn't properly covered by a manual constraint",
+  "at": "github.com/zkpassport/sha512/v0.2.0/src/encoding.nr:595:27",
+  "code": "let slices = unsafe { __split_into_base4_5bit_slices(encoded) };",
+  "verdict": "False positive (checked for the variants task, 29 Nov 2026). The slices are asserted to add up to the input, and each one indexes a table of 1024 entries, which bounds it to 10 bits. Thirteen such slices are 130 bits, less than the field, so the sum cannot wrap.",
+  "circuits": [
+   "reg_dsc_p384_sha384"
+  ]
+ },
+ {
+  "diagnostic": "warning: Return variable contains a constant value",
+  "at": "bin/request_aa_rsa/src/main.nr:40:5",
+  "code": "answer(",
+  "verdict": "Intended. chip_auth is the constant 1 in this circuit; it stays a public input so that every request circuit has the same ten (protocol section 5).",
+  "circuits": [
+   "request_aa_rsa"
+  ]
+ }
+]

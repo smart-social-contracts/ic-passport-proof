@@ -47,30 +47,36 @@ pub fn verify_rsa_signature(
     assert(is_sha1 | (hash_id == 0x34), "Unsupported Active Authentication hash");
     let hash_size: u32 = if is_sha1 { SHA1_SIZE } else { SHA256_SIZE };
 
-    // M = M1 || challenge, zero-padded
+    // M = M1 || challenge, zero-padded. Every index below is inside its array whatever the key size and
+    // the hash are, also in a branch that is not taken.
     let m1_size = key.size - 1 - hash_size - trailer_size;
     let mut message: [u8; MAX_MESSAGE_SIZE] = [0; MAX_MESSAGE_SIZE];
     for i in 0..MAX_MESSAGE_SIZE {
         if i < m1_size {
             message[i] = block[1 + i];
-        } else if i < m1_size + CHALLENGE_SIZE {
-            message[i] = challenge[i - m1_size];
         }
+    }
+    for i in 0..CHALLENGE_SIZE {
+        message[m1_size + i] = challenge[i];
     }
     let message_size = m1_size + CHALLENGE_SIZE;
 
     // Both hashes are computed whatever the trailer says: a hash inside a branch costs far more gates.
+    // The digest sits at the end of 32 bytes, as it sits at the end of the block before the trailer.
     let sha1_digest = sha1::sha1_var(BoundedVec::from_parts(message, message_size));
     let mut digest: [u8; SHA256_SIZE] = sha256_var(message, message_size);
     if is_sha1 {
         for i in 0..SHA1_SIZE {
-            digest[i] = sha1_digest[i];
+            digest[SHA256_SIZE - SHA1_SIZE + i] = sha1_digest[i];
         }
     }
-    let digest_at = 1 + m1_size;
+    let digest_end = key.size - trailer_size;
     for i in 0..SHA256_SIZE {
         if i < hash_size {
-            assert(block[digest_at + i] == digest[i], "The chip did not sign this challenge");
+            assert(
+                block[digest_end - 1 - i] == digest[SHA256_SIZE - 1 - i],
+                "The chip did not sign this challenge",
+            );
         }
     }
 }

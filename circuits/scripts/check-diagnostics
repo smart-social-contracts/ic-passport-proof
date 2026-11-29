@@ -1,0 +1,101 @@
+#!/usr/bin/env python3
+"""Compile every circuit from scratch and hold what the compiler reports against circuits/DIAGNOSTICS.json.
+
+    circuits/scripts/check-diagnostics            fail on a diagnostic that the list does not have
+    circuits/scripts/check-diagnostics --write    rewrite the list from this compilation
+
+nargo warns about code it cannot show to be sound, above all calls of unconstrained (Brillig) functions whose
+results it does not see constrained. Its check is a heuristic, so each report is reviewed by a person and
+listed with the verdict. A report in another place, or of a listed place in another circuit, fails this
+script until it is reviewed and listed: run with --write, then fill in every empty "verdict".
+"""
+import json
+import pathlib
+import re
+import subprocess
+import sys
+
+CIRCUITS = pathlib.Path(__file__).resolve().parents[1]
+LIST = CIRCUITS / "DIAGNOSTICS.json"
+
+
+def compile_report():
+    """What `nargo compile` writes about the whole workspace. A cached circuit is not analysed again, so the
+    compilation is forced."""
+    done = subprocess.run(["nargo", "compile", "--workspace", "--force"], cwd=CIRCUITS, capture_output=True, text=True)
+    if done.returncode != 0:
+        sys.exit("check-diagnostics: nargo compile failed:\n" + done.stderr)
+    return done.stderr
+
+
+def parse(report):
+    """{(kind, place): {"code", "circuits", "text"}} of a compiler report.
+
+    `place` is file:line:column, with a dependency's file written from its host on (github.com/...), as it
+    does not depend on where nargo keeps its cache.
+    """
+    found = {}
+    for text in re.split(r"\n(?=(?:bug|warning|error): )", report.strip()):
+        if not text:
+            continue
+        kind = text.splitlines()[0]
+        file, line, column = re.search(r"┌─ (\S+):(\d+):(\d+)", text).groups()
+        place = "%s:%s:%s" % (re.sub(r"^.*/nargo/", "", file), line, column)
+        code = re.search(r"^ *%s │ [╭ ]*(.*)$" % line, text, re.MULTILINE).group(1).strip()
+        circuit = re.search(r"\bbin/([a-z0-9_]+)/src/main\.nr", text).group(1)
+        entry = found.setdefault((kind, place), {"code": code, "circuits": set(), "text": text})
+        entry["circuits"].add(circuit)
+    return found
+
+
+def write(found, listed):
+    """Rewrite the list, keeping the verdict of every place that is still reported."""
+    verdicts = {(entry["diagnostic"], entry["at"]): entry["verdict"] for entry in listed}
+    entries = [
+        {
+            "diagnostic": kind,
+            "at": place,
+            "code": entry["code"],
+            "verdict": verdicts.get((kind, place), ""),
+            "circuits": sorted(entry["circuits"]),
+        }
+        for (kind, place), entry in sorted(found.items())
+    ]
+    LIST.write_text(json.dumps(entries, indent=1) + "\n")
+    missing = [entry["at"] for entry in entries if not entry["verdict"]]
+    print("wrote %d places to %s" % (len(entries), LIST.name))
+    if missing:
+        sys.exit("check-diagnostics: write a verdict for:\n  " + "\n  ".join(missing))
+
+
+def check(found, listed):
+    accepted = {(entry["diagnostic"], entry["at"]): entry for entry in listed}
+    problems = []
+    for key, entry in sorted(found.items()):
+        known = accepted.get(key)
+        if known is None or not known["verdict"]:
+            problems.append("not reviewed:\n" + entry["text"])
+        elif not entry["circuits"] <= set(known["circuits"]):
+            new = ", ".join(sorted(entry["circuits"] - set(known["circuits"])))
+            problems.append("%s at %s is reviewed, but not listed for: %s" % (key[0], key[1], new))
+    if problems:
+        sys.exit("check-diagnostics: the compiler reports something new.\n\n" + "\n\n".join(problems))
+    gone = sorted(set(accepted) - set(found))
+    for kind, place in gone:
+        print("no longer reported, remove it from %s: %s at %s" % (LIST.name, kind, place))
+    print("%d reviewed places, nothing new" % len(found))
+
+
+def main(arguments):
+    if arguments not in ([], ["--write"]):
+        sys.exit(__doc__)
+    found = parse(compile_report())
+    listed = json.loads(LIST.read_text()) if LIST.exists() else []
+    if arguments:
+        write(found, listed)
+    else:
+        check(found, listed)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
