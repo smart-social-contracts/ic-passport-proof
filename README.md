@@ -3,9 +3,9 @@
 Prove facts from your passport's NFC chip to an Internet Computer canister without revealing the passport data:
 an Android app that proves on the phone, and canisters that verify on chain. Open source and reproducibly built.
 
-**Status:** pre-release (29 Nov 2026). Everything below builds and is tested in CI, with synthetic passports
-only. Nothing has run on a phone or against a real passport yet, and nothing has been externally audited. Don't
-rely on it for anything that matters. What's done and what's open: [docs/STATUS.md](docs/STATUS.md).
+**Status:** pre-release (29 Nov 2026). Everything below builds and is tested in CI with synthetic passports. One
+real passport has been verified from one phone, against a local test IC; nothing runs on mainnet yet, and nothing
+has been externally audited. Don't rely on it for anything that matters. What's done and what's open: [docs/STATUS.md](docs/STATUS.md).
 
 ## How it works
 
