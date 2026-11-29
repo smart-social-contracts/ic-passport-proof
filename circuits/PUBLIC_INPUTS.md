@@ -242,7 +242,7 @@ the same task as forging the signature of a key that does have that exponent.
 | 1 | `scope_id` | field | prover | the request's scope_id |
 | 2 | `binding_hi` | field | prover | the request's binding, bytes 0 to 15; its first 8 bytes are the Active Authentication challenge |
 | 3 | `binding_lo` | field | prover | the request's binding, bytes 16 to 31 |
-| 4 | `current_date` | u32 | prover | YYYYMMDD, within a day of the registry's date |
+| 4 | `current_date` | u32 | prover | YYYYMMDD, the registry's UTC date (10 minutes of grace across midnight) |
 | 5 | `mask` | u8 | prover | the request's query mask |
 | 6 | `min_age` | u8 | prover | the request's minimum age, 0 if not asked |
 | 7 | `nullifier` | field | circuit | the document's identifier in this scope |
@@ -257,7 +257,7 @@ the same task as forging the signature of a key that does have that exponent.
 | 1 | `scope_id` | field | prover | the request's scope_id |
 | 2 | `binding_hi` | field | prover | the request's binding, bytes 0 to 15; its first 8 bytes are the Active Authentication challenge |
 | 3 | `binding_lo` | field | prover | the request's binding, bytes 16 to 31 |
-| 4 | `current_date` | u32 | prover | YYYYMMDD, within a day of the registry's date |
+| 4 | `current_date` | u32 | prover | YYYYMMDD, the registry's UTC date (10 minutes of grace across midnight) |
 | 5 | `mask` | u8 | prover | the request's query mask |
 | 6 | `min_age` | u8 | prover | the request's minimum age, 0 if not asked |
 | 7 | `nullifier` | field | circuit | the document's identifier in this scope |
@@ -272,7 +272,7 @@ the same task as forging the signature of a key that does have that exponent.
 | 1 | `scope_id` | field | prover | the request's scope_id |
 | 2 | `binding_hi` | field | prover | the request's binding, bytes 0 to 15; its first 8 bytes are the Active Authentication challenge |
 | 3 | `binding_lo` | field | prover | the request's binding, bytes 16 to 31 |
-| 4 | `current_date` | u32 | prover | YYYYMMDD, within a day of the registry's date |
+| 4 | `current_date` | u32 | prover | YYYYMMDD, the registry's UTC date (10 minutes of grace across midnight) |
 | 5 | `mask` | u8 | prover | the request's query mask |
 | 6 | `min_age` | u8 | prover | the request's minimum age, 0 if not asked |
 | 7 | `nullifier` | field | circuit | the document's identifier in this scope |
@@ -287,7 +287,7 @@ the same task as forging the signature of a key that does have that exponent.
 | 1 | `scope_id` | field | prover | the request's scope_id |
 | 2 | `binding_hi` | field | prover | the request's binding, bytes 0 to 15; its first 8 bytes are the Active Authentication challenge |
 | 3 | `binding_lo` | field | prover | the request's binding, bytes 16 to 31 |
-| 4 | `current_date` | u32 | prover | YYYYMMDD, within a day of the registry's date |
+| 4 | `current_date` | u32 | prover | YYYYMMDD, the registry's UTC date (10 minutes of grace across midnight) |
 | 5 | `mask` | u8 | prover | the request's query mask |
 | 6 | `min_age` | u8 | prover | the request's minimum age, 0 if not asked |
 | 7 | `nullifier` | field | circuit | the document's identifier in this scope |
