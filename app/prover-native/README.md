@@ -24,7 +24,7 @@ x86-64 Linux, and that the arm64 library compiles, links and comes out byte for 
 | Barretenberg's dependencies | msgpack-c, tracy (headers only), libdeflate, nlohmann/json (headers only), at the commits Barretenberg's CMake names | `sources.lock` |
 | Compiler and linker | NDK r27b (27.1.12297006): clang 18, lld, its static libc++ | `TOOLCHAIN`: sha256 of the archive |
 | Rust | 1.99.1, with `rust-std` for `aarch64-linux-android` | `TOOLCHAIN`: sha256 of both archives |
-| SRS | The first 2^19 G1 points and the G2 point of Aztec's ceremony CRS | `srs.sh`: sha256 of both files |
+| SRS | The first 2^20 G1 points and the G2 point of Aztec's ceremony CRS | `srs.sh`: sha256 of both files |
 
 Nothing prebuilt is linked in: no `libbb-external.a` from Aztec's releases, no JitPack, no `libc++_shared.so`.
 The build downloads nothing but the archives and commits above, each checked before use.
@@ -71,7 +71,7 @@ app/prover-native/sandbox.sh bash -c 'app/prover-native/fetch-sources.sh $B/sour
 ## SRS
 
 ```
-app/prover-native/srs.sh <dir>     # bn254_g1.dat (32 MiB) and bn254_g2.dat (128 bytes), or checks the ones in <dir>
+app/prover-native/srs.sh <dir>     # bn254_g1.dat (64 MiB) and bn254_g2.dat (128 bytes), or checks the ones in <dir>
 ```
 
 The files are byte ranges of `g1.dat` and `g2.dat` on the ceremony's host, in the layout Barretenberg reads, and
@@ -80,10 +80,9 @@ The files are byte ranges of `g1.dat` and `g2.dat` on the ceremony's host, in th
 two G1 points and the G2 point with the ceremony's; and by a host test, which compresses the G1 points and has
 Barretenberg check them against the chunk hashes compiled into it.
 
-It is 2^19 points, not the 2^18 of decision 0001, because `reg_dsc_p384_sha384` has 514,429 gates
-([`circuits/BENCHMARKS.md`](../../circuits/BENCHMARKS.md)), and every circuit of up to 2^19 gates fits. Four circuits
-are larger and need a 2^20 SRS (64 MiB of G1 points): `reg_dsc` and `reg_sod` for `p521` and `brainpoolp512r1`. This
-build does not ship it, so a document that needs one of them cannot be proven on the phone yet.
+It is 2^20 points, not the 2^18 of decision 0001. `reg_dsc_p384_sha384` has 514,429 gates, which is 2^19
+([`circuits/BENCHMARKS.md`](../../circuits/BENCHMARKS.md)), and the P-521 and brainpoolP512r1 registration circuits with
+SHA-512 are bigger still. The file is 64 MiB in the APK; a circuit uses only as many points as it has gates.
 
 ## Tests
 

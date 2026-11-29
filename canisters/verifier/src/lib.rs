@@ -150,7 +150,7 @@ fn hex8(b: &[u8]) -> String {
     b.iter().take(8).map(|x| format!("{x:02x}")).collect()
 }
 
-/// `circuit_id` is a short name such as `request_aa_rsa2048` or `reg_dsc_rsa4096_sha256`: 1–64 of `[a-z0-9_]`.
+/// `circuit_id` is a short name such as `request_aa_rsa` or `reg_dsc_rsa4096_sha256`: 1–64 of `[a-z0-9_]`.
 pub fn valid_circuit_id(id: &str) -> bool {
     !id.is_empty() && id.len() <= 64 && id.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'_')
 }
