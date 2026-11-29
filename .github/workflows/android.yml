@@ -130,6 +130,13 @@ jobs:
           # for a day, so the second try must refresh dependencies. Twice, not forever.
           tasks=":core:test :android:testDebugUnitTest assembleDebug assembleRelease"
           app/tools/build.sh $tasks || { sleep 20; app/tools/build.sh --refresh-dependencies $tasks; }
+      - name: JPEG 2000 decoder through JNI on this machine
+        # The library that reads the photo of a passport, built from the same files as the APK's, called from a JVM on the
+        # made-up faces: lossless pictures come back exactly, damaged ones never crash it (app/openjpeg/test-host.sh).
+        run: |
+          export JDK_HOME=$TOOLS/jdk17 SDK_HOME=$TOOLS/android-sdk GRADLE_HOME=$TOOLS/gradle
+          . app/tools/env.sh
+          CMAKE=$(ls "$SDK_HOME"/cmake/*/bin/cmake | head -1) app/openjpeg/test-host.sh "$RUNNER_TEMP/jp2-host"
       - name: Policy checks on the APKs
         run: |
           export JDK_HOME=$TOOLS/jdk17 SDK_HOME=$TOOLS/android-sdk GRADLE_HOME=$TOOLS/gradle

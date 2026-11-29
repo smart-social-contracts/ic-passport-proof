@@ -37,7 +37,8 @@ class DocumentFacts(val country: String, val expiry: String, val numberTail: Str
  * A document the user chose to remember (R1, as the maintainer decided on 29 Nov 2026). It holds what skips registering
  * the document again (the leaf salt and the private nullifier) and what the list shows: a nickname the user chose, the
  * issuing country, the expiry date and the last three characters of the document number. The holder's name is kept only
- * while [showName] is on. DG1 itself is not kept: the chip is recognised by [fingerprint], a salted hash of its files.
+ * while [showName] is on, and the photo only while [showPhoto] is (the maintainer's decision of 29 Nov 2026). DG1 itself
+ * is not kept: the chip is recognised by [fingerprint], a salted hash of its files.
  */
 class RememberedDocument(
     val id: String,
@@ -50,12 +51,19 @@ class RememberedDocument(
     val showName: Boolean,
     /** Null unless [showName] is on and the chip was read since it was turned on. */
     val name: String?,
-    /** The holder's photo. Always null in this version: reading DG2 comes with a later change (R9). */
+    /** Whether the user wants the photo shown. Turned on, the photo is read the next time the chip is read for this document. */
+    val showPhoto: Boolean,
+    /** A small JPEG of the holder's face (core/photo/Thumbnail). Null unless [showPhoto] is on and the chip was read since. */
     val photo: ByteArray?,
     val salt: BigInteger,
     val privateNullifier: BigInteger,
     val fingerprint: ByteArray,
 ) {
+    init {
+        // The switch is what allows the picture: no record can hold one without it.
+        require(photo == null || showPhoto) { "A photo without its switch" }
+    }
+
     /** True if this is the document that was just read. */
     fun isFor(chip: ChipData): Boolean = fingerprint.contentEquals(fingerprintOf(salt, chip.dg1, chip.dg15))
 
@@ -65,8 +73,11 @@ class RememberedDocument(
         return DocumentOpening(salt, chip.dg1, privateNullifier, chip.dg15)
     }
 
-    fun copy(nickname: String = this.nickname, showName: Boolean = this.showName, name: String? = this.name) =
-        RememberedDocument(id, nickname, country, expiry, numberTail, showName, name, photo, salt, privateNullifier, fingerprint)
+    /** The user wants the photo and has none yet: the next read of the chip for this document should ask for it. */
+    val photoPending get() = showPhoto && photo == null
+
+    fun copy(nickname: String = this.nickname, showName: Boolean = this.showName, name: String? = this.name, showPhoto: Boolean = this.showPhoto, photo: ByteArray? = this.photo) =
+        RememberedDocument(id, nickname, country, expiry, numberTail, showName, name, showPhoto, photo.takeIf { showPhoto }, salt, privateNullifier, fingerprint)
 
     fun encode(): ByteArray {
         val out = ByteArrayOutputStream()
@@ -80,26 +91,32 @@ class RememberedDocument(
             writeUTF(name.orEmpty())
             writeInt(photo?.size ?: 0); photo?.let { write(it) }
             write(fixed(salt)); write(fixed(privateNullifier)); write(fingerprint)
+            writeBoolean(showPhoto)
         }
         return out.toByteArray()
     }
 
     companion object {
-        private const val FORMAT_VERSION = 1
+        /**
+         * 1: the first list of documents; its photo field was always empty. 2: adds [showPhoto] at the end. A record of
+         * version 1 is read as one whose photo is off, and written as version 2 the next time it is saved.
+         */
+        private const val FORMAT_VERSION = 2
         private const val WORD = 32
 
-        fun of(id: String, opening: DocumentOpening, nickname: String, showName: Boolean): RememberedDocument {
+        fun of(id: String, opening: DocumentOpening, nickname: String, showName: Boolean, showPhoto: Boolean = false, photo: ByteArray? = null): RememberedDocument {
             val facts = DocumentFacts.of(opening.dg1)
             return RememberedDocument(
-                id, nickname, facts.country, facts.expiry, facts.numberTail, showName, facts.name.takeIf { showName }, photo = null,
+                id, nickname, facts.country, facts.expiry, facts.numberTail, showName, facts.name.takeIf { showName }, showPhoto, photo.takeIf { showPhoto },
                 opening.salt, opening.privateNullifier, fingerprintOf(opening.salt, opening.dg1, opening.dg15),
             )
         }
 
-        /** Throws [IllegalArgumentException] for bytes that are not a record of this version. */
+        /** Throws [IllegalArgumentException] for bytes that are not a record of a version this app knows. */
         fun decode(id: String, bytes: ByteArray): RememberedDocument = try {
             val input = DataInputStream(ByteArrayInputStream(bytes))
-            require(input.readUnsignedByte() == FORMAT_VERSION) { "Unknown document format" }
+            val version = input.readUnsignedByte()
+            require(version in 1..FORMAT_VERSION) { "Unknown document format" }
             val nickname = input.readUTF()
             val country = input.readUTF()
             val expiry = input.readUTF()
@@ -111,8 +128,9 @@ class RememberedDocument(
             val salt = BigInteger(1, ByteArray(WORD).also(input::readFully))
             val nullifier = BigInteger(1, ByteArray(WORD).also(input::readFully))
             val fingerprint = ByteArray(WORD).also(input::readFully)
+            val showPhoto = version >= 2 && input.readBoolean()
             require(input.available() == 0) { "Trailing bytes after the document" }
-            RememberedDocument(id, nickname, country, expiry, numberTail, showName, name, photo, salt, nullifier, fingerprint)
+            RememberedDocument(id, nickname, country, expiry, numberTail, showName, name, showPhoto, photo.takeIf { showPhoto }, salt, nullifier, fingerprint)
         } catch (e: IOException) {
             throw IllegalArgumentException("Truncated document", e)
         }

@@ -5,3 +5,5 @@ libjpeg.so
 libpngx.so
 libleptonica.so
 libtesseract.so
+# OpenJPEG and its JNI function, for the photo of a passport (JPEG 2000), built from source by :openjpeg (tools/fetch-openjpeg.sh pins the sources)
+libippjp2.so

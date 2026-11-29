@@ -163,10 +163,16 @@ and a measurement.
   - What is personal is opt-in on top of that: the holder's name is stored and shown only while the user has "Show
     name" on for that document, and turning it off deletes it. DG1 itself, the full document number and the date of
     birth are not stored.
+  - *The photo (maintainer's decision, 29 Nov 2026, the "middle path"):* off by default. For a document whose "Show
+    photo" switch the user turned on, a small picture made from DG2 (see R9) is stored in the same sealed record, shown
+    in My documents only (the list and the document's own screen), and deleted at once when the switch is turned off,
+    when the document is deleted and when everything is.
   - All of it stays on the phone, encrypted with an Android Keystore key that works only after the user authenticated
     to the device (fingerprint or screen lock). Opening the list asks for that. Each document can be deleted, and all
     of them at once.
-  - The photo is not stored and not read (R9).
+  - The photo is stored only as that small picture, only for a document whose "Show photo" switch is on, and only in
+    the sealed record. It is never sent, never part of a proof or a request, and never in the technical details the
+    user can copy, in a log, on the clipboard, in a cache or in a backup.
 - **R2 No telemetry.** No analytics, crash reporting, install-referrer or "anonymous metadata". The app talks only to
   IC boundary nodes, for the target canister. Enforce this with a test that fails on any other host.
 - **R3 No Google dependencies.** No Play Services, Play Integrity, ML Kit or Firebase. The app must work on
@@ -185,7 +191,11 @@ and a measurement.
   screens are shown (QR codes: maintainer's decision, 29 Nov 2026). Manual MRZ entry must work without the camera.
 - **R8 On-device proving only.** No cloud prover. Target: a mid-range phone with 4 GB RAM proves within about 60 s.
   Validate this in phase 0, and choose the circuits accordingly.
-- **R9 No face match or biometrics** in this version.
+- **R9 No face match or biometrics** in this version. DG2 is read only for a document whose "Show photo" switch the
+  user turned on (maintainer's decision, 29 Nov 2026; before it the app never read DG2): at "Add a passport" if the
+  user asked for it there, or at the next chip read of that document, which the screen says. It is checked against the
+  SOD like the other data groups, decoded in memory (JPEG by the system, JPEG 2000 by OpenJPEG built from source, R12),
+  made small, kept only in the sealed record on the phone and never sent. The app compares no face with anything.
 
 ### Reproducible builds and supply chain (must)
 

@@ -21,6 +21,7 @@ import org.smartsocialcontracts.passportproof.core.protocol.ChipAuth
 import org.smartsocialcontracts.passportproof.core.protocol.Consent
 import org.smartsocialcontracts.passportproof.core.protocol.Query
 import org.smartsocialcontracts.passportproof.nfc.AntennaSpot
+import java.io.File
 import java.io.IOException
 import java.math.BigInteger
 
@@ -44,21 +45,27 @@ class ScreenCatalogue(private val context: Context) {
 
     private fun consent(mask: Int, blocked: Blocked? = null, test: Boolean = false) = Consent(requester, registry, label, Query(mask, 18), expires, blocked, test)
 
-    private fun document(nickname: String, country: String, tail: String, showName: Boolean, name: String?) = RememberedDocument(
-        "0001795000000-0000000a", nickname, country, "350101", tail, showName, name, photo = null,
+    /** The made-up face of tools/synthetic-passport/faces as the app keeps it: 144 x 185 pixels, a JPEG of 3 KB. */
+    private val face = File(requireNotNull(System.getProperty("policy.repoRoot")), "tools/synthetic-passport/faces/face-thumbnail.jpg").readBytes()
+
+    private fun document(nickname: String, country: String, tail: String, showName: Boolean, name: String?, showPhoto: Boolean = false, photo: ByteArray? = null) = RememberedDocument(
+        "0001795000000-0000000a", nickname, country, "350101", tail, showName, name, showPhoto, photo,
         salt = BigInteger.ONE, privateNullifier = BigInteger.TWO, fingerprint = ByteArray(32),
     )
 
     private val mine = document("My passport", "UTO", "00A", showName = true, name = "ANNA MARIA ERIKSSON")
     private val second = document("Work passport", "NLD", "X7K", showName = false, name = null)
     private val unnamed = document("", "UTO", "4B2", showName = true, name = null)
+    val withoutPhoto get() = second
+    val withPhoto = document("My passport", "UTO", "00A", showName = true, name = "ANNA MARIA ERIKSSON", showPhoto = true, photo = face)
+    private val photoPending = document("Work passport", "NLD", "X7K", showName = false, name = null, showPhoto = true)
 
     private val homeActions = HomeActions({}, {}, {}, {}, {}, {})
-    private val mrzActions = MrzActions({}, {}, {}, {}, {}, {})
+    private val mrzActions = MrzActions({}, {}, {}, {}, {}, {}, {})
     private val scanActions = ScanActions({}, {}, {}, {}, {})
-    private val noLockActions = DocumentActions(add = null, showName = { _, _ -> }, rename = {}, delete = {}, deleteAll = {}, back = {})
-    private val addActions = MrzActions({}, {}, {}, choose = null, cancel = {}, back = {})
-    private val documentActions = DocumentActions(add = {}, showName = { _, _ -> }, rename = {}, delete = {}, deleteAll = {}, back = {})
+    private val noLockActions = DocumentActions(add = null, showName = { _, _ -> }, showPhoto = { _, _ -> }, readPhoto = {}, open = {}, rename = {}, delete = {}, deleteAll = {}, back = {})
+    private val addActions = MrzActions({}, {}, {}, {}, choose = null, cancel = {}, back = {})
+    val documentActions = DocumentActions(add = {}, showName = { _, _ -> }, showPhoto = { _, _ -> }, readPhoto = {}, open = {}, rename = {}, delete = {}, deleteAll = {}, back = {})
     private val detailsTitle = text(R.string.mrz_title)
     private val antenna = AntennaSpot.of(deviceWidthMm = 71, deviceHeightMm = 152, antennaXMm = 36, antennaYMm = 40)
 
@@ -123,11 +130,11 @@ class ScreenCatalogue(private val context: Context) {
         Shot("consent") { consentScreen(ui, words, consent(Query.NATIONALITY or Query.AGE), {}, {}, {}) },
         Shot("consent-chip-needed-test-registry") { consentScreen(ui, words, consent(Query.AGE or Query.NOT_EXPIRED or Query.CHIP_AUTH, test = true), {}, {}, {}) },
         Shot("consent-nothing-asked-expired") { consentScreen(ui, words, consent(0, Blocked.EXPIRED), {}, {}, {}) },
-        Shot("passport-details") { mrzScreen(ui, detailsTitle, zoneMode = false, problem = null, fromCamera = null, chosen = null, actions = mrzActions).view },
-        Shot("passport-details-from-camera") { mrzScreen(ui, detailsTitle, false, null, MrzKey.fromFields("X0000000A", "900101", "350101"), null, mrzActions).view },
-        Shot("passport-details-problem") { mrzScreen(ui, detailsTitle, false, words.of(MrzException(MrzProblem.CHECK_DIGIT, MrzField.BIRTH_DATE)), null, null, mrzActions).view },
-        Shot("passport-details-chosen-document") { mrzScreen(ui, detailsTitle, false, null, null, second, mrzActions).view },
-        Shot("passport-details-zone") { mrzScreen(ui, detailsTitle, zoneMode = true, problem = words.of(MrzException(MrzProblem.ZONE_SHAPE)), fromCamera = null, chosen = null, actions = mrzActions).view },
+        Shot("passport-details") { mrzScreen(ui, detailsTitle, zoneMode = false, problem = null, fromCamera = null, chosen = null, photo = null, actions = mrzActions).view },
+        Shot("passport-details-from-camera") { mrzScreen(ui, detailsTitle, false, null, MrzKey.fromFields("X0000000A", "900101", "350101"), null, null, mrzActions).view },
+        Shot("passport-details-problem") { mrzScreen(ui, detailsTitle, false, words.of(MrzException(MrzProblem.CHECK_DIGIT, MrzField.BIRTH_DATE)), null, null, null, mrzActions).view },
+        Shot("passport-details-chosen-document") { mrzScreen(ui, detailsTitle, false, null, null, second, null, mrzActions).view },
+        Shot("passport-details-zone") { mrzScreen(ui, detailsTitle, zoneMode = true, problem = words.of(MrzException(MrzProblem.ZONE_SHAPE)), fromCamera = null, chosen = null, photo = null, actions = mrzActions).view },
         Shot("camera-zone", landscape = true) { camera(FrameGuideView.ZONE, R.string.camera_zone_picture, R.string.camera_zone_hint, R.string.camera_type_instead) },
         Shot("camera-request-code", landscape = true) { camera(FrameGuideView.CODE, R.string.qr_picture, R.string.qr_hint, R.string.qr_paste_instead) },
         Shot("chip-waiting") { scanScreen(ui, ScanState.Listening, antenna = null, actions = scanActions).view },
@@ -161,15 +168,24 @@ class ScreenCatalogue(private val context: Context) {
         },
         Shot("history") { historyScreen(ui, words, on = true, entries = history, actions = HistoryActions({}, {}, {}, {})) },
         Shot("history-off") { historyScreen(ui, words, on = false, entries = emptyList(), actions = HistoryActions({}, {}, {}, {})) },
-        Shot("documents") { documentsScreen(ui, words, listOf(mine, second, unnamed), usable = true, kept = 3, actions = documentActions) },
-        Shot("documents-none") { documentsScreen(ui, words, emptyList(), usable = true, kept = 0, actions = documentActions) },
-        Shot("documents-none-no-screen-lock") { documentsScreen(ui, words, emptyList(), usable = false, kept = 0, actions = noLockActions) },
-        Shot("documents-unreadable-no-screen-lock") { documentsScreen(ui, words, emptyList(), usable = false, kept = 2, actions = noLockActions) },
-        Shot("documents-add-details") { mrzScreen(ui, text(R.string.documents_add), zoneMode = false, problem = null, fromCamera = null, chosen = null, actions = addActions).view },
-        Shot("documents-add") { addDocumentScreen(ui, known = null, problem = null, onAdd = {}, onCancel = {}) },
-        Shot("documents-add-already-there") { addDocumentScreen(ui, known = "My passport", problem = null, onAdd = {}, onCancel = {}) },
+        Shot("documents") { documentsScreen(ui, words, listOf(mine, second, unnamed), usable = true, kept = 3, remark = null, actions = documentActions) },
+        Shot("documents-none") { documentsScreen(ui, words, emptyList(), usable = true, kept = 0, remark = null, actions = documentActions) },
+        Shot("documents-none-no-screen-lock") { documentsScreen(ui, words, emptyList(), usable = false, kept = 0, remark = null, actions = noLockActions) },
+        Shot("documents-unreadable-no-screen-lock") { documentsScreen(ui, words, emptyList(), usable = false, kept = 2, remark = null, actions = noLockActions) },
+        Shot("documents-add-details") { mrzScreen(ui, text(R.string.documents_add), zoneMode = false, problem = null, fromCamera = null, chosen = null, photo = false, actions = addActions).view },
+        Shot("documents-add") { addDocumentScreen(ui, known = null, photo = PhotoRead.NOT_ASKED, problem = null, onAdd = {}, onCancel = {}) },
+        Shot("documents-add-already-there") { addDocumentScreen(ui, known = "My passport", photo = PhotoRead.NOT_ASKED, problem = null, onAdd = {}, onCancel = {}) },
         Shot("documents-choose") { documentPickerScreen(ui, words, listOf(mine, second), {}, {}) },
         Shot("documents-rename") { renameScreen(ui, mine, {}, {}) },
+        // The photo (R9): off by default, asked for when a passport is added or turned on in the list, kept small, shown only here.
+        Shot("documents-with-photo") { documentsScreen(ui, words, listOf(withPhoto, photoPending, second), usable = true, kept = 3, remark = null, actions = documentActions) },
+        Shot("documents-photo-not-shown") { documentsScreen(ui, words, listOf(photoPending), usable = true, kept = 1, remark = text(R.string.documents_photo_not_shown), actions = documentActions) },
+        Shot("document-photo") { documentScreen(ui, words, withPhoto, {}) },
+        Shot("documents-add-details-photo-on") { mrzScreen(ui, text(R.string.documents_add), zoneMode = false, problem = null, fromCamera = null, chosen = null, photo = true, actions = addActions).view },
+        Shot("documents-add-photo-read") { addDocumentScreen(ui, known = null, photo = PhotoRead.READ, problem = null, onAdd = {}, onCancel = {}) },
+        Shot("documents-add-photo-failed") { addDocumentScreen(ui, known = null, photo = PhotoRead.FAILED, problem = null, onAdd = {}, onCancel = {}) },
+        Shot("passport-details-photo-document") { mrzScreen(ui, text(R.string.photo_title), false, null, null, photoPending, null, mrzActions).view },
+        Shot("chip-reading-photo") { scanScreen(ui, ScanState.Listening, antenna = null, actions = scanActions).apply { status!!.text = text(R.string.scan_reading_photo) }.view },
         Shot("licences") {
             licencesScreen(ui, "ic-passport-proof is free software under the Apache License 2.0.\n\nIt contains JMRTD and SCUBA (LGPL), BouncyCastle (MIT), Tesseract and Leptonica, and ZXing (Apache 2.0).", listOf("Apache 2.0" to {}, "LGPL 3.0" to {}), {})
         },

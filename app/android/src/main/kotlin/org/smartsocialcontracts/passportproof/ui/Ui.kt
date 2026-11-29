@@ -2,6 +2,7 @@ package org.smartsocialcontracts.passportproof.ui
 
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.BitmapFactory
 import android.graphics.Typeface
 import android.os.Build
 import android.text.InputType
@@ -241,6 +242,21 @@ class Ui(val context: Context) {
         // A sign never stands alone: the words beside it say the same.
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         layoutParams = LinearLayout.LayoutParams(dp(size), dp(size))
+    }
+
+    /**
+     * The photo a document keeps (a small JPEG, 3:4), [width] dp wide. It is decoded from memory and never cached or
+     * saved; null if the bytes are not a picture. [description] is what a screen reader says.
+     */
+    fun photo(jpeg: ByteArray, width: Int, description: String): ImageView? {
+        val picture = BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size) ?: return null
+        return ImageView(context).apply {
+            setImageBitmap(picture)
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            contentDescription = description
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+            layoutParams = LinearLayout.LayoutParams(dp(width), dp(width * 4 / 3))
+        }
     }
 
     /** Sets the gap above a part. */

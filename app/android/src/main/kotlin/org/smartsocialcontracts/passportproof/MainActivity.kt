@@ -26,6 +26,7 @@ import org.smartsocialcontracts.passportproof.core.chip.ChipData
 import org.smartsocialcontracts.passportproof.core.chip.ChipEvent
 import org.smartsocialcontracts.passportproof.core.chip.ChipException
 import org.smartsocialcontracts.passportproof.core.chip.ChipFailure
+import org.smartsocialcontracts.passportproof.core.chip.PhotoOutcome
 import org.smartsocialcontracts.passportproof.core.documents.Documents
 import org.smartsocialcontracts.passportproof.core.documents.RememberedDocument
 import org.smartsocialcontracts.passportproof.core.flow.DocumentOpening
@@ -55,6 +56,7 @@ import org.smartsocialcontracts.passportproof.core.qr.QrCode
 import org.smartsocialcontracts.passportproof.nfc.NfcScan
 import org.smartsocialcontracts.passportproof.nfc.NfcState
 import org.smartsocialcontracts.passportproof.ocr.TesseractMrzOcr
+import org.smartsocialcontracts.passportproof.photo.AndroidPhotoMaker
 import org.smartsocialcontracts.passportproof.store.DeviceAuth
 import org.smartsocialcontracts.passportproof.store.DocumentFiles
 import org.smartsocialcontracts.passportproof.store.FirstVersionOpening
@@ -68,6 +70,7 @@ import org.smartsocialcontracts.passportproof.ui.HistoryActions
 import org.smartsocialcontracts.passportproof.ui.HomeActions
 import org.smartsocialcontracts.passportproof.ui.MrzActions
 import org.smartsocialcontracts.passportproof.ui.MrzScreen
+import org.smartsocialcontracts.passportproof.ui.PhotoRead
 import org.smartsocialcontracts.passportproof.ui.ProveActions
 import org.smartsocialcontracts.passportproof.ui.ProvingScreen
 import org.smartsocialcontracts.passportproof.ui.Remember
@@ -79,6 +82,7 @@ import org.smartsocialcontracts.passportproof.ui.addDocumentScreen
 import org.smartsocialcontracts.passportproof.ui.cameraScreen
 import org.smartsocialcontracts.passportproof.ui.consentScreen
 import org.smartsocialcontracts.passportproof.ui.documentPickerScreen
+import org.smartsocialcontracts.passportproof.ui.documentScreen
 import org.smartsocialcontracts.passportproof.ui.documentsScreen
 import org.smartsocialcontracts.passportproof.ui.doneScreen
 import org.smartsocialcontracts.passportproof.ui.failureScreen
@@ -112,7 +116,7 @@ class MainActivity : Activity() {
     private var scanning = false
     private val settings by lazy { Settings(this) }
     private val history by lazy { HistoryStore(this) }
-    private val documents by lazy { Documents(DocumentFiles(this), FirstVersionOpening(this)) }
+    private val documents by lazy { Documents(DocumentFiles(this), FirstVersionOpening(this), photos = AndroidPhotoMaker()) }
     private val auth by lazy { DeviceAuth(this) }
 
     /** The remembered documents while they are open: from the user's confirming the screen lock until the home screen. */
@@ -120,6 +124,15 @@ class MainActivity : Activity() {
 
     /** The remembered document the user said they are about to read, if they chose one. */
     private var chosen: RememberedDocument? = null
+
+    /** The remembered document whose photo is being read now ("Read the photo now"), if that is what the chip is read for. */
+    private var photoTarget: RememberedDocument? = null
+
+    /** The photo switch of the screen that adds a passport: asked for on that screen, kept while the details are typed again. */
+    private var addPhoto = false
+
+    /** Whether the chip being read is asked for its photo (R9); set when the details are accepted, used by every try of that read. */
+    private var photoAsked = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -205,7 +218,7 @@ class MainActivity : Activity() {
 
     private fun showHome(problem: Failure? = null, remark: String? = null, typed: String = "") {
         unlocked = null
-        chosen = null
+        forgetPhotoChoices()
         val actions = HomeActions(
             scan = { withCamera(::showCodeCamera) { showHome(Failure(getString(R.string.qr_denied))) } },
             open = { link ->
@@ -234,7 +247,7 @@ class MainActivity : Activity() {
         val text = assets.open("licenses/$file").bufferedReader().use { it.readText() }
         val texts = listOf(
             "Apache-2.0.txt", "LGPL-3.0.txt", "GPL-3.0.txt", "LGPL-2.1.txt", "Tesseract-Apache-2.0-LICENSE.txt", "Leptonica.txt",
-            "libjpeg-IJG-README.txt", "libpng.txt", "Doubango-tesseractMRZ-BSD-3-Clause.txt",
+            "libjpeg-IJG-README.txt", "libpng.txt", "Doubango-tesseractMRZ-BSD-3-Clause.txt", "OpenJPEG-BSD-2-Clause.txt",
         )
         val files = if (file == LICENCES) texts.map { name -> name.removeSuffix(".txt").replace('-', ' ') to { showLicences(name) } } else emptyList()
         val back = { if (file == LICENCES) showHome() else showLicences() }
@@ -259,6 +272,14 @@ class MainActivity : Activity() {
         } catch (e: GeneralSecurityException) {
             // The phone's key store refused: the entry is lost, the proof is not.
         }
+    }
+
+    /** Nothing about a photo is carried from one thing the user does to the next. */
+    private fun forgetPhotoChoices() {
+        chosen = null
+        photoTarget = null
+        addPhoto = false
+        photoAsked = false
     }
 
     // My documents: the documents the user chose to remember, behind the phone's screen lock.
@@ -288,10 +309,14 @@ class MainActivity : Activity() {
         unlockDocuments(onOpen = ::showDocuments, onLocked = { showHome(remark = getString(R.string.documents_locked)) })
     }
 
-    private fun showDocuments() {
+    private fun showDocuments(remark: String? = null) {
+        forgetPhotoChoices()
         val actions = DocumentActions(
             add = if (auth.available) { { showMrz(info = null) } } else null,
             showName = { document, show -> change { documents.showName(document, show) } },
+            showPhoto = { document, show -> change { documents.showPhoto(document, show) } },
+            readPhoto = ::readPhoto,
+            open = { document -> show(documentScreen(ui, words, document, ::showDocuments), back = ::showDocuments) },
             rename = { document -> show(renameScreen(ui, document, { name -> change { documents.rename(document, name) } }, ::showDocuments), back = ::showDocuments) },
             delete = { document ->
                 documents.delete(document)
@@ -305,20 +330,28 @@ class MainActivity : Activity() {
             },
             back = ::showHome,
         )
-        show(documentsScreen(ui, words, unlocked.orEmpty(), auth.available, kept = documents.count, actions = actions), back = ::showHome)
+        show(documentsScreen(ui, words, unlocked.orEmpty(), auth.available, kept = documents.count, remark = remark, actions = actions), back = ::showHome)
+    }
+
+    /** Reads the chip of a document whose photo the user turned on, to keep the photo. The details are typed again: they are not kept. */
+    private fun readPhoto(document: RememberedDocument) {
+        chosen = document
+        photoTarget = document
+        showMrz(info = null)
     }
 
     /**
-     * Changes a remembered document and shows the list again. The key works only for a short time after the screen lock
-     * was confirmed; if that has run out, the user is asked once more and the change is made then.
+     * Changes a remembered document and shows the list again, with what [remark] says of the result. The key works only
+     * for a short time after the screen lock was confirmed; if that has run out, the user is asked once more and the
+     * change is made then.
      */
-    private fun change(action: () -> RememberedDocument) {
+    private fun change(remark: (RememberedDocument) -> String? = { null }, action: () -> RememberedDocument) {
         try {
             val changed = action()
             unlocked = unlocked.orEmpty().map { if (it.id == changed.id) changed else it }
-            showDocuments()
+            showDocuments(remark(changed))
         } catch (e: UserNotAuthenticatedException) {
-            unlockDocuments(onOpen = { change(action) }, onLocked = ::showDocuments)
+            unlockDocuments(onOpen = { change(remark, action) }, onLocked = ::showDocuments)
         } catch (e: GeneralSecurityException) {
             showHome(Failure(getString(R.string.error_documents)))
         }
@@ -364,19 +397,41 @@ class MainActivity : Activity() {
         val actions = MrzActions(
             next = { read ->
                 try {
-                    showScan(info, read())
+                    val key = read()
+                    photoAsked = wantsPhoto(info)
+                    showScan(info, key)
                 } catch (e: MrzException) {
                     screen.showProblem(words.of(e))
                 }
             },
+            photo = { addPhoto = it },
             camera = { withCamera({ showZoneCamera(info) }) { showMrz(info, problem = getString(R.string.camera_zone_denied)) } },
             otherWay = { showMrz(info, !zoneMode) },
             choose = if (info != null && chosen == null && documents.count > 0 && auth.available) { { chooseDocument(info) } } else null,
             cancel = { leave(info) },
             back = back,
         )
-        screen = mrzScreen(ui, getString(if (info == null) R.string.documents_add else R.string.mrz_title), zoneMode, problem, fromCamera, chosen, actions)
+        val title = getString(
+            when {
+                photoTarget != null -> R.string.photo_title
+                info == null -> R.string.documents_add
+                else -> R.string.mrz_title
+            },
+        )
+        // Only when a passport is added is the photo asked for on this screen; for a document that is chosen it is already decided.
+        val photoSwitch = if (info == null && photoTarget == null) addPhoto else null
+        screen = mrzScreen(ui, title, zoneMode, problem, fromCamera, chosen, photoSwitch, actions)
         show(screen.view, back = back)
+    }
+
+    /**
+     * Whether the chip is asked for its photo (R9): only if the user said so, for the passport they are adding, or for the
+     * document they chose from My documents and turned the photo on for, which has none yet.
+     */
+    private fun wantsPhoto(info: RequestInfo?): Boolean = when {
+        photoTarget != null -> true
+        info == null -> addPhoto
+        else -> chosen?.photoPending == true
     }
 
     /** Where cancelling leads: home from a request, and from adding a passport back to where that started. */
@@ -507,7 +562,7 @@ class MainActivity : Activity() {
         val start = {
             scanning = true
             // Without a request there is no number for the chip to sign: the chip is read, not challenged.
-            scan.start(key, info?.aaChallenge, object : NfcScan.Listener {
+            scan.start(key, info?.aaChallenge, photoAsked, object : NfcScan.Listener {
                 override fun onEvent(event: ChipEvent) {
                     runOnUiThread { screen.status?.text = words.of(event) }
                 }
@@ -527,6 +582,7 @@ class MainActivity : Activity() {
                 val problems = ChipChecks.problems(data)
                 when {
                     problems.isNotEmpty() -> showScan(info, key, ScanState.Failed(problems.joinToString(" ") { words.of(it) }, wrongDetails = false))
+                    photoTarget != null -> savePhoto(checkNotNull(photoTarget), data)
                     info == null -> showAdd(data)
                     else -> showProve(info, data)
                 }
@@ -547,7 +603,21 @@ class MainActivity : Activity() {
      */
     private fun showAdd(chip: ChipData, problem: String? = null) {
         val known = unlocked.orEmpty().firstOrNull { it.isFor(chip) }
-        show(addDocumentScreen(ui, known?.let(::nameOf), problem, onAdd = { wanted -> add(chip, wanted) }, onCancel = ::leaveAdding), back = ::leaveAdding)
+        val photo = when (chip.photo) {
+            is PhotoOutcome.Read -> PhotoRead.READ
+            is PhotoOutcome.Failed -> PhotoRead.FAILED
+            PhotoOutcome.NotAsked -> PhotoRead.NOT_ASKED
+        }
+        show(addDocumentScreen(ui, known?.let(::nameOf), photo, problem, onAdd = { wanted -> add(chip, wanted) }, onCancel = ::leaveAdding), back = ::leaveAdding)
+    }
+
+    /** The chip of a document whose photo was asked for has been read: keep the photo, if it is that document. */
+    private fun savePhoto(target: RememberedDocument, chip: ChipData) {
+        when {
+            !target.isFor(chip) -> showMrz(info = null, problem = getString(R.string.photo_other_document, nameOf(target)))
+            chip.photo !is PhotoOutcome.Read -> showDocuments(getString(R.string.photo_not_read))
+            else -> change({ saved -> getString(R.string.documents_photo_not_shown).takeIf { saved.photo == null } }) { documents.seen(target, chip) }
+        }
     }
 
     /** Keeps the passport. Writing to the list needs the screen lock confirmed a moment ago, so it is asked for now. */
@@ -556,8 +626,14 @@ class MainActivity : Activity() {
             onOpen = {
                 try {
                     val known = unlocked.orEmpty().any { it.isFor(chip) }
-                    if (!known) unlocked = unlocked.orEmpty() + documents.remember(DocumentOpening.from(chip), wanted.nickname, wanted.showName)
-                    showDocuments()
+                    var remark: String? = null
+                    if (!known) {
+                        val added = documents.remember(DocumentOpening.from(chip), wanted.nickname, wanted.showName, wanted.showPhoto, chip)
+                        unlocked = unlocked.orEmpty() + added
+                        // The photo was read but is not a picture this app can decode: it was not kept, and the switch stays on.
+                        if (added.photoPending && chip.photo is PhotoOutcome.Read) remark = getString(R.string.documents_photo_not_shown)
+                    }
+                    showDocuments(remark)
                 } catch (e: UnsupportedDocumentException) {
                     showUnsupported(info = null, chip, e)
                 } catch (e: Exception) {

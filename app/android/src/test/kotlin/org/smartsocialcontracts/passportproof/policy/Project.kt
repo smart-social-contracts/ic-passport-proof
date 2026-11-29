@@ -13,7 +13,7 @@ object Project {
      * shown to the user and never read by code that opens a connection; they quote the licensors' web addresses.
      */
     fun shippedFiles(): List<File> =
-        listOf("android", "core").flatMap { module ->
+        listOf("android", "core", "openjpeg").flatMap { module ->
             File(appDir, "$module/src").listFiles { f -> f.isDirectory && f.name != "test" }.orEmpty().toList()
         }.flatMap { it.walkTopDown().filter(File::isFile).toList() }
             .filterNot { it.parentFile?.name == "licenses" && it.parentFile?.parentFile?.name == "assets" }

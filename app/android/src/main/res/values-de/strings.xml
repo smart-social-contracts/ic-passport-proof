@@ -290,4 +290,23 @@
 
     <!-- About and licences -->
     <string name="licences_title">Info und Lizenzen</string>
+    <!-- The photo (R9) -->
+    <string name="document_show_photo">Foto anzeigen</string>
+    <string name="document_photo_later">Das Foto wird gelesen, wenn Sie dieses Dokument das nächste Mal für eine Anfrage auswählen, oder jetzt mit der Schaltfläche unten.</string>
+    <string name="document_read_photo">Foto jetzt lesen</string>
+    <string name="document_photo_of">Foto von %s</string>
+    <string name="document_photo_open">Foto von %s vergrößert anzeigen</string>
+    <string name="document_photo_kept">Nur auf diesem Telefon gespeichert, verschlüsselt hinter Ihrer Bildschirmsperre. Es erscheint in Meine Dokumente und sonst nirgends und wird nie gesendet.</string>
+    <string name="documents_photo_not_shown">Das Foto konnte nicht angezeigt werden: Das Bild des Chips hat ein Format, das diese App nicht entschlüsseln kann. Es wurde nichts gespeichert.</string>
+    <string name="photo_title">Foto lesen</string>
+    <string name="photo_other_document">Das war nicht „%s“. Halten Sie diesen Reisepass an das Telefon oder prüfen Sie die Angaben.</string>
+    <string name="mrz_photo">Auch das Foto lesen und in Meine Dokumente anzeigen</string>
+    <string name="mrz_photo_note">Aus, solange Sie es nicht einschalten. Das Foto wird vom Chip gelesen, verkleinert und nur auf diesem Telefon gespeichert, verschlüsselt hinter Ihrer Bildschirmsperre. Es wird nie gesendet.</string>
+    <string name="mrz_chosen_photo">Sein Foto wird ebenfalls gelesen, wie Sie es wünschen.</string>
+    <string name="scan_reading_photo">Das Foto wird gelesen. Das dauert am längsten: Halten Sie den Reisepass ruhig…</string>
+    <string name="chip_problem_photo">Das Foto passt nicht zur Sicherheitsdatei des Chips. Halten Sie den Reisepass ruhig und versuchen Sie es erneut.</string>
+    <string name="add_photo_read">Das Foto wurde gelesen. Es wird nur auf diesem Telefon gespeichert, in Meine Dokumente, verschlüsselt hinter Ihrer Bildschirmsperre, und nie gesendet.</string>
+    <string name="add_photo_failed">Das Foto konnte von diesem Dokument nicht gelesen werden. Es wird ohne Foto hinzugefügt; Sie können es in Meine Dokumente erneut versuchen.</string>
+    <string name="photo_not_read">Das Foto konnte von diesem Dokument nicht gelesen werden. Versuchen Sie es erneut.</string>
+    <string name="add_already_photo">Um sein Foto zu sehen, schalten Sie dafür in Meine Dokumente „Foto anzeigen“ ein.</string>
 </resources>

@@ -1,0 +1,225 @@
+/*
+ * Decodes the JPEG 2000 face picture of a passport (DG2) to pixels, in memory, with OpenJPEG.
+ *
+ * What goes in is untrusted: the chip's bytes match the hash in its security object, but nothing on the phone checks
+ * who signed that object. So the size of the input and of the picture are limited here, before anything is allocated
+ * for them, and every failure ends in the same way: the function returns null. The library is given no file, no
+ * network and no logging: it reads from the array it is handed, and no message handler is set, so it prints nothing.
+ *
+ * The picture is decoded at the smallest scale that still has at least the wanted size (a JPEG 2000 codestream can
+ * be decoded at half, a quarter, ... of its size by leaving out its finest levels), which is also what keeps the
+ * memory small. Only 8 bit grey and colour pictures matter for a face, but other depths are scaled to 8 bits.
+ */
+#include <jni.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "openjpeg.h"
+
+/* No face picture on a chip comes near these; they keep a crafted file from asking for gigabytes. */
+#define MAX_INPUT_BYTES (1 << 20)
+#define MAX_SIDE 8192
+#define MAX_PIXELS 8000000
+#define MAX_WANTED_SIDE 4096
+#define STREAM_BUFFER 65536
+
+static const uint8_t JP2_SIGNATURE[12] = {0x00, 0x00, 0x00, 0x0C, 0x6A, 0x50, 0x20, 0x20, 0x0D, 0x0A, 0x87, 0x0A};
+static const uint8_t J2K_SIGNATURE[4] = {0xFF, 0x4F, 0xFF, 0x51};
+
+typedef struct {
+    const uint8_t *bytes;
+    size_t size;
+    size_t position;
+} Source;
+
+static OPJ_SIZE_T source_read(void *buffer, OPJ_SIZE_T count, void *user) {
+    Source *source = (Source *)user;
+    if (source->position >= source->size) return (OPJ_SIZE_T)-1;
+    size_t left = source->size - source->position;
+    size_t n = count < left ? count : left;
+    memcpy(buffer, source->bytes + source->position, n);
+    source->position += n;
+    return n;
+}
+
+static OPJ_OFF_T source_skip(OPJ_OFF_T count, void *user) {
+    Source *source = (Source *)user;
+    if (count < 0) return (OPJ_OFF_T)-1;
+    size_t left = source->size - source->position;
+    size_t n = (uint64_t)count < left ? (size_t)count : left;
+    source->position += n;
+    return (OPJ_OFF_T)n;
+}
+
+static OPJ_BOOL source_seek(OPJ_OFF_T offset, void *user) {
+    Source *source = (Source *)user;
+    if (offset < 0 || (uint64_t)offset > source->size) return OPJ_FALSE;
+    source->position = (size_t)offset;
+    return OPJ_TRUE;
+}
+
+/* How many finest levels to leave out: the largest r for which the picture, halved r times, is still at least as large
+ * as the wanted size in the direction that limits it. The same rule as Thumbnail.sampleSize in the app's core. */
+static int levels_to_skip(uint32_t width, uint32_t height, int wanted_width, int wanted_height) {
+    int r = 0;
+    while (((uint64_t)wanted_width << (r + 1)) <= width || ((uint64_t)wanted_height << (r + 1)) <= height) r++;
+    return r;
+}
+
+/* The sample of a component at the place of pixel (x, y) of the first component, as 0..255. */
+static int sample8(const opj_image_comp_t *c, uint32_t x, uint32_t y, uint32_t width, uint32_t height) {
+    uint32_t cx = (uint32_t)(((uint64_t)x * c->w) / width);
+    uint32_t cy = (uint32_t)(((uint64_t)y * c->h) / height);
+    int64_t v = c->data[(size_t)cy * c->w + cx];
+    if (c->sgnd) v += (int64_t)1 << (c->prec - 1);
+    int64_t top = ((int64_t)1 << c->prec) - 1;
+    if (v < 0) v = 0;
+    if (v > top) v = top;
+    if (c->prec > 8) return (int)(v >> (c->prec - 8));
+    if (c->prec < 8) return (int)(v * 255 / top);
+    return (int)v;
+}
+
+static int clamp8(double v) { return v < 0 ? 0 : v > 255 ? 255 : (int)(v + 0.5); }
+
+/* Why: a picture that says it is CMYK or e-YCC cannot be turned into a face by guessing. */
+static int usable(const opj_image_t *image) {
+    if (image->numcomps < 1 || image->numcomps > 4) return 0;
+    if (image->color_space == OPJ_CLRSPC_CMYK || image->color_space == OPJ_CLRSPC_EYCC) return 0;
+    for (uint32_t i = 0; i < image->numcomps; i++) {
+        const opj_image_comp_t *c = &image->comps[i];
+        if (c->prec < 1 || c->prec > 16 || c->w == 0 || c->h == 0) return 0;
+    }
+    return 1;
+}
+
+/* The pixels as 0xAARRGGBB, with full opacity, in a new array; null if the picture is not usable. */
+static jint *to_argb(const opj_image_t *image, uint32_t *out_width, uint32_t *out_height) {
+    if (!usable(image) || image->comps[0].data == NULL) return NULL;
+    uint32_t width = image->comps[0].w, height = image->comps[0].h;
+    if (width > MAX_SIDE || height > MAX_SIDE || (uint64_t)width * height > MAX_PIXELS) return NULL;
+    int colour = image->numcomps >= 3;
+    for (uint32_t i = 0; i < (colour ? 3u : 1u); i++) {
+        if (image->comps[i].data == NULL) return NULL;
+    }
+    /* Colour with the chroma at a lower resolution is YCbCr, even when the file does not say so. */
+    int ycc = colour && (image->color_space == OPJ_CLRSPC_SYCC ||
+                         image->comps[1].dx != image->comps[0].dx || image->comps[1].dy != image->comps[0].dy);
+
+    jint *pixels = (jint *)malloc((size_t)width * height * sizeof(jint));
+    if (pixels == NULL) return NULL;
+    for (uint32_t y = 0; y < height; y++) {
+        for (uint32_t x = 0; x < width; x++) {
+            int r, g, b;
+            if (!colour) {
+                r = g = b = sample8(&image->comps[0], x, y, width, height);
+            } else {
+                int a = sample8(&image->comps[0], x, y, width, height);
+                int p = sample8(&image->comps[1], x, y, width, height);
+                int q = sample8(&image->comps[2], x, y, width, height);
+                if (ycc) {
+                    r = clamp8(a + 1.402 * (q - 128));
+                    g = clamp8(a - 0.344136 * (p - 128) - 0.714136 * (q - 128));
+                    b = clamp8(a + 1.772 * (p - 128));
+                } else {
+                    r = a;
+                    g = p;
+                    b = q;
+                }
+            }
+            pixels[(size_t)y * width + x] = (jint)(0xFF000000u | ((uint32_t)r << 16) | ((uint32_t)g << 8) | (uint32_t)b);
+        }
+    }
+    *out_width = width;
+    *out_height = height;
+    return pixels;
+}
+
+/* Decodes [bytes] at the scale [wanted_width] x [wanted_height] allows. Null in every case that is not a picture. */
+static jint *decode(const uint8_t *bytes, size_t size, int wanted_width, int wanted_height, uint32_t *width, uint32_t *height) {
+    OPJ_CODEC_FORMAT format;
+    if (size >= sizeof JP2_SIGNATURE && memcmp(bytes, JP2_SIGNATURE, sizeof JP2_SIGNATURE) == 0) {
+        format = OPJ_CODEC_JP2;
+    } else if (size >= sizeof J2K_SIGNATURE && memcmp(bytes, J2K_SIGNATURE, sizeof J2K_SIGNATURE) == 0) {
+        format = OPJ_CODEC_J2K;
+    } else {
+        return NULL;
+    }
+
+    Source source = {bytes, size, 0};
+    opj_stream_t *stream = opj_stream_create(STREAM_BUFFER, OPJ_TRUE);
+    opj_codec_t *codec = opj_create_decompress(format);
+    opj_image_t *image = NULL;
+    jint *pixels = NULL;
+    opj_dparameters_t parameters;
+    uint32_t full_width, full_height;
+    int skip;
+    if (stream == NULL || codec == NULL) goto done;
+    opj_stream_set_read_function(stream, source_read);
+    opj_stream_set_skip_function(stream, source_skip);
+    opj_stream_set_seek_function(stream, source_seek);
+    opj_stream_set_user_data(stream, &source, NULL);
+    opj_stream_set_user_data_length(stream, size);
+
+    opj_set_default_decoder_parameters(&parameters);
+    if (!opj_setup_decoder(codec, &parameters)) goto done;
+    if (!opj_read_header(stream, codec, &image) || image == NULL) goto done;
+
+    /* The size the header promises, checked before the decoder allocates for it. */
+    if (image->numcomps < 1 || image->numcomps > 4) goto done;
+    full_width = image->comps[0].w;
+    full_height = image->comps[0].h;
+    if (full_width == 0 || full_height == 0 || full_width > MAX_SIDE || full_height > MAX_SIDE ||
+        (uint64_t)full_width * full_height > MAX_PIXELS) {
+        goto done;
+    }
+    /* A level that the codestream does not have is refused by the library: try fewer. */
+    skip = levels_to_skip(full_width, full_height, wanted_width, wanted_height);
+    while (skip > 0 && !opj_set_decoded_resolution_factor(codec, (OPJ_UINT32)skip)) skip--;
+
+    if (!opj_decode(codec, stream, image) || !opj_end_decompress(codec, stream)) goto done;
+    pixels = to_argb(image, width, height);
+
+done:
+    if (image != NULL) opj_image_destroy(image);
+    if (codec != NULL) opj_destroy_codec(codec);
+    if (stream != NULL) opj_stream_destroy(stream);
+    return pixels;
+}
+
+/*
+ * int[] Jpeg2000.decode(byte[] picture, int wantedWidth, int wantedHeight): { width, height, pixel 0, pixel 1, ... }
+ * with the pixels as 0xAARRGGBB row by row, or null.
+ */
+JNIEXPORT jintArray JNICALL Java_org_smartsocialcontracts_passportproof_jp2_Jpeg2000_decode(
+    JNIEnv *env, jclass type, jbyteArray picture, jint wanted_width, jint wanted_height) {
+    (void)type;
+    if (picture == NULL || wanted_width < 1 || wanted_width > MAX_WANTED_SIDE || wanted_height < 1 || wanted_height > MAX_WANTED_SIDE) {
+        return NULL;
+    }
+    jsize size = (*env)->GetArrayLength(env, picture);
+    if (size < 12 || size > MAX_INPUT_BYTES) return NULL;
+    uint8_t *bytes = (uint8_t *)malloc((size_t)size);
+    if (bytes == NULL) return NULL;
+    (*env)->GetByteArrayRegion(env, picture, 0, size, (jbyte *)bytes);
+    if ((*env)->ExceptionCheck(env)) {
+        free(bytes);
+        return NULL;
+    }
+
+    uint32_t width = 0, height = 0;
+    jint *pixels = decode(bytes, (size_t)size, wanted_width, wanted_height, &width, &height);
+    free(bytes);
+    if (pixels == NULL) return NULL;
+
+    jsize count = (jsize)(width * height);
+    jintArray result = (*env)->NewIntArray(env, count + 2);
+    if (result != NULL) {
+        jint header[2] = {(jint)width, (jint)height};
+        (*env)->SetIntArrayRegion(env, result, 0, 2, header);
+        (*env)->SetIntArrayRegion(env, result, 2, count, pixels);
+    }
+    free(pixels);
+    return result;
+}

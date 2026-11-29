@@ -55,7 +55,7 @@ class DocumentsTest {
         assertEquals("350101", document.expiry)
         assertEquals("00A", document.numberTail)
         assertNull(document.name)
-        assertNull("the photo comes with a later version", document.photo)
+        assertNull("no photo unless the user asked for it", document.photo)
     }
 
     @Test

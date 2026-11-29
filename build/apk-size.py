@@ -13,6 +13,7 @@ import zipfile
 # The first rule that matches a path wins.
 PARTS = [
     ("prover library (libippprover.so)", lambda n: n == "lib/arm64-v8a/libippprover.so"),
+    ("JPEG 2000 decoder (libippjp2.so)", lambda n: n == "lib/arm64-v8a/libippjp2.so"),
     ("other native libraries (MRZ reader)", lambda n: n.startswith("lib/") and n.endswith(".so")),
     ("SRS (assets/srs)", lambda n: n.startswith("assets/srs/")),
     ("compiled circuits (assets/circuits)", lambda n: n.startswith("assets/circuits/")),

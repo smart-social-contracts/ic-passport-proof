@@ -27,7 +27,7 @@ class NfcChipReaderTest {
     private val passport = ToolPassport.rsaAa()
     private val noEvents: (ChipEvent) -> Unit = {}
 
-    private fun okData() = ReplayChipReader(passport).read(passport.key, null, noEvents)
+    private fun okData() = ReplayChipReader(passport).read(passport.key, null, onEvent = noEvents)
 
     @Test
     fun policyGrowsTimeoutsAndShrinksReads() {
@@ -48,7 +48,7 @@ class NfcChipReaderTest {
         val reader = NfcChipReader(
             connector = { timeout -> timeouts.add(timeout); ScriptedCard({ ResponseAPDU(byteArrayOf(0x90.toByte(), 0)) }) },
             sleep = { sleeps.add(it) },
-            attempt = { _, _, _, block, _ ->
+            attempt = { _, _, _, _, block, _ ->
                 blocks.add(block)
                 if (++attempts < 3) throw ChipException(ChipFailure.CONNECTION_LOST, "lost") else okData()
             },
@@ -64,24 +64,44 @@ class NfcChipReaderTest {
     }
 
     @Test
+    fun theChipIsAskedForItsPhotoOnlyWhenTheCallerSaysSoAndOnEveryRetry() {
+        fun attemptsAskedFor(read: (NfcChipReader) -> Unit): List<Boolean> {
+            val asked = mutableListOf<Boolean>()
+            val reader = NfcChipReader(
+                { ScriptedCard({ ResponseAPDU(byteArrayOf(0x90.toByte(), 0)) }) },
+                sleep = {},
+                attempt = { _, _, _, withPhoto, _, _ ->
+                    asked.add(withPhoto)
+                    if (asked.size < 3) throw ChipException(ChipFailure.CONNECTION_LOST, "lost") else okData()
+                },
+            )
+            read(reader)
+            return asked
+        }
+        assertEquals("not asked for unless said", listOf(false, false, false), attemptsAskedFor { it.read(passport.key, null) {} })
+        assertEquals(listOf(false, false, false), attemptsAskedFor { it.read(passport.key, null, withPhoto = false) {} })
+        assertEquals(listOf(true, true, true), attemptsAskedFor { it.read(passport.key, null, withPhoto = true) {} })
+    }
+
+    @Test
     fun givesUpAfterTheLastAttempt() {
         var attempts = 0
-        val reader = NfcChipReader({ ScriptedCard({ ResponseAPDU(byteArrayOf(0x90.toByte(), 0)) }) }, sleep = {}, attempt = { _, _, _, _, _ ->
+        val reader = NfcChipReader({ ScriptedCard({ ResponseAPDU(byteArrayOf(0x90.toByte(), 0)) }) }, sleep = {}, attempt = { _, _, _, _, _, _ ->
             attempts++
             throw ChipException(ChipFailure.TIMEOUT, "slow")
         })
-        assertEquals(ChipFailure.TIMEOUT, assertThrows(ChipException::class.java) { reader.read(passport.key, null, noEvents) }.failure)
+        assertEquals(ChipFailure.TIMEOUT, assertThrows(ChipException::class.java) { reader.read(passport.key, null, onEvent = noEvents) }.failure)
         assertEquals(3, attempts)
     }
 
     @Test
     fun aWrongKeyIsNotRetried() {
         var attempts = 0
-        val reader = NfcChipReader({ ScriptedCard({ ResponseAPDU(byteArrayOf(0x90.toByte(), 0)) }) }, sleep = {}, attempt = { _, _, _, _, _ ->
+        val reader = NfcChipReader({ ScriptedCard({ ResponseAPDU(byteArrayOf(0x90.toByte(), 0)) }) }, sleep = {}, attempt = { _, _, _, _, _, _ ->
             attempts++
             throw ChipException(ChipFailure.ACCESS_DENIED, "wrong key")
         })
-        assertEquals(ChipFailure.ACCESS_DENIED, assertThrows(ChipException::class.java) { reader.read(passport.key, null, noEvents) }.failure)
+        assertEquals(ChipFailure.ACCESS_DENIED, assertThrows(ChipException::class.java) { reader.read(passport.key, null, onEvent = noEvents) }.failure)
         assertEquals(1, attempts)
     }
 
@@ -91,9 +111,9 @@ class NfcChipReaderTest {
         val reader = NfcChipReader(
             { ScriptedCard({ ResponseAPDU(byteArrayOf(0x90.toByte(), 0)) }).also(cards::add) },
             sleep = {},
-            attempt = { _, _, _, _, _ -> if (cards.size < 2) throw ChipException(ChipFailure.OTHER, "x") else okData() },
+            attempt = { _, _, _, _, _, _ -> if (cards.size < 2) throw ChipException(ChipFailure.OTHER, "x") else okData() },
         )
-        reader.read(passport.key, null, noEvents)
+        reader.read(passport.key, null, onEvent = noEvents)
         assertEquals(2, cards.size)
         assertTrue(cards.all { it.closed })
     }
@@ -104,10 +124,10 @@ class NfcChipReaderTest {
         val reader = NfcChipReader(
             { if (++connects < 2) throw ChipException(ChipFailure.CONNECTION_LOST, "gone") else ScriptedCard({ ResponseAPDU(byteArrayOf(0x90.toByte(), 0)) }) },
             sleep = {},
-            attempt = { _, _, _, _, _ -> okData() },
+            attempt = { _, _, _, _, _, _ -> okData() },
         )
         assertSame(ChipFailure.CONNECTION_LOST, ChipException(ChipFailure.CONNECTION_LOST, "").failure)
-        reader.read(passport.key, null, noEvents)
+        reader.read(passport.key, null, onEvent = noEvents)
         assertEquals(2, connects)
     }
 
@@ -116,7 +136,7 @@ class NfcChipReaderTest {
     @Test
     fun aChipThatRefusesEverythingMeansAccessDenied() {
         val card = ScriptedCard({ ResponseAPDU(byteArrayOf(0x6A.toByte(), 0x82.toByte())) })
-        val e = assertThrows(ChipException::class.java) { JmrtdChipReader.readOnce(card, passport.key, null, 224, noEvents) }
+        val e = assertThrows(ChipException::class.java) { JmrtdChipReader.readOnce(card, passport.key, null, false, 224, onEvent = noEvents) }
         assertEquals(ChipFailure.ACCESS_DENIED, e.failure)
         assertTrue(card.commands.isNotEmpty())
     }
@@ -124,13 +144,13 @@ class NfcChipReaderTest {
     @Test
     fun aLostLinkIsReportedAsLost() {
         val card = ScriptedCard({ throw CardServiceException("Tag was lost") }, lost = true)
-        val e = assertThrows(ChipException::class.java) { JmrtdChipReader.readOnce(card, passport.key, null, 224, noEvents) }
+        val e = assertThrows(ChipException::class.java) { JmrtdChipReader.readOnce(card, passport.key, null, false, 224, onEvent = noEvents) }
         assertEquals(ChipFailure.CONNECTION_LOST, e.failure)
     }
 
     @Test
     fun requiresAnEightByteChallenge() {
         val card = ScriptedCard({ ResponseAPDU(byteArrayOf(0x90.toByte(), 0)) })
-        assertThrows(IllegalArgumentException::class.java) { JmrtdChipReader.readOnce(card, passport.key, ByteArray(7), 224, noEvents) }
+        assertThrows(IllegalArgumentException::class.java) { JmrtdChipReader.readOnce(card, passport.key, ByteArray(7), false, 224, onEvent = noEvents) }
     }
 }

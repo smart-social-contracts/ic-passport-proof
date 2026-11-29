@@ -298,4 +298,23 @@
 
     <!-- About and licences -->
     <string name="licences_title">About and licences</string>
+    <!-- The photo (R9) -->
+    <string name="document_show_photo">Show photo</string>
+    <string name="document_photo_later">The photo is read the next time you choose this document for a request, or now with the button below.</string>
+    <string name="document_read_photo">Read the photo now</string>
+    <string name="document_photo_of">Photo of %s</string>
+    <string name="document_photo_open">Show the photo of %s larger</string>
+    <string name="document_photo_kept">Kept only on this phone, encrypted behind your screen lock. Shown in My documents and nowhere else, and never sent.</string>
+    <string name="documents_photo_not_shown">The photo could not be shown: the chip\'s picture is in a form this app cannot decode. Nothing was kept.</string>
+    <string name="photo_title">Read the photo</string>
+    <string name="photo_other_document">That was not “%s”. Hold that passport to the phone, or check the details.</string>
+    <string name="mrz_photo">Also read the photo and show it in My documents</string>
+    <string name="mrz_photo_note">Off unless you turn it on. The photo is read from the chip, made small and kept only on this phone, encrypted behind your screen lock. It is never sent.</string>
+    <string name="mrz_chosen_photo">Its photo will be read too, as you asked.</string>
+    <string name="scan_reading_photo">Reading the photo. This takes the longest: keep the passport still…</string>
+    <string name="chip_problem_photo">The photo does not match the chip\'s security file. Hold the passport still and try again.</string>
+    <string name="add_photo_read">The photo was read. It is kept only on this phone, in My documents, encrypted behind your screen lock, and never sent.</string>
+    <string name="add_photo_failed">The photo could not be read from this document. It is added without it; you can try again from My documents.</string>
+    <string name="photo_not_read">The photo could not be read from this document. Try again.</string>
+    <string name="add_already_photo">To see its photo, turn on Show photo for it in My documents.</string>
 </resources>

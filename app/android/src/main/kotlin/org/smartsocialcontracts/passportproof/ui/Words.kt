@@ -122,6 +122,7 @@ class Words(private val context: Context) {
                 ReadStep.READING_DG1 -> R.string.scan_reading_data
                 ReadStep.READING_DG15 -> R.string.scan_reading_key
                 ReadStep.ACTIVE_AUTHENTICATION -> R.string.scan_checking_chip
+                ReadStep.READING_PHOTO -> R.string.scan_reading_photo
                 ReadStep.DONE -> R.string.scan_done
             },
         )
@@ -147,6 +148,7 @@ class Words(private val context: Context) {
             ChipProblem.KEY_NOT_READ -> R.string.chip_problem_key_missing
             ChipProblem.SETTINGS_MISMATCH -> R.string.chip_problem_settings
             ChipProblem.ANSWER_INVALID -> R.string.chip_problem_answer
+            ChipProblem.PHOTO_MISMATCH -> R.string.chip_problem_photo
         },
     )
 

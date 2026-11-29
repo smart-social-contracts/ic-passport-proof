@@ -11,8 +11,11 @@ import org.smartsocialcontracts.passportproof.R
 import org.smartsocialcontracts.passportproof.core.progress.StepState
 import org.smartsocialcontracts.passportproof.core.progress.StepStatus
 
-/** The user wants the document remembered, under [nickname], with or without the holder's name. */
-class Remember(val nickname: String, val showName: Boolean)
+/**
+ * The user wants the document remembered, under [nickname], with or without the holder's name. [showPhoto] is only ever
+ * set when a passport is added: the photo was asked for in the same read.
+ */
+class Remember(val nickname: String, val showName: Boolean, val showPhoto: Boolean = false)
 
 class ProveActions(
     /** With what to remember, or null to remember nothing. */

@@ -53,6 +53,12 @@ class DocumentActions(
     /** Read a passport to add it. Null on a phone without a screen lock, where nothing can be kept. */
     val add: (() -> Unit)?,
     val showName: (RememberedDocument, Boolean) -> Unit,
+    /** Turning it off deletes the stored photo at once. */
+    val showPhoto: (RememberedDocument, Boolean) -> Unit,
+    /** Read the chip now for the photo the user asked to see. */
+    val readPhoto: (RememberedDocument) -> Unit,
+    /** The document's own screen, with the photo larger. */
+    val open: (RememberedDocument) -> Unit,
     val rename: (RememberedDocument) -> Unit,
     val delete: (RememberedDocument) -> Unit,
     val deleteAll: () -> Unit,
@@ -61,13 +67,14 @@ class DocumentActions(
 
 /**
  * The remembered documents, shown only after the user confirmed the screen lock. Each shows its nickname, the issuing
- * country, the expiry date and the end of the number, and the holder's name only where the user turned that on.
- * [usable] is false on a phone without a screen lock. [kept] counts everything that is stored, which can be more than
+ * country, the expiry date and the end of the number, and the holder's name and photo only where the user turned them
+ * on. [usable] is false on a phone without a screen lock. [kept] counts everything that is stored, which can be more than
  * can be shown: a record whose key went with a removed screen lock cannot be opened any more, but it can be deleted,
- * so "Delete all" is offered whenever anything is kept.
+ * so "Delete all" is offered whenever anything is kept. [remark] says what came of the last thing the user did.
  */
-fun documentsScreen(ui: Ui, words: Words, documents: List<RememberedDocument>, usable: Boolean, kept: Int, actions: DocumentActions): View {
+fun documentsScreen(ui: Ui, words: Words, documents: List<RememberedDocument>, usable: Boolean, kept: Int, remark: String?, actions: DocumentActions): View {
     val content = mutableListOf<View>(ui.title(ui.text(R.string.home_documents)), ui.lead(ui.text(R.string.documents_lead)))
+    remark?.let { content.add(ui.alert(it)) }
     if (!usable) content.add(ui.alert(ui.text(R.string.documents_no_lock)))
     if (kept > documents.size) content.add(ui.alert(ui.text(R.string.documents_unreadable)))
     if (kept == 0 && usable) content.add(ui.note(ui.text(R.string.documents_empty)))
@@ -76,13 +83,16 @@ fun documentsScreen(ui: Ui, words: Words, documents: List<RememberedDocument>, u
         val line = listOfNotNull(
             ui.switch(ui.text(R.string.document_show_name), document.showName) { on -> actions.showName(document, on) },
             if (document.showName && document.name == null) ui.note(ui.text(R.string.document_name_later)) else null,
+            ui.switch(ui.text(R.string.document_show_photo), document.showPhoto) { on -> actions.showPhoto(document, on) },
+            if (document.photoPending) ui.note(ui.text(R.string.document_photo_later)) else null,
+            if (document.photoPending) ui.secondaryButton(ui.text(R.string.document_read_photo)) { actions.readPhoto(document) } else null,
             ui.row(
                 ui.textButton(ui.text(R.string.document_rename)) { actions.rename(document) },
                 ui.textButton(ui.text(R.string.delete)) { actions.delete(document) }.apply { contentDescription = ui.text(R.string.document_delete, name) },
                 weights = listOf(1f, 1f),
             ),
         )
-        content.add(ui.card(summary(ui, words, document), *line.toTypedArray()))
+        content.add(ui.card(summary(ui, words, document, onPhoto = { actions.open(document) }), *line.toTypedArray()))
     }
     val buttons = listOfNotNull(
         actions.add?.let { ui.primaryButton(ui.text(R.string.documents_add), it) },
@@ -96,28 +106,53 @@ fun documentsScreen(ui: Ui, words: Words, documents: List<RememberedDocument>, u
  * name, and say that nothing is sent now. [known] is the nickname under which this passport is in the list already;
  * [problem] is why it could not be added.
  */
-fun addDocumentScreen(ui: Ui, known: String?, problem: String?, onAdd: (Remember) -> Unit, onCancel: () -> Unit): View {
+fun addDocumentScreen(ui: Ui, known: String?, photo: PhotoRead, problem: String?, onAdd: (Remember) -> Unit, onCancel: () -> Unit): View {
     val content = mutableListOf<View>(ui.title(ui.text(R.string.documents_add)), ui.body(ui.text(R.string.prove_read)))
     problem?.let { content.add(ui.alert(it)) }
     if (known != null) {
         content.add(ui.remark(ui.text(R.string.add_already, known)))
+        if (photo != PhotoRead.NOT_ASKED) content.add(ui.note(ui.text(R.string.add_already_photo)))
         return ui.screen(ui.text(R.string.documents_add), onCancel, content, listOf(ui.primaryButton(ui.text(R.string.home_documents), onCancel)))
     }
     val nickname = ui.field(ui.text(R.string.document_nickname), ui.text(R.string.document_nickname_hint))
     val showName = ui.switch(ui.text(R.string.document_show_name), checked = false) {}
     content.add(ui.card(nickname.view, showName, ui.note(ui.text(R.string.add_kept))))
+    when (photo) {
+        PhotoRead.NOT_ASKED -> {}
+        PhotoRead.READ -> content.add(ui.remark(ui.text(R.string.add_photo_read)))
+        PhotoRead.FAILED -> content.add(ui.alert(ui.text(R.string.add_photo_failed)))
+    }
     content.add(ui.body(ui.text(R.string.add_later)))
     val buttons = listOf(
-        ui.primaryButton(ui.text(R.string.add_save)) { onAdd(Remember(nickname.input.text.toString().trim(), showName.isChecked)) },
+        ui.primaryButton(ui.text(R.string.add_save)) { onAdd(Remember(nickname.input.text.toString().trim(), showName.isChecked, showPhoto = photo != PhotoRead.NOT_ASKED)) },
         ui.textButton(ui.text(R.string.cancel), onCancel),
     )
     return ui.screen(ui.text(R.string.documents_add), onCancel, content, buttons)
 }
 
+/** The document's own screen: the photo as large as the app keeps it, and what the list shows of the document. */
+fun documentScreen(ui: Ui, words: Words, document: RememberedDocument, onBack: () -> Unit): View {
+    val name = nameOf(ui, document)
+    val photo = document.photo?.let { ui.photo(it, 144, ui.text(R.string.document_photo_of, name)) }
+    val content = mutableListOf<View>(ui.title(name))
+    if (photo != null) {
+        (photo.layoutParams as LinearLayout.LayoutParams).topMargin = ui.dp(Ui.GAP_LARGE)
+        content.add(photo)
+        content.add(ui.note(ui.text(R.string.document_photo_kept)))
+    } else {
+        content.add(ui.note(ui.text(R.string.document_no_photo)))
+    }
+    document.name?.let { content.add(ui.body(it)) }
+    content.add(ui.note(ui.text(R.string.document_issued_by, words.country(document.country))))
+    content.add(ui.note(ui.text(R.string.document_expires, words.zoneDate(document.expiry))))
+    content.add(ui.mono(ui.text(R.string.number_tail, document.numberTail)).apply { contentDescription = ui.text(R.string.document_number_ends, document.numberTail) })
+    return ui.screen(name, onBack, content)
+}
+
 /** Which remembered document the user is about to read: tapping one chooses it. */
 fun documentPickerScreen(ui: Ui, words: Words, documents: List<RememberedDocument>, onPick: (RememberedDocument) -> Unit, onBack: () -> Unit): View {
     val cards = documents.map { document ->
-        ui.card(summary(ui, words, document)).apply {
+        ui.card(summary(ui, words, document, photo = false)).apply {
             isFocusable = true
             setOnClickListener { onPick(document) }
         }
@@ -136,10 +171,12 @@ fun renameScreen(ui: Ui, document: RememberedDocument, onSave: (String) -> Unit,
 private fun nameOf(ui: Ui, document: RememberedDocument) = document.nickname.ifEmpty { ui.text(R.string.document_unnamed) }
 
 /**
- * What a document shows of itself: a plain figure where the photo will be (the app does not read the photo yet), the
- * nickname, the holder's name if the user turned it on, the country, the expiry date and the end of the number.
+ * What a document shows of itself: its photo if the user turned that on and it was read, else a plain figure, the
+ * nickname, the holder's name if the user turned it on, the country, the expiry date and the end of the number. With
+ * [onPhoto] the photo is a button that opens the document's own screen. Only My documents shows the photo ([photo]): the
+ * screen that asks which document is about to be read for a request shows the figure.
  */
-private fun summary(ui: Ui, words: Words, document: RememberedDocument): View {
+private fun summary(ui: Ui, words: Words, document: RememberedDocument, onPhoto: (() -> Unit)? = null, photo: Boolean = true): View {
     val facts = ui.column(
         *listOfNotNull(
             ui.body(nameOf(ui, document)).apply { typeface = Typeface.DEFAULT_BOLD },
@@ -150,9 +187,24 @@ private fun summary(ui: Ui, words: Words, document: RememberedDocument): View {
         ).toTypedArray(),
     )
     facts.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginStart = ui.dp(Ui.GAP_LARGE) }
-    val photo = ui.icon(R.drawable.ic_avatar, R.color.ink_soft, 48).apply {
-        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
-        contentDescription = ui.text(R.string.document_no_photo)
+    val picture = document.photo?.takeIf { photo }?.let { ui.photo(it, THUMBNAIL_DP, ui.text(R.string.document_photo_of, nameOf(ui, document))) }?.apply {
+        if (onPhoto != null) {
+            contentDescription = ui.text(R.string.document_photo_open, nameOf(ui, document))
+            isFocusable = true
+            setOnClickListener { onPhoto() }
+        }
+    } ?: ui.icon(R.drawable.ic_avatar, R.color.ink_soft, 48).apply {
+        // The figure says "no photo" only where a photo could have been: it is nothing but a picture where the photo is not shown.
+        if (photo) {
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+            contentDescription = ui.text(R.string.document_no_photo)
+        }
     }
-    return ui.row(photo, facts, top = 0)
+    return ui.row(picture, facts, top = 0)
 }
+
+/** What came of asking the chip for the photo when a passport is added. */
+enum class PhotoRead { NOT_ASKED, READ, FAILED }
+
+/** The photo of a document in the list: 54 dp wide and 72 high (3:4). */
+private const val THUMBNAIL_DP = 54

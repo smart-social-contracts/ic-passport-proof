@@ -22,8 +22,31 @@ for lib in $libs; do
   grep -qxF "$lib" <(grep -v '^#' "$here/native-allowlist.txt") || fail "native library $lib is not in tools/native-allowlist.txt"
 done
 
+# R1, R2, R9: the photo of a passport is decoded from memory and nothing else. The JPEG 2000 decoder is in the APK, the one
+# function it exports is the one the app's code declares, and it imports nothing that opens a file or a connection, runs a
+# program, logs or prints on its own, so a decoder that read or wrote or sent anything could not get past this. (OpenJPEG's
+# functions that dump a picture's description write to a FILE the caller hands them: they are in the library because its
+# codec object points to them, never called, and the app hands them nothing; fprintf, fputc, fwrite and stdout are therefore
+# not on the list.)
+jp2="lib/arm64-v8a/libippjp2.so"
+entries="$(unzip -Z1 "$apk")"
+grep -qxF "$jp2" <<<"$entries" || fail "the APK has no $jp2"
+nm="$ANDROID_HOME/ndk/27.1.12297006/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+unzip -p "$apk" "$jp2" > "$work/libippjp2.so"
+exported="$("$nm" -D --defined-only "$work/libippjp2.so" | awk '{print $3}' | sort | tr '\n' ' ')"
+[ "$exported" = "Java_org_smartsocialcontracts_passportproof_jp2_Jpeg2000_decode " ] || fail "$jp2 exports '$exported', expected its one JNI function"
+forbidden='^(socket|connect|bind|listen|accept|accept4|send|sendto|sendmsg|recv|recvfrom|recvmsg|getaddrinfo|gethostbyname|open|open64|openat|creat|fopen|fopen64|freopen|fdopen|popen|unlink|remove|rename|mkdir|dlopen|dlsym|system|execve|execv|execvp|fork|posix_spawn|syslog|write|puts|putchar|printf|__printf_chk|__android_log_.*)$'
+bad="$("$nm" -D --undefined-only "$work/libippjp2.so" | awk '{print $2}' | sed 's/@.*//' | grep -E "$forbidden" || true)"
+[ -z "$bad" ] || fail "$jp2 imports what opens files or connections, runs programs, logs or prints: $(echo $bad)"
+# The dex files go to a file before they are searched: `grep -q` stops at its first match, which kills `unzip` on the other end
+# of a pipe, and with pipefail that failed pipeline would read as "no match".
+unzip -p "$apk" 'classes*.dex' > "$work/classes.dex"
+grep -aq 'org/smartsocialcontracts/passportproof/jp2/Jpeg2000' "$work/classes.dex" || fail "the app's code does not name the class that $jp2 exports its function for"
+
 # R3: no Google services, Firebase, ML Kit or Play classes in the dex files.
-if unzip -p "$apk" 'classes*.dex' | grep -aqE 'com/google/android/(gms|play|datatransport)|com/google/firebase|com/google/mlkit|androidx/'; then
+if grep -aqE 'com/google/android/(gms|play|datatransport)|com/google/firebase|com/google/mlkit|androidx/' "$work/classes.dex"; then
   fail "dex files reference Google services, Firebase, ML Kit, Play or AndroidX classes"
 fi
 

@@ -11,6 +11,7 @@ itself reads.
     app/prover-native/sources.lock         the C++ sources of the prover (Barretenberg and what it fetches)
     circuits/deps.lock                     Noir dependencies; circuits/vendor/zkpassport for the vendored libraries
     app/tools/fetch-tesseract.sh           the MRZ reader's sources and language data
+    app/tools/fetch-openjpeg.sh            the photo decoder's sources (JPEG 2000)
     app/prover-native/srs.sh               the SRS
     the toolchain pins                     app/tools/fetch-toolchain.sh, app/prover-native/TOOLCHAIN, circuits/TOOLCHAIN,
                                            and the base image in build/Dockerfile
@@ -51,6 +52,7 @@ LICENSES = {
     "msgpack-c": "BSL-1.0",
     "libdeflate": "MIT",
     "nlohmann-json": "MIT",
+    "openjpeg": "BSD-2-Clause",
 }
 
 # The toolchain pins: (display name, file, variable holding the URL, variable holding the sha256, pattern that finds
@@ -239,6 +241,13 @@ def data_components():
         components.append(source)
         components.append(data_component("mrz.traineddata", pins["MRZ_URL"], pins["MRZ_SHA256"],
                                          "MRZ language data of Doubango's tesseractMRZ, BSD-3-Clause (app/tools/fetch-tesseract.sh)"))
+    openjpeg = REPO / "app/tools/fetch-openjpeg.sh"
+    if openjpeg.exists():
+        pins = shell_variables("app/tools/fetch-openjpeg.sh")
+        component = github_component(pins["OPENJPEG_URL"], "2.5.4", pins["OPENJPEG_COMMIT"], "required",
+                                     [property_("tree-sha256", pins["OPENJPEG_SHA256"]),
+                                      property_("builds", "libippjp2.so, the JPEG 2000 decoder for the photo of a passport, from source")])
+        components.append(with_licence(component, "openjpeg"))
     return components
 
 

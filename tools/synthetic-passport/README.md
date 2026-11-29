@@ -35,7 +35,8 @@ family ([coverage](../../docs/phase0/coverage.md)); the documents themselves sta
 | `brainpool512` | ECDSA brainpoolP512r1 (explicit), SHA-512 | ECDSA brainpoolP512r1 (explicit), SHA-512 | SHA-512 | none | BR |
 | `dg_<x>_sa_<y>`, twelve of them | ECDSA P-256, SHA-256 | `<y>` = SHA-1: RSA-2048, PKCS#1 v1.5; SHA-256: ECDSA P-256; SHA-384: ECDSA P-384; SHA-512: ECDSA P-521; each with `<y>` | `<x>`, which is not `<y>` | ECDSA P-256, SHA-256 | |
 
-All are TD3 passports with a version-0 LDS Security Object, DG1 and a DG2 placeholder without a face image. One
+All are TD3 passports with a version-0 LDS Security Object, DG1 and a DG2 placeholder without a face image (the
+[photo documents](#photo-documents) below have one). One
 hash serves the data groups, the signed attributes and the DSC's signature, except in the twelve `dg_<x>_sa_<y>`
 profiles, one for every pair of different hashes: the LDS Security Object lists the data groups hashed with `<x>`,
 and the SignerInfo digests the eContent (and the DSC signs the signed attributes) with `<y>`. Each has DG14 and DG15,
@@ -95,3 +96,28 @@ checked against the RFC 6979 test vector.
   groups are hashed with another algorithm than their signed attributes.
 - The chip's access protocols (BAC, PACE, secure messaging). A replay has to supply those itself from the key data
   in `passport.json`.
+
+## Photo documents
+
+For the app's "Show photo" (app/README.md, "My documents") the tool also makes four documents whose DG2 holds a made-up face
+picture, in each format a chip uses. The picture is a cartoon drawn by [`make_faces.py`](make_faces.py) (it needs Pillow, only
+to draw again), not anyone's photograph; [`faces/`](faces) holds it as `face.jpg`, `face.jp2` (JPEG 2000 in a JP2 file,
+lossless, so a decoder must give back `face.png` exactly), `face.j2k` (a bare, lossy codestream) and `face-grey.jp2`.
+
+```
+python -m synthetic_passport photos
+python -m synthetic_passport generate-photo rsa_aa_jp2 /some/directory
+```
+
+| Name | Profile | Picture |
+|---|---|---|
+| `rsa_aa_jpeg` | `rsa_aa` | `face.jpg`, JPEG |
+| `rsa_aa_jp2` | `rsa_aa` | `face.jp2`, JPEG 2000 file |
+| `ecdsa_noaa_j2k` | `ecdsa_noaa` | `face.j2k`, JPEG 2000 codestream |
+| `ecdsa_noaa_grey` | `ecdsa_noaa` | `face-grey.jp2`, one component |
+
+DG2 is the template 75 around one biometric information (7F61, 7F60) whose data block (5F2E) is an ISO/IEC 19794-5:2005 facial
+image record with no feature points. Keys, certificates and every other file are those of the profile; only DG2 and the SOD
+that lists its hash differ. The dumps are in [`documents-photo/`](documents-photo), kept apart from `documents/` because the
+circuit tests and the witness vectors go through every document there and none of them looks at DG2. A test fails if they
+differ from what the generator writes.

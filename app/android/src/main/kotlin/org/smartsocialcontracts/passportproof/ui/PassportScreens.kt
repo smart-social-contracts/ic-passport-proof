@@ -19,6 +19,8 @@ import org.smartsocialcontracts.passportproof.nfc.AntennaSpot
 class MrzActions(
     /** [read] turns what was typed into the key that opens the chip, or throws MrzException. */
     val next: (read: () -> MrzKey) -> Unit,
+    /** The photo switch was turned on or off (where the screen has one). */
+    val photo: (Boolean) -> Unit,
     val camera: () -> Unit,
     /** Between the three fields and the zone's lines. */
     val otherWay: () -> Unit,
@@ -40,12 +42,16 @@ class MrzScreen(val view: View, private val ui: Ui, private val problems: Linear
 
 /**
  * The details that open the chip, typed as three fields or as the zone's lines. [fromCamera] is what the camera read,
- * for the user to compare; [chosen] the remembered document the user picked, whose expiry date is filled in. [title]
- * says what the passport is read for.
+ * for the user to compare; [chosen] the remembered document the user picked, whose expiry date is filled in, and which
+ * says so if its photo will be read too. [title] says what the passport is read for. [photo] is the state of the
+ * switch that asks for the photo to be read with the passport that is being added (R9), or null where there is none.
  */
-fun mrzScreen(ui: Ui, title: String, zoneMode: Boolean, problem: String?, fromCamera: MrzKey?, chosen: RememberedDocument?, actions: MrzActions): MrzScreen {
+fun mrzScreen(ui: Ui, title: String, zoneMode: Boolean, problem: String?, fromCamera: MrzKey?, chosen: RememberedDocument?, photo: Boolean?, actions: MrzActions): MrzScreen {
     val content = mutableListOf<View>(ui.title(title), ui.lead(ui.text(R.string.mrz_lead)))
-    chosen?.let { content.add(ui.remark(ui.text(R.string.mrz_chosen, it.nickname.ifEmpty { ui.text(R.string.document_unnamed) }))) }
+    chosen?.let {
+        val name = it.nickname.ifEmpty { ui.text(R.string.document_unnamed) }
+        content.add(ui.remark(ui.text(R.string.mrz_chosen, name) + if (it.photoPending) " " + ui.text(R.string.mrz_chosen_photo) else ""))
+    }
     if (fromCamera != null) content.add(ui.remark(ui.text(R.string.mrz_from_camera)))
     val problems = ui.column()
     problem?.let { problems.addView(ui.alert(it)) }
@@ -81,6 +87,7 @@ fun mrzScreen(ui: Ui, title: String, zoneMode: Boolean, problem: String?, fromCa
         read = { MrzKey.fromFields(typed(number), typed(birth), typed(expiry), typed(checks[0]), typed(checks[1]), typed(checks[2]), typed(can)) }
     }
     content.add(ui.textButton(ui.text(if (zoneMode) R.string.mrz_use_fields else R.string.mrz_use_zone), actions.otherWay))
+    photo?.let { content.add(ui.card(ui.switch(ui.text(R.string.mrz_photo), it, actions.photo), ui.note(ui.text(R.string.mrz_photo_note)))) }
     val buttons = listOf(ui.primaryButton(ui.text(R.string.continue_)) { actions.next(read) }, ui.textButton(ui.text(R.string.cancel), actions.cancel))
     return MrzScreen(ui.screen(title, actions.back, content, buttons), ui, problems)
 }

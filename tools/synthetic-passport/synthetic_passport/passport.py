@@ -26,7 +26,8 @@ def _key(spec, exponent, drbg):
 class Passport:
     """Everything about one synthetic document: the chip files and the keys and parts behind them."""
 
-    def __init__(self, profile):
+    def __init__(self, profile, face=None):
+        """`face` (photos.Face) puts a made-up face picture into DG2; without it DG2 is a placeholder with no image."""
         self.profile = profile
         seed = "ipp synthetic passport v1/" + profile.name
         holder = profile.holder
@@ -53,7 +54,8 @@ class Passport:
             holder.sex,
             holder.date_of_expiry,
         )
-        self.files = {1: mrz.dg1(self.mrz), 2: lds.dg2_placeholder()}
+        dg2 = lds.dg2_face(face.image, face.jpeg2000, face.width, face.height) if face else lds.dg2_placeholder()
+        self.files = {1: mrz.dg1(self.mrz), 2: dg2}
 
         self.aa_key = None
         if profile.aa:

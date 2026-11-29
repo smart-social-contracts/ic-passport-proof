@@ -20,6 +20,8 @@ enum class ChipProblem {
     SETTINGS_MISMATCH,
     /** The chip's answer to the challenge does not verify under its key. */
     ANSWER_INVALID,
+    /** The photo (DG2) does not match its hash in the SOD: a bad read of a long file, or a damaged document. */
+    PHOTO_MISMATCH,
 }
 
 /**
@@ -50,6 +52,8 @@ object ChipChecks {
         if (data.dg15 != null && !matches(15, data.dg15)) problems.add(ChipProblem.KEY_MISMATCH)
         if (data.dg15 == null && 15 in hashes) problems.add(ChipProblem.KEY_NOT_READ)
         if (data.dg14 != null && !matches(14, data.dg14)) problems.add(ChipProblem.SETTINGS_MISMATCH)
+        // The photo is checked like every other file before it is used for anything.
+        if (data.photo is PhotoOutcome.Read && !matches(2, data.photo.dg2)) problems.add(ChipProblem.PHOTO_MISMATCH)
 
         val outcome = data.activeAuth
         if (outcome is ActiveAuthOutcome.Done) {

@@ -12,6 +12,7 @@ an Internet Computer canister. The decisions behind the stack are in
 |---|---|
 | `core/` | Plain JVM Kotlin: protocol encodings, IC client, proof flow. No Android classes, so tests run on the JVM. |
 | `android/` | The app: plain Views and framework APIs only. No AndroidX, no Google libraries (R3, R12). |
+| `tesseract/`, `openjpeg/` | Native libraries built from source with the NDK: the MRZ reader's (Tesseract, Leptonica) and the photo decoder's (OpenJPEG, with its JNI function and the Java class that declares it). |
 | `tools/` | Toolchain download with checksums, the build sandbox, the APK policy check. |
 | `gradle/` | Version catalog (exact versions) and `verification-metadata.xml` (SHA-256 of every dependency, R13). |
 
@@ -96,16 +97,19 @@ JMRTD 0.8.10, scuba 0.1.0 and BouncyCastle, unmodified, from Maven Central (LGPL
 
 - `ChipReader` is the seam: `NfcChipReader` reads a real chip, the tests replay a synthetic one. It returns `ChipData`:
   the raw EF.COM, EF.SOD, EF.DG1 and, if the SOD lists it, EF.DG15 with EF.DG14 (which names the hash of an ECDSA key),
-  plus the chip's Active Authentication answer. DG2, the photo, is never read (R9).
+  plus the chip's Active Authentication answer. DG2, the photo, is read only when the caller asks for it, which the app does
+  only for a document whose "Show photo" switch the user turned on (R9; see "The photo").
 - One attempt (`JmrtdChipReader`): PACE with the CAN or the MRZ if EF.CardAccess offers it, else BAC (also if PACE fails
   for a reason other than a lost link); EF.COM, EF.SOD, EF.DG1; EF.DG15 and `INTERNAL AUTHENTICATE` with the request's
-  8-byte challenge if the SOD lists DG15. A chip that has DG15 but does not answer gives `ActiveAuthOutcome.Failed`, so
-  the proof can say `aa_skipped` instead of silently dropping to `none_unsupported`.
+  8-byte challenge if the SOD lists DG15; then, only if asked, EF.DG2 (`withPhoto`). A chip that has DG15 but does not
+  answer gives `ActiveAuthOutcome.Failed`, so the proof can say `aa_skipped` instead of silently dropping to
+  `none_unsupported`. A document that lists no DG2, or a chip that will not give it, gives `PhotoOutcome.Failed` and the
+  rest of the read stands; a lost link or a timeout during DG2 fails the read like anywhere else, so that the retries apply.
 - Retries (`NfcChipReader`, `RetryPolicy`): failures that holding the document still can fix (lost link, timeout) repeat
   the whole session up to three times with a longer transceive timeout (8, 12, 16 s, at most 20) and smaller reads
   (224, 160, 112 bytes). A refused key (`ACCESS_DENIED`) is never retried. The numbers follow the field-tested policy of
   the Apache-2.0 NFC module of the app the maintainers examined in phase 0; no code was copied (see `NOTICE`).
-- `ChipChecks` runs on the phone before any proof: the data groups must match the SOD's hashes, and the AA answer must
+- `ChipChecks` runs on the phone before any proof: the data groups (DG2 too, if it was read) must match the SOD's hashes, and the AA answer must
   verify under the DG15 key (`ActiveAuthVerifier`: ISO 9796-2 scheme 1 for RSA, plain r||s ECDSA). The certificate
   chain from the state's CSCA to the SOD is checked inside the proof, not here.
 - The screen shows where to hold the document and says what is happening (unlocking, reading, authenticating, a
@@ -278,6 +282,51 @@ the SRS copy and the adapter on Android (the JVM tests use fakes for them).
 in Kotlin takes about 0.6 ms per hash on a loaded laptop, so a tree of 10^4 leaves would cost about 13 s and 10^5 about two
 minutes there; the native library is used instead (see above) and the Kotlin path is only the fallback.
 
+## The photo (`core/.../photo`, `openjpeg/`, `android/.../photo`)
+
+DG2 is a BER structure around an ISO/IEC 19794-5 (or the newer 39794-5) facial image record, and the picture in it is a
+JPEG or JPEG 2000 file (a JP2 file, or a bare codestream). `FaceImage.of` (core, plain JVM) finds the first picture in the
+biometric data block by its file signature and names its format; a DG2 with no picture, or another format, gives none.
+`AndroidPhotoMaker` then makes the small picture: a JPEG is decoded by the framework (`BitmapFactory`, at the largest
+power-of-two reduction that keeps the result at least as large as the kept size, after checking its header says JPEG and not
+too many pixels); a JPEG 2000 picture is decoded by **OpenJPEG 2.5.4 (BSD-2-Clause), built from source with the pinned NDK**,
+exactly as Tesseract is:
+
+- `tools/fetch-openjpeg.sh` fetches OpenJPEG's repository at the commit of the tag v2.5.4 (`6c4a29b0...`, only the library's
+  directories) and fails unless the commit is that one **and** the sha256 over every file of the checkout is the one in the
+  script (`0956952667...`, the same kind of tree hash as `prover-native/sources.lock`). `tools/build.sh` runs it. It is not a
+  release tarball: GitHub makes those archives on request and does not promise their bytes.
+- The `:openjpeg` module builds `libippjp2.so` from one CMake file (`openjpeg/src/main/cpp/CMakeLists.txt`): the decoder's
+  sources, listed there, with the two configuration headers written out and no threads, and `jpeg2000.c`, about 200 lines of
+  JNI. The same file builds for this machine in `openjpeg/test-host.sh`. The flags are those of `:tesseract`: release,
+  16 KB pages, no build id, build paths and the date mapped away (the two-build job of CI covers it), and the library
+  exports its one JNI function and nothing else.
+- `jpeg2000.c` limits what it is given before anything is allocated for it (1 MiB of input, 8192 pixels a side, 8 million
+  pixels), decodes only from the array it is handed, sets no message handler, and returns null for anything it does not
+  accept; the picture is decoded at the smallest scale that still has the kept size (a JPEG 2000 codestream can leave its finest
+  levels out), which also keeps the memory small. Grey and colour pictures of 1 to 16 bits, signed or not, with sRGB or
+  sYCC (and chroma at a lower resolution) are handled; CMYK and e-YCC are refused.
+- `tools/native-allowlist.txt` lists `libippjp2.so`. `tools/check-apk.sh` fails unless the APK has it, unless it exports
+  exactly `Java_org_smartsocialcontracts_passportproof_jp2_Jpeg2000_decode`, unless the app's code names that class, and if
+  it imports anything that opens a file or a connection, runs a program or logs (`socket`, `connect`, `open`, `fopen`,
+  `dlopen`, `system`, `__android_log_*`, ...). `build/sbom.py` lists OpenJPEG (commit and tree hash), `NOTICE` and the
+  in-app licences name it.
+
+The JNI function's loading and behaviour are checked without a phone by `openjpeg/test-host.sh <work-dir>`, which CI runs:
+it builds the library for the CI machine from the same files and calls it from a JVM (`openjpeg/tests/JniSmoke.java`) on the
+made-up faces of `tools/synthetic-passport/faces`: a lossless JP2 comes back pixel for pixel, the sizes it chooses are those
+`Thumbnail.sampleSize` gives, a lossy codestream and a grey picture and a picture marked sYCC are right, and what is not a
+picture, what is too large (a header that says 100000 pixels), and 450 damaged variants (cut short, bits flipped) end in
+null or in a picture of the size it says, never in a crash. **Not run on a phone**: the library on arm64, BitmapFactory's
+decoding of a real passport JPEG, and every real chip's DG2.
+
+Tested on the JVM (`PhotoTest`, `DocumentPhotoTest`, `NfcChipReaderTest`): finding the picture in the DG2 of the four
+synthetic photo documents (`tools/synthetic-passport/documents-photo`: JPEG, JP2, J2K, grey; the pictures are a drawn
+cartoon, never a person) and not in the placeholder DG2 of the others, in a DG2 of another format, or in damaged files;
+the size rule; the DG2 hash check (a flipped bit is `PHOTO_MISMATCH`); the record's round trip, the switch off deleting the
+picture, deleting one and all, and a record of version 1; the chip being asked for DG2 only when told to, on every retry;
+and that none of the picture is in the technical details or in the inputs of the proofs.
+
 ## Test documents
 
 The tests that need a chip use the documents of `tools/synthetic-passport` (`rsa_aa` and `ecdsa_noaa`), made by an
@@ -339,12 +388,32 @@ up, sealed with AES-256-GCM keys that live in the Android Keystore (`store/Keyst
   birth are not on the phone unless the name was asked for. Because DG1 is not kept, a name switched on later appears
   the next time the document is read. There is one file per document; "Delete" removes one, "Delete all" removes the
   files and the key. "Delete all" is offered whenever anything is kept, also when nothing can be shown: a record whose
-  key is dead can still be deleted. The photo is not read (R9): the list shows a plain figure in its place, and
-  `RememberedDocument.photo` is always empty until a later change reads DG2.
+  key is dead can still be deleted.
+- **The photo** (the maintainer's decision of 29 Nov 2026, the "middle path"; R9). **Off unless the user turns it on,
+  per document**: each remembered document has a "Show photo" switch next to "Show name". Only then is DG2 read from the
+  chip, and only a small picture made from it is kept, in the same sealed record as the name (the record's format is
+  version 2: the switch, and the picture, a JPEG, in the field that was always empty in version 1; a record of version 1
+  opens with the switch off and is written as version 2 when it is next saved).
+  - *When it is read.* When a passport is added, if the user turned on "Also read the photo" on the details screen (off by
+    default); and at the next read of a document whose switch is on and which has no photo yet: when the user chose it
+    from My documents for a request (the details screen says "Its photo will be read too"), or with the button "Read the
+    photo now" on its card, which reads the chip for that document alone and keeps nothing else. A document read in a
+    request without being chosen is **not** asked for its photo: the app does not know which document it is before
+    reading, and My documents is locked. The card says when the photo is still to be read. If the chip will not give the
+    photo, the document is added or the proof goes on without it and the screen says so.
+  - *What is kept.* Not DG2 and not the picture the chip holds, but a new JPEG of at most 144 x 192 pixels (quality 80,
+    about 3 KB): the list shows it 54 dp wide and the document's own screen (tap the photo) twice that, which is what
+    this size fills sharply; anything larger would keep more of a face than the app can show. It is made by decoding,
+    scaling and encoding again, so nothing of the original, its metadata included, is in it.
+  - *Turning it off* deletes the stored picture at once (the record is written again without it); "Delete" and "Delete
+    all" remove it with the record. It is shown in My documents (the list and the document's own screen) and nowhere
+    else (the screen that asks which document a request is about shows the figure). It is never sent, never part of a proof or a request, and not in "Copy technical details", which never reads
+    DG2; the app writes no log, no cache and no clipboard text of it, the files are not backed up, and the window is
+    `FLAG_SECURE`. `DocumentPhotoTest`, `PhotoTest` and the policy tests check the parts of this that a test can see.
 - **Add a passport** (the maintainer's decision of 29 Nov 2026) puts a passport in the list without a request: from My
   documents, and from the home screen while the list is empty. It is the same path as in a request (the details typed
   or read by the camera, the chip read with the same guidance, the same checks of what was read), then a nickname and
-  the "Show name" switch. There is no request, so the chip is not asked to sign anything, and **nothing is sent and
+  the "Show name" switch; the photo is asked for on the details screen, before the read. There is no request, so the chip is not asked to sign anything, and **nothing is sent and
   nothing is registered**: the registry takes a registration only for an open request (`register_document(request_id,
   proofs)`). The phone keeps the same record as above, with a salt it drew and the private nullifier worked out from
   the document, and the first request answered with that passport registers it; later ones skip registration. The
@@ -453,7 +522,7 @@ They run with the unit tests and in `tools/check-apk.sh`, and fail the build on:
 - a dependency from Google services, Firebase, ML Kit, Play, analytics, crash reporting or install referrer, or any
   AndroidX library;
 - JitPack, `mavenLocal`, dynamic versions, or a missing `verification-metadata.xml`;
-- a native library that is not in `tools/native-allowlist.txt`.
+- a native library that is not in `tools/native-allowlist.txt`, and, for the photo decoder, what `check-apk.sh` says above.
 
 ## Your own registry (a fork)
 

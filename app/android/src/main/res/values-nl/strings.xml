@@ -290,4 +290,23 @@
 
     <!-- About and licences -->
     <string name="licences_title">Info en licenties</string>
+    <!-- The photo (R9) -->
+    <string name="document_show_photo">Foto tonen</string>
+    <string name="document_photo_later">De foto wordt gelezen als je dit document de volgende keer voor een verzoek kiest, of nu met de knop hieronder.</string>
+    <string name="document_read_photo">Foto nu lezen</string>
+    <string name="document_photo_of">Foto van %s</string>
+    <string name="document_photo_open">Foto van %s groter tonen</string>
+    <string name="document_photo_kept">Alleen op deze telefoon bewaard, versleuteld achter je schermvergrendeling. Te zien in Mijn documenten en nergens anders, en nooit verzonden.</string>
+    <string name="documents_photo_not_shown">De foto kon niet worden getoond: het beeld op de chip heeft een vorm die deze app niet kan decoderen. Er is niets bewaard.</string>
+    <string name="photo_title">Foto lezen</string>
+    <string name="photo_other_document">Dat was niet “%s”. Houd dat paspoort tegen de telefoon, of controleer de gegevens.</string>
+    <string name="mrz_photo">Lees ook de foto en toon die in Mijn documenten</string>
+    <string name="mrz_photo_note">Uit, tenzij je het aanzet. De foto wordt van de chip gelezen, verkleind en alleen op deze telefoon bewaard, versleuteld achter je schermvergrendeling. Hij wordt nooit verzonden.</string>
+    <string name="mrz_chosen_photo">De foto wordt ook gelezen, zoals je vroeg.</string>
+    <string name="scan_reading_photo">De foto wordt gelezen. Dit duurt het langst: houd het paspoort stil…</string>
+    <string name="chip_problem_photo">De foto komt niet overeen met het beveiligingsbestand van de chip. Houd het paspoort stil en probeer opnieuw.</string>
+    <string name="add_photo_read">De foto is gelezen. Hij wordt alleen op deze telefoon bewaard, in Mijn documenten, versleuteld achter je schermvergrendeling, en nooit verzonden.</string>
+    <string name="add_photo_failed">De foto kon niet van dit document worden gelezen. Het wordt zonder toegevoegd; je kunt het opnieuw proberen via Mijn documenten.</string>
+    <string name="photo_not_read">De foto kon niet van dit document worden gelezen. Probeer het opnieuw.</string>
+    <string name="add_already_photo">Om de foto te zien, zet je Foto tonen voor dit document aan in Mijn documenten.</string>
 </resources>

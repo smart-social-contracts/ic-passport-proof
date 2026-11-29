@@ -42,7 +42,8 @@ more phones and documents, and what needs the maintainer (signing, mainnet, the 
   7 are refused because their exponent is neither 3 nor 65537 (NG, IR, SN).
 
 **Phase 2: the Android app** ([app/](../app/README.md)). Native Kotlin.
-- **Chip and MRZ:** JMRTD for PACE/BAC, reading DG1, DG14, DG15 and the SOD (never DG2), and Active Authentication.
+- **Chip and MRZ:** JMRTD for PACE/BAC, reading DG1, DG14, DG15 and the SOD, and Active Authentication. DG2, the photo, only for a document whose "Show photo" switch
+  the user turned on (R9): decoded on the phone (JPEG 2000 by OpenJPEG, built from source), kept only in the sealed record.
   The MRZ comes from the camera (Tesseract built from source) or manual entry.
 - **IC client:** our own, with certified calls and a BLS check.
 - **Proof flow:** a plain-words consent screen; circuit selection from the document's algorithms, with a named
