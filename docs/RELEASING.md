@@ -105,7 +105,7 @@ section 7.5). Do not sign with Gradle or Android Studio.
    exits 0 if the signed APK is the unsigned build plus the signature. (`apksigcopier` needs `apksigner` on the path.)
 
 5. **Write the checksums and sign them.** `SHA256SUMS` of the release lists what you publish: the signed APK, the SBOM and
-   the LGPL bundle. Not the test-signed APK, and not the unsigned one (keep that out of the release: the signed APK is the
+   the LGPL bundle (the SBOM names the unsigned APK's hash: the signed one differs from it by the signature only). Not the test-signed APK, and not the unsigned one (keep that out of the release: the signed APK is the
    release, and `build/rebuild.sh` makes the unsigned one for anyone who wants it).
 
    ```
