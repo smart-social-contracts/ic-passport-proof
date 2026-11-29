@@ -14,6 +14,15 @@ installs nothing else on your machine.
 It prints `SAME` if the release is the build plus a signature. With no APK given it prints the SHA-256 of the unsigned
 build, to compare with the release's `SHA256SUMS`.
 
+A quicker, weaker check needs no build: GitHub's attestation of the release's unsigned APK (and SBOM, LGPL bundle,
+`SHA256SUMS`) says which workflow run and commit built it.
+
+```
+gh attestation verify ic-passport-proof-<version>-unsigned.apk --repo smart-social-contracts/ic-passport-proof
+```
+
+It trusts GitHub's runners and Sigstore; the rebuild trusts neither.
+
 ## What it does
 
 1. Clones the repository and checks out the tag. The tag is not trusted by name: the script prints the commit.

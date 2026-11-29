@@ -192,6 +192,9 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: write
+      # For the build provenance: a short-lived Sigstore certificate (id-token) and the attestation itself.
+      id-token: write
+      attestations: write
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
@@ -206,6 +209,18 @@ jobs:
           version=$(basename draft/release/ic-passport-proof-*-unsigned.apk -unsigned.apk)
           version=${version#ic-passport-proof-}
           [ "$TAG" = "v$version" ] || { echo "tag $TAG, but the APK is version $version" >&2; exit 1; }
+      # Signed SLSA build provenance for each release file: this repository, this workflow, this commit and run built
+      # it. Check with `gh attestation verify <file> --repo smart-social-contracts/ic-passport-proof`. The test-signed
+      # APK is a throwaway and is not attested; the maintainer's signed APK is checked against the attested unsigned one
+      # with apksigcopier (docs/RELEASING.md).
+      - name: Attest the release files
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            draft/release/*-unsigned.apk
+            draft/release/*.cdx.json
+            draft/release/*-lgpl-sources.tar.gz
+            draft/release/SHA256SUMS
       - name: Create the draft release
         run: |
           # A draft of the same tag from an earlier run is replaced. Published releases are never touched.
