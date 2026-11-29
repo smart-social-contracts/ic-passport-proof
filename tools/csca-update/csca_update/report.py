@@ -1,20 +1,23 @@
 """The human-readable diff of a proposal, as Markdown."""
+import hashlib
 from collections import defaultdict
 
 from .times import utc
 
 
-def render_markdown(plan):
+def render_markdown(plan, parts):
     out = [f"# CSCA trust-anchor proposal {utc(plan.created_at)}", ""]
-    out += _summary(plan) + _sources(plan) + _removals(plan) + _additions(plan) + _expired(plan) + _unreadable(plan)
+    out += (_summary(plan, parts) + _parts(plan, parts) + _sources(plan) + _removals(plan) + _additions(plan)
+            + _expired(plan) + _unreadable(plan))
     return "\n".join(out).rstrip() + "\n"
 
 
-def _summary(plan):
+def _summary(plan, parts):
     rows = [
         ("Certificates in the current set", len(plan.current)),
         ("Certificates to add", len(plan.add)),
         ("Certificates to remove", len(plan.remove)),
+        ("Proposal files", len(parts)),
         ("Expired certificates found in the lists (not added)", len(plan.expired)),
         ("Certificates in the current set that no list carries but did not come from a configured list (kept)",
          plan.retained),
@@ -22,6 +25,20 @@ def _summary(plan):
     out = ["## Summary", "", "| | Count |", "|---|---|"] + [f"| {name} | {n} |" for name, n in rows]
     if not plan.add and not plan.remove:
         out += ["", "**No change: the current set already matches the lists.**"]
+    return out + [""]
+
+
+def _parts(plan, parts):
+    if not plan.add and not plan.remove:
+        return []
+    out = ["## Proposal files", "",
+           "Each file is a complete proposal. Apply them in this order, one registry change each; the removals are in "
+           "the first.", "",
+           "| File | Additions | Removals | Countries | Bytes | SHA-256 |", "|---|---|---|---|---|---|"]
+    for part in parts:
+        countries = " to ".join(part.countries) if part.countries else ""
+        out.append(f"| {part.name} | {part.adds} | {part.removes} | {countries} | {len(part.text)} | "
+                   f"`{hashlib.sha256(part.text.encode()).hexdigest()}` |")
     return out + [""]
 
 

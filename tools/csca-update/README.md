@@ -10,13 +10,19 @@ and applies the proposal to the registry (see `docs/MAINTENANCE.md`, "Certificat
 
 ```
 pip install --require-hashes --only-binary=:all: -r requirements.txt
-python3 -I csca-update propose --out-dir out [--created-at 2026-11-29T00:00:00Z]
-python3 -I csca-update record-applied out/proposal.json     # after a controller applied it
+python3 -I csca-update propose --out-dir out [--max-add 150] [--created-at 2026-11-29T00:00:00Z]
+python3 -I csca-update record-applied out/proposal-*.json   # after a controller applied them, in this order
 ```
 
-`propose` writes `out/proposal.json` and `out/diff.md`, and prints one line of counts. It exits with 1, writing
-nothing, if any list is refused or cannot be fetched, so a bad list never gives a partial proposal. Run `python3 -I` so
-that Python does not read modules from the current folder.
+`propose` writes `out/proposal-001.json`, `out/proposal-002.json`, ... and one `out/diff.md`, and prints one line of
+counts. It exits with 1, writing nothing, if any list is refused or cannot be fetched, so a bad list never gives a
+partial proposal; it also refuses an `--out-dir` that already holds proposal files, so that an old part is never
+mistaken for a new one. Run `python3 -I` so that Python does not read modules from the current folder.
+
+`--max-add` is the most certificates in one proposal file (default 150, about 0.3 MB). A larger change is split into
+numbered files that the registry applies one after the other, each as its own logged change. Every file stays under
+1 MiB; `propose` fails, naming the file, if one would not (lower `--max-add`). `record-applied` takes all the files, in
+the order they were applied, and changes `current.json` only if every one of them fits.
 
 `--created-at` is the proposal's creation time and also the moment certificates are checked against (a certificate
 whose `notAfter` is earlier is expired). Without it the latest signing date among the lists is used. The same lists,
@@ -53,6 +59,11 @@ shows. An independent channel (the ICAO PKD) needs a terms agreement, so it is n
 
 ## What goes in the proposal
 
+The proposal is cut into **parts**, `proposal-001.json` onward. Each part is a complete `ipp-csca-proposal/1` with the
+same `created_at` and `sources`; the removals are in the first part, and the additions follow in order of country and
+certificate hash, at most `--max-add` per part. An empty proposal is one part with empty `add` and `remove`; the diff
+then says `No change` and there is nothing to apply.
+
 - **add**: certificates in a verified list, not expired, not in the current set.
 - **remove**: certificates in the current set that are expired (`expired on <date>`), or that no list carries any more
   (`no longer in any source list`). The second reason applies only to certificates whose recorded `source` is one of
@@ -72,7 +83,7 @@ Format `ipp-csca-proposal/1`, compact JSON on one line, implemented by the regis
 - `add` is sorted by `country` and certificate hash. `der_b64` is the certificate as it appears in the list,
   `country` its `C=` in upper case, and `source` the `url` of the first list (by source id) that carries it. The
   diff shows every list that carries it.
-- `remove` is sorted by `cert_sha256` (SHA-256 of the DER, hex).
+- `remove` is sorted by `cert_sha256` (SHA-256 of the DER, hex), and only in the first part.
 
 ## Files
 

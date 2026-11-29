@@ -9,13 +9,20 @@ The proposal format `ipp-csca-proposal/1` is implemented by the registry caniste
 
 `source` of an added certificate is the url of one of `sources`: the first list, in order of source id, that
 carries it. `sha256` of a source is the hash of the list file that was verified (for a zip, the file inside it).
+
+The proposal is written as numbered parts, each a complete proposal with the same `sources` and at most `max_add`
+additions, so that every part is small enough for one registry call. The parts are applied in order; the removals
+are in the first one.
 """
 import base64
 import json
 from dataclasses import dataclass
 
+from .errors import CscaUpdateError
 from .snapshot import PROPOSAL_FORMAT
 from .times import utc
+
+MAX_PART_BYTES = 1024 * 1024
 
 
 @dataclass
@@ -77,6 +84,15 @@ def build_plan(results, current, created_at):
     return Plan(created_at, sorted(results, key=lambda r: r.source.url), current, add, expired, remove, retained)
 
 
+@dataclass
+class Part:
+    name: str            # proposal-001.json
+    text: str            # the file's content
+    adds: int
+    removes: int
+    countries: tuple     # first and last country of its additions, or None
+
+
 def proposal_dict(plan):
     return {
         "format": PROPOSAL_FORMAT,
@@ -89,6 +105,23 @@ def proposal_dict(plan):
     }
 
 
-def proposal_text(plan):
-    """The proposal file: compact JSON, so that the same inputs always give the same bytes."""
-    return json.dumps(proposal_dict(plan), separators=(",", ":")) + "\n"
+def proposal_parts(plan, max_add):
+    """The proposal as numbered parts (always at least one), in the order they are to be applied.
+
+    Additions keep the order of the whole proposal (country, then certificate hash). Every part must stay under
+    MAX_PART_BYTES; the text is ASCII, so its length is its size.
+    """
+    whole = proposal_dict(plan)
+    chunks = [whole["add"][i:i + max_add] for i in range(0, len(whole["add"]), max_add)] or [[]]
+    parts = []
+    for number, adds in enumerate(chunks, start=1):
+        removes = whole["remove"] if number == 1 else []
+        # Compact JSON, so that the same inputs always give the same bytes.
+        text = json.dumps(dict(whole, add=adds, remove=removes), separators=(",", ":")) + "\n"
+        name = f"proposal-{number:03d}.json"
+        if len(text) >= MAX_PART_BYTES:
+            raise CscaUpdateError(f"{name} would be {len(text)} bytes, not under {MAX_PART_BYTES}: use a smaller "
+                                  f"--max-add (the first part also carries all {len(removes)} removals)")
+        countries = (adds[0]["country"], adds[-1]["country"]) if adds else None
+        parts.append(Part(name, text, len(adds), len(removes), countries))
+    return parts
