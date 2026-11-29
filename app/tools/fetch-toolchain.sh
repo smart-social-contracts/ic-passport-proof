@@ -23,7 +23,7 @@ mkdir -p "$dir/dl"
 dir=$(cd "$dir" && pwd)
 
 download() { # url sha256 file
-  [ -f "$dir/dl/$3" ] || curl -fsSL -o "$dir/dl/$3" "$1"
+  [ -f "$dir/dl/$3" ] || curl -fsSL --retry 3 --retry-delay 5 -o "$dir/dl/$3" "$1"
   echo "$2  $dir/dl/$3" | sha256sum -c - >/dev/null || { echo "checksum mismatch: $3" >&2; rm -f "$dir/dl/$3"; exit 1; }
 }
 

@@ -103,6 +103,44 @@ Tested on the JVM only: AA against BouncyCastle's independent ISO 9796-2 signer 
 tested on a real chip or phone** (none was available): PACE, BAC, extended-length reads and the NFC screen need the first
 real passport test.
 
+## Proving (`core/.../crypto`, `prover`, `flow`)
+
+- `crypto/` is a Kotlin port of the reference `crypto-py/ipp_crypto`: Poseidon2, byte packing, the Merkle trees, the
+  trust-anchor leaf, the document leaf, the private and scoped nullifiers, the chain commitments and the public input
+  layouts. `CryptoVectorsTest` compares every function with the results of `nargo execute`
+  (`crypto-py/tests/vectors/noir.json`), so the three implementations (Noir, Python, Kotlin) agree.
+- `prover/Prover.kt`: a thin interface over the native library built in `prover-native/`: `version()`, `prove(circuit,
+  inputs)` and `verificationKey(circuit)`. The native `prove` returns `u32be(proof length) || proof || public inputs`;
+  `Prover.decode` reads that. **The prover must report Barretenberg 5.2.1** (`Toolchain.BB_VERSION`, from
+  `circuits/TOOLCHAIN`): `Prover.requireExpectedVersion` refuses to start otherwise, because the canister's verifier
+  rejects proofs of other versions. The version string only has to contain `5.2.1` as a whole number.
+- `flow/ProofFlow.kt` answers one request with a document just read: `DocumentOpening` (salt, DG1, private nullifier from
+  the SOD, DG15; `SodParts` takes the SOD's content and signature in the form the circuits take them) and its leaf; the
+  registry's leaves are downloaded and the app computes its own path; if the leaf is not in the tree the three
+  registration proofs are made and sent first; then the request proof. **Every proof is checked against the request
+  before anything is sent**: its public inputs must carry the request's scope id, binding, mask, min age and the tree
+  root the app computed, and the fresh-chip-authentication value if the request demands it; a registration proof must
+  output the leaf the app computed. A request that demands the chip's proof is refused up front for a document that
+  cannot give it.
+- Storage (R1): nothing is stored unless the user ticks "Remember this document". Then the opening is encrypted with an
+  Android Keystore AES-256-GCM key in a file that is excluded from backups; "Forget it now" on the home screen deletes
+  the file and the key. One document at most.
+- The prover's native library goes to `prover-native/out/jniLibs/arm64-v8a/libippprover.so` (`sourceSets.main.jniLibs` in
+  `android/build.gradle.kts`; AGP does not strip it again). It is in `tools/native-allowlist.txt`, so `check-apk.sh`
+  accepts it and rejects any other `.so`. Circuits are read from `assets/circuits/<circuit id>.json`.
+
+**What is stubbed.** The prover (`UnavailableProver`: every call says the library is not in this build) and the witness
+builder (`PendingWitnessBuilder`): the field names and array layouts of each circuit's inputs come with the circuits'
+`main` functions, and are not guessed. Until both exist the app stops at "The proof was not made", sends nothing, and
+says why. The flow, its checks and the registry calls are tested with an in-memory registry, a fake prover that echoes the
+public inputs it is given, and a fake witness builder. The registry's Candid answers (`Verified`, `TreeInfo`, `CscaEntry`)
+follow protocol section 8; the registry is not on main yet, so they are not tested against it.
+
+**Known cost.** The phone computes its Merkle path itself (protocol section 8), which hashes every leaf once. Poseidon2
+in Kotlin takes about 0.6 ms per hash on a loaded laptop, so a tree of 10^4 leaves costs about 13 s and 10^5 about two
+minutes, more on a phone. Fine for the first documents; for more, cache the tree levels between runs or call
+Barretenberg's Poseidon2 through the native library.
+
 ## Policy tests (R2, R3, R7, R12, R13)
 
 They run with the unit tests and in `tools/check-apk.sh`, and fail the build on:
