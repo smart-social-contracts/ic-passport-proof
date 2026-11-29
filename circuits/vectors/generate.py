@@ -57,7 +57,7 @@ def inputs():
     }
 
 
-PADDED_SIZES = {"tbs_certificate": 700, "dg1": 95, "e_content": 700, "signed_attributes": 256, "dg15": 640}
+PADDED_SIZES = {"tbs_certificate": 1200, "dg1": 95, "e_content": 700, "signed_attributes": 256, "dg15": 640}
 
 
 def toml_value(value):

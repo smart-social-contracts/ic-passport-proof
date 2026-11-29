@@ -38,7 +38,7 @@ fn main(
     csca_fingerprint: Field,
     rsa_4096_key: [u8; 512],
     p384_key: [u8; 96],
-    tbs_certificate: [u8; 700],
+    tbs_certificate: [u8; 1200],
     dg1: DG1Data,
     e_content: EContentData,
     signed_attributes: SignedAttrsData,
