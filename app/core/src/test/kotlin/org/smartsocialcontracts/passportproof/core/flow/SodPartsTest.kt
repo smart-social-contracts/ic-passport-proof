@@ -8,7 +8,7 @@ import org.junit.Test
 import org.jmrtd.Util
 import org.smartsocialcontracts.passportproof.core.chip.ChipData
 import org.smartsocialcontracts.passportproof.core.chip.ReplayChipReader
-import org.smartsocialcontracts.passportproof.core.chip.SyntheticPassport
+import org.smartsocialcontracts.passportproof.core.chip.ToolPassport
 import org.smartsocialcontracts.passportproof.core.ic.hexToBytes
 import org.smartsocialcontracts.passportproof.core.ic.toHex
 import java.io.ByteArrayInputStream
@@ -31,7 +31,7 @@ class SodPartsTest {
 
     @Test
     fun anRsaSignatureHasTheLengthOfTheModulus() {
-        val passport = SyntheticPassport()
+        val passport = ToolPassport.rsaAa()
         val chip = ReplayChipReader(passport).read(passport.key, null) {}
         val sod = org.jmrtd.lds.SODFile(ByteArrayInputStream(chip.sod))
         val key = sod.docSigningCertificate.publicKey as RSAPublicKey
@@ -45,7 +45,7 @@ class SodPartsTest {
 
     @Test
     fun shortRsaSignaturesAreLeftPadded() {
-        val key = SyntheticPassport().aaPublic!!
+        val key = ToolPassport.rsaAa().aaPublic!!
         val padded = SodParts.rsaSignature(byteArrayOf(0, 0, 5, 6), key)
         assertEquals(key.modulus.bitLength() / 8, padded.size)
         assertEquals("0506", padded.takeLast(2).toByteArray().toHex())
@@ -86,14 +86,14 @@ class SodPartsTest {
 
     @Test
     fun theOpeningRoundTripsAndKnowsItsDocument() {
-        val passport = SyntheticPassport()
+        val passport = ToolPassport.rsaAa()
         val chip = ReplayChipReader(passport).read(passport.key, null) {}
         val opening = DocumentOpening.from(chip)
         val again = DocumentOpening.decode(opening.encode())
         assertEquals(opening.leaf, again.leaf)
         assertEquals(opening.salt, again.salt)
         assertTrue(opening.isFor(chip))
-        val other = SyntheticPassport()
+        val other = ToolPassport.noAa()
         assertTrue(!opening.isFor(ReplayChipReader(other).read(other.key, null) {}))
         assertThrows(IllegalArgumentException::class.java) { DocumentOpening.decode(opening.encode() + byteArrayOf(0)) }
         assertThrows(IllegalArgumentException::class.java) { DocumentOpening.decode(byteArrayOf(9)) }
@@ -101,7 +101,7 @@ class SodPartsTest {
 
     @Test
     fun theSaltIsRandomAndBelowTheFieldModulus() {
-        val passport = SyntheticPassport(withAa = false)
+        val passport = ToolPassport.noAa()
         val chip: ChipData = ReplayChipReader(passport).read(passport.key, null) {}
         val salts = List(5) { DocumentOpening.from(chip).salt }
         assertEquals(5, salts.toSet().size)

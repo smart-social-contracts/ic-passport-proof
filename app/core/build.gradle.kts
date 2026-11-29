@@ -24,8 +24,6 @@ dependencies {
     implementation(libs.jmrtd)
     implementation(libs.scuba.smartcards)
     testImplementation(libs.junit)
-    // Builds synthetic documents (certificates) for the chip tests.
-    testImplementation(libs.bouncycastle.bcpkix)
 }
 
 tasks.test {

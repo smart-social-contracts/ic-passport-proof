@@ -9,13 +9,13 @@ import org.junit.Test
 import org.smartsocialcontracts.passportproof.core.chip.ActiveAuthOutcome
 import org.smartsocialcontracts.passportproof.core.chip.ChipData
 import org.smartsocialcontracts.passportproof.core.chip.ReplayChipReader
-import org.smartsocialcontracts.passportproof.core.chip.SyntheticPassport
+import org.smartsocialcontracts.passportproof.core.chip.ToolPassport
 import org.smartsocialcontracts.passportproof.core.protocol.Protocol
 import org.smartsocialcontracts.passportproof.core.prover.ProverException
 import java.math.BigInteger
 
 class ProofFlowTest {
-    private val passport = SyntheticPassport()
+    private val passport = ToolPassport.rsaAa()
     private val request = TestRequests.build()
     private val noEvents: (FlowEvent) -> Unit = {}
     private val clock = { 1_795_000_000_000L }
@@ -82,7 +82,7 @@ class ProofFlowTest {
     @Test
     fun anOpeningOfAnotherDocumentIsNotUsed() {
         val store = MemoryOpeningStore()
-        val other = SyntheticPassport()
+        val other = ToolPassport.rsaAa()
         store.saved = DocumentOpening.from(ReplayChipReader(other).read(other.key, null) {})
         val registry = FakeRegistry()
         flow(registry, store = store).run(request, chip(), remember = false, onEvent = noEvents)
@@ -131,7 +131,7 @@ class ProofFlowTest {
     fun aRequestThatNeedsTheChipRefusesADocumentWithoutIt() {
         val needsChip = TestRequests.build(mask = 1 or 8)
         val challenge = Protocol.aaChallenge(needsChip.binding)
-        val plain = SyntheticPassport(withAa = false)
+        val plain = ToolPassport.noAa()
         val noAa = ReplayChipReader(plain).read(plain.key, challenge) {}
         assertTrue(noAa.activeAuth is ActiveAuthOutcome.NotSupported)
         val e = assertThrows(FlowException::class.java) { flow().run(needsChip, noAa, false, noEvents) }
@@ -152,7 +152,7 @@ class ProofFlowTest {
 
     @Test
     fun noAaDocumentsUseTheCircuitWithoutIt() {
-        val plain = SyntheticPassport(withAa = false)
+        val plain = ToolPassport.noAa()
         val chip = ReplayChipReader(plain).read(plain.key, Protocol.aaChallenge(request.binding)) {}
         val prover = FakeProver()
         flow(prover = prover).run(request, chip, false, noEvents)
