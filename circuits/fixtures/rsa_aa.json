@@ -1,0 +1,144 @@
+{
+ "csca_proposal": "csca_proposal.json",
+ "csca_root": "113063d2b6fe980baa6ffceb521d3aca5475c9af23ab0f28b50c2720893e5f3a",
+ "registration": [
+  {
+   "circuit_id": "reg_dsc_rsa4096_sha256",
+   "proof": "rsa_aa/reg_dsc_rsa4096_sha256.proof",
+   "public_inputs": "rsa_aa/reg_dsc_rsa4096_sha256.public_inputs",
+   "inputs": "rsa_aa/reg_dsc_rsa4096_sha256.inputs.toml"
+  },
+  {
+   "circuit_id": "reg_sod_rsa2048_sha256",
+   "proof": "rsa_aa/reg_sod_rsa2048_sha256.proof",
+   "public_inputs": "rsa_aa/reg_sod_rsa2048_sha256.public_inputs",
+   "inputs": "rsa_aa/reg_sod_rsa2048_sha256.inputs.toml"
+  },
+  {
+   "circuit_id": "reg_dg_sha256",
+   "proof": "rsa_aa/reg_dg_sha256.proof",
+   "public_inputs": "rsa_aa/reg_dg_sha256.public_inputs",
+   "inputs": "rsa_aa/reg_dg_sha256.inputs.toml"
+  }
+ ],
+ "leaf": "12d0d0e8cf3da41b9112035c5c57e49a01486c4669d0c1ff7ed95814205a58a4",
+ "tree_root": "24e8b7fccd1d5cf867cc7647251969b8ea3fdcb95c2ddeda6446328fa74896cc",
+ "requests": [
+  {
+   "circuit_id": "request_aa_rsa",
+   "proof": "rsa_aa/request_1.proof",
+   "public_inputs": "rsa_aa/request_1.public_inputs",
+   "inputs": "rsa_aa/request_1.inputs.toml",
+   "name": "request_1",
+   "request": {
+    "request_id": 1,
+    "registry": "00000000015000010101",
+    "requester": "00000000015000020101",
+    "scope": "fixtures/members",
+    "mask": 15,
+    "min_age": 18,
+    "expires_at_ns": 1795996800000000000,
+    "nonce": "8ef819f7af8ac76f781486c7c9cb2eb000b2df267a90abec597533a24aecdb80",
+    "scope_id": "001b6376d4cc7815e00b8c9251902891741bc0e9ecf63bcc2171e6623d867343",
+    "binding": "da2e9de342de4ca7917dcc4912bcbfc740c97792f7a241a87773d2087f9d87e6",
+    "aa_challenge": "da2e9de342de4ca7",
+    "current_date": 20261129
+   },
+   "outputs": {
+    "tree_root": "24e8b7fccd1d5cf867cc7647251969b8ea3fdcb95c2ddeda6446328fa74896cc",
+    "scope_id": "001b6376d4cc7815e00b8c9251902891741bc0e9ecf63bcc2171e6623d867343",
+    "binding_hi": "00000000000000000000000000000000da2e9de342de4ca7917dcc4912bcbfc7",
+    "binding_lo": "0000000000000000000000000000000040c97792f7a241a87773d2087f9d87e6",
+    "current_date": "0000000000000000000000000000000000000000000000000000000001352909",
+    "mask": "000000000000000000000000000000000000000000000000000000000000000f",
+    "min_age": "0000000000000000000000000000000000000000000000000000000000000012",
+    "nullifier": "14695030f9a5f853d6f799dd73fb567b1e3558a6b16b437ab5d64d413bcda547",
+    "nationality": "000000000000000000000000000000000000000000000000000000000055544f",
+    "chip_auth": "0000000000000000000000000000000000000000000000000000000000000001"
+   }
+  },
+  {
+   "circuit_id": "request_noaa",
+   "proof": "rsa_aa/request_2.proof",
+   "public_inputs": "rsa_aa/request_2.public_inputs",
+   "inputs": "rsa_aa/request_2.inputs.toml",
+   "name": "request_2",
+   "request": {
+    "request_id": 2,
+    "registry": "00000000015000010101",
+    "requester": "00000000015000020101",
+    "scope": "fixtures/visitors",
+    "mask": 0,
+    "min_age": 0,
+    "expires_at_ns": 1795996800000000000,
+    "nonce": "a4d04485f8ffe7ffce5f9bd34f652a56a6f495ff98d59e3a394fc2ea0e39d30a",
+    "scope_id": "009ae52bf1c29d3623dc883364bde3ed41ac3837658167beab5d187538475171",
+    "binding": "70c447369d3ab96cdad84e97fc7a55d201f45ccaf03ff91dc1ad9646471ccab3",
+    "aa_challenge": "70c447369d3ab96c",
+    "current_date": 20261129
+   },
+   "outputs": {
+    "tree_root": "24e8b7fccd1d5cf867cc7647251969b8ea3fdcb95c2ddeda6446328fa74896cc",
+    "scope_id": "009ae52bf1c29d3623dc883364bde3ed41ac3837658167beab5d187538475171",
+    "binding_hi": "0000000000000000000000000000000070c447369d3ab96cdad84e97fc7a55d2",
+    "binding_lo": "0000000000000000000000000000000001f45ccaf03ff91dc1ad9646471ccab3",
+    "current_date": "0000000000000000000000000000000000000000000000000000000001352909",
+    "mask": "0000000000000000000000000000000000000000000000000000000000000000",
+    "min_age": "0000000000000000000000000000000000000000000000000000000000000000",
+    "nullifier": "118265dac910edbbcbbd77f49d7ae48244c4e8eb97660ab547ea6e3bcc2a74b6",
+    "nationality": "0000000000000000000000000000000000000000000000000000000000000000",
+    "chip_auth": "0000000000000000000000000000000000000000000000000000000000000002"
+   }
+  }
+ ],
+ "rejected": [
+  {
+   "circuit_id": "request_aa_rsa",
+   "proof": "rsa_aa/wrong_binding.proof",
+   "public_inputs": "rsa_aa/wrong_binding.public_inputs",
+   "inputs": "rsa_aa/wrong_binding.inputs.toml",
+   "name": "wrong_binding",
+   "request": {
+    "request_id": 1,
+    "registry": "00000000015000010101",
+    "requester": "00000000015000020101",
+    "scope": "fixtures/members",
+    "mask": 15,
+    "min_age": 18,
+    "expires_at_ns": 1795996800000000000,
+    "nonce": "8ef819f7af8ac76f781486c7c9cb2eb000b2df267a90abec597533a24aecdb80",
+    "scope_id": "001b6376d4cc7815e00b8c9251902891741bc0e9ecf63bcc2171e6623d867343",
+    "binding": "da2e9de342de4ca7917dcc4912bcbfc740c97792f7a241a87773d2087f9d87e6",
+    "aa_challenge": "da2e9de342de4ca7",
+    "current_date": 20261129
+   },
+   "outputs": {
+    "tree_root": "24e8b7fccd1d5cf867cc7647251969b8ea3fdcb95c2ddeda6446328fa74896cc",
+    "scope_id": "001b6376d4cc7815e00b8c9251902891741bc0e9ecf63bcc2171e6623d867343",
+    "binding_hi": "000000000000000000000000000000000fdfa3b489209bd6b7410e5abbeac4f1",
+    "binding_lo": "000000000000000000000000000000005682aa2364471344d18f5de3e657d5f7",
+    "current_date": "0000000000000000000000000000000000000000000000000000000001352909",
+    "mask": "000000000000000000000000000000000000000000000000000000000000000f",
+    "min_age": "0000000000000000000000000000000000000000000000000000000000000012",
+    "nullifier": "14695030f9a5f853d6f799dd73fb567b1e3558a6b16b437ab5d64d413bcda547",
+    "nationality": "000000000000000000000000000000000000000000000000000000000055544f",
+    "chip_auth": "0000000000000000000000000000000000000000000000000000000000000001"
+   },
+   "why": "The proof is valid, but its binding public inputs are not the request's binding."
+  },
+  {
+   "name": "tampered_public_input",
+   "circuit_id": "request_aa_rsa",
+   "proof": "rsa_aa/request_1.proof",
+   "public_inputs": "rsa_aa/tampered.public_inputs",
+   "why": "The proof of request_1 with a changed nationality: the verifier rejects it."
+  }
+ ],
+ "vks": {
+  "reg_dg_sha256": "vk/reg_dg_sha256.vk",
+  "reg_dsc_rsa4096_sha256": "vk/reg_dsc_rsa4096_sha256.vk",
+  "reg_sod_rsa2048_sha256": "vk/reg_sod_rsa2048_sha256.vk",
+  "request_aa_rsa": "vk/request_aa_rsa.vk",
+  "request_noaa": "vk/request_noaa.vk"
+ }
+}

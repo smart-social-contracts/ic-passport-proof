@@ -1,0 +1,10 @@
+[package]
+name = "registration"
+type = "lib"
+authors = ["ic-passport-proof contributors"]
+compiler_version = ">=1.0.0"
+
+[dependencies]
+ipp = { path = "../ipp" }
+utils = { path = "../../vendor/zkpassport/lib/utils" }
+common = { path = "../../vendor/zkpassport/lib/commitment/common" }

@@ -1,0 +1,95 @@
+#!/usr/bin/env python3
+"""Measure `bb prove -t evm` for every circuit and write circuits/BENCHMARKS.md.
+
+    circuits/scripts/benchmark      (after make-fixtures: it proves the witnesses left in circuits/target)
+
+Each circuit is proven RUNS times with all hardware threads and RUNS times with four; the table shows the
+median wall time and the largest peak memory (`/usr/bin/time -v`). The machine's load is noted, because
+a busy machine makes the times longer.
+"""
+import datetime
+import json
+import os
+import pathlib
+import re
+import statistics
+import subprocess
+import tempfile
+
+import noir
+
+RUNS = 3
+THREADS = (os.cpu_count(), 4)
+OUT = noir.CIRCUITS / "BENCHMARKS.md"
+
+
+def gates(circuit_id):
+    artifact = str(noir.TARGET / (circuit_id + ".json"))
+    done = subprocess.run(["bb", "gates", "-t", "evm", "-b", artifact], check=True, capture_output=True, text=True)
+    return json.loads(done.stdout)["functions"][0]["circuit_size"]
+
+
+def prove_once(circuit_id, threads):
+    """(wall seconds, peak resident memory in MiB) of one proof."""
+    with tempfile.TemporaryDirectory() as directory:
+        command = ["/usr/bin/time", "-v", "bb", "prove", "-t", "evm"]
+        command += ["-b", str(noir.TARGET / (circuit_id + ".json")), "-w", str(noir.TARGET / (circuit_id + ".gz"))]
+        command += ["-k", str(noir.verification_key(circuit_id)), "-o", directory]
+        environment = dict(os.environ, HARDWARE_CONCURRENCY=str(threads))
+        report = subprocess.run(command, check=True, capture_output=True, text=True, env=environment).stderr
+    minutes, seconds = re.search(r"Elapsed \(wall clock\) time.*: (?:\d+:)?(\d+):([\d.]+)", report).groups()
+    peak_kb = int(re.search(r"Maximum resident set size \(kbytes\): (\d+)", report).group(1))
+    return int(minutes) * 60 + float(seconds), peak_kb / 1024
+
+
+def measure(circuit_id, threads):
+    runs = [prove_once(circuit_id, threads) for _ in range(RUNS)]
+    return statistics.median(wall for wall, _ in runs), max(peak for _, peak in runs)
+
+
+def machine():
+    model = re.search(r"model name\s*: (.*)", pathlib.Path("/proc/cpuinfo").read_text()).group(1)
+    memory_kb = int(re.search(r"MemTotal:\s*(\d+)", pathlib.Path("/proc/meminfo").read_text()).group(1))
+    return "%s, %d hardware threads, %d GB RAM" % (model, os.cpu_count(), round(memory_kb / 2**20))
+
+
+def main():
+    workspace = (noir.CIRCUITS / "Nargo.toml").read_text()
+    circuit_ids = sorted(path.name for path in (noir.CIRCUITS / "bin").iterdir() if '"bin/%s"' % path.name in workspace)
+    load_before = os.getloadavg()[0]
+    rows = []
+    for circuit_id in circuit_ids:
+        size = gates(circuit_id)
+        cells = ["`%s`" % circuit_id, "{:,}".format(size), "2^%d" % (size - 1).bit_length()]
+        for threads in THREADS:
+            wall, peak = measure(circuit_id, threads)
+            cells += ["%.1f s" % wall, "%d MiB" % peak]
+        rows.append("| " + " | ".join(cells) + " |")
+        print(rows[-1])
+    toolchain = dict(
+        line.split("=", 1) for line in (noir.CIRCUITS / "TOOLCHAIN").read_text().splitlines() if "=" in line and line[0] != "#"
+    )
+    lines = [
+        "# Proving benchmarks",
+        "",
+        "Written by `circuits/scripts/benchmark` on %s; do not edit." % datetime.date.today().isoformat(),
+        "",
+        "- Machine: %s (a laptop, not a phone)." % machine(),
+        "- Load average when the run started and ended: %.1f and %.1f. Other builds were running on the machine,"
+        % (load_before, os.getloadavg()[0]),
+        "  so an idle machine is faster.",
+        "- `bb prove -t evm` of bb %s on a witness from nargo %s. Each figure is the median wall time of %d runs"
+        % (toolchain["BB_VERSION"], toolchain["NARGO_VERSION"], RUNS),
+        "  and the largest peak resident memory (`/usr/bin/time -v`). Witness generation (`nargo execute`) is not",
+        "  included.",
+        "- Gates are `bb gates -t evm`; the prover works on the next power of two.",
+        "",
+        "| Circuit | Gates | Size | Time, %d threads | Peak memory | Time, %d threads | Peak memory |" % (THREADS[0], THREADS[1]),
+        "|---|---:|---:|---:|---:|---:|---:|",
+    ]
+    OUT.write_text("\n".join(lines + rows) + "\n")
+    print("wrote", OUT)
+
+
+if __name__ == "__main__":
+    main()

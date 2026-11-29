@@ -1,2 +1,24 @@
 [workspace]
-members = ["toolchain_check", "vectors", "lib/ipp", "vendor/zkpassport/lib/utils", "vendor/zkpassport/lib/commitment/common"]
+members = [
+    "toolchain_check",
+    "vectors",
+    "bin/reg_dsc_rsa4096_sha256",
+    "bin/reg_dsc_p384_sha384",
+    "bin/reg_sod_rsa2048_sha256",
+    "bin/reg_sod_p256_sha256",
+    "bin/reg_dg_sha256",
+    "bin/request_noaa",
+    "bin/request_aa_rsa",
+    "lib/ipp",
+    "lib/registration",
+    "lib/request",
+    "lib/aa",
+    "vendor/zkpassport/lib/utils",
+    "vendor/zkpassport/lib/commitment/common",
+    "vendor/zkpassport/lib/commitment/dsc-to-id",
+    "vendor/zkpassport/lib/data-check/integrity",
+    "vendor/zkpassport/lib/data-check/tbs-pubkey",
+    "vendor/zkpassport/lib/sig-check/common",
+    "vendor/zkpassport/lib/sig-check/ecdsa",
+    "vendor/zkpassport/lib/sig-check/rsa",
+]
