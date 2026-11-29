@@ -8,7 +8,7 @@ build/rebuild.sh <tag-or-commit> [release.apk]
 ```
 
 for example `build/rebuild.sh v0.1.0 ic-passport-proof-0.1.0.apk`. It needs `docker` and `git`, a network connection,
-about 25 GB of disk, and one to two hours: Barretenberg, the circuits and the MRZ reader are compiled from source. It
+about 15 GB of free disk (the image is 6.7 GB, the build directory 3.4 GB), and an hour or two: Barretenberg, the circuits and the MRZ reader are compiled from source. CI takes 20 to 60 minutes, depending on the load of the runner and on the number of cores. It
 installs nothing else on your machine.
 
 It prints `SAME` if the release is the build plus a signature. With no APK given it prints the SHA-256 of the unsigned
