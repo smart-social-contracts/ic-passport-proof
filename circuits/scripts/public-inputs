@@ -40,7 +40,7 @@ MEANING = {
     "scope_id": "the request's scope_id",
     "binding_hi": "the request's binding, bytes 0 to 15; its first 8 bytes are the Active Authentication challenge",
     "binding_lo": "the request's binding, bytes 16 to 31",
-    "current_date": "YYYYMMDD, within a day of the registry's date",
+    "current_date": "YYYYMMDD, the registry's UTC date (10 minutes of grace across midnight)",
     "mask": "the request's query mask",
     "min_age": "the request's minimum age, 0 if not asked",
     "nullifier": "the document's identifier in this scope",

@@ -102,7 +102,7 @@ There is one request circuit per Active Authentication algorithm family, plus on
 (`chip_auth` 0 or 2). `request_aa_rsa` covers ISO/IEC 9796-2 with 1024/1536/2048-bit keys, e = 65537 or 3, and the
 SHA-1 and SHA-256 trailers (BC, 33CC, 34CC). Other trailers or key sizes get a separate circuit later; until then such
 documents can answer only `aa_skipped`. ECDSA AA gets one circuit per curve. Each has a `circuit_id`
-(e.g. `request_aa_rsa2048`, `request_aa_ecdsa_p256`, `request_noaa`); the verifier stores one key per `circuit_id`.
+(`request_aa_rsa`, `request_aa_ecdsa_p256`, `request_aa_ecdsa_brainpoolp256r1`, `request_noaa`); the verifier stores one key per `circuit_id`.
 The leaf therefore commits to whether the SOD contains DG15 and, if so, to the DG15 public key.
 
 ## 6. Registration circuit public inputs
