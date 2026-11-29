@@ -111,48 +111,51 @@ machine that keeps a newer libstdc++ elsewhere.
 
 ## Measured
 
-On the maintainers' laptop (Ryzen 5 PRO 4650U, 6 cores), 29 Nov 2026, x86-64, 4 threads, one run each, while
-other jobs kept the load between 10 and 17: read the times as rough. The inputs are those of
+On a GitHub-hosted `ubuntu-24.04` runner (x86-64, nothing else running), 29 Nov 2026, 4 threads, one run
+each: the `host tests` job of the pull request that added the prover. The inputs are those of
 `circuits/fixtures` (`rsa_aa` unless marked), and every row passed every check above.
 
 | Circuit | Witness | `prove()` | `verificationKey()` | `bb prove`, given the key |
 |---|---:|---:|---:|---:|
-| `reg_dsc_rsa4096_sha256` | 0.57 s | 6.36 s | 2.08 s | 4.49 s |
-| `reg_sod_rsa2048_sha256` | 0.42 s | 4.07 s | 1.41 s | 2.73 s |
-| `reg_dg_sha256` | 0.09 s | 4.05 s | 1.37 s | 12.74 s |
-| `request_aa_rsa` | 0.28 s | 3.17 s | 1.46 s | 3.31 s |
-| `request_noaa` | 0.00 s | 0.62 s | 0.15 s | 0.47 s |
-| `reg_dsc_p384_sha384` (`ecdsa_noaa`) | 6.80 s | 20.52 s | 5.20 s | 7.04 s |
-| `reg_sod_p256_sha256` (`ecdsa_noaa`) | 1.36 s | 5.70 s | 1.73 s | 3.22 s |
-| `reg_dg_sha256` (`ecdsa_noaa`) | 0.08 s | 3.38 s | 1.26 s | 2.72 s |
-| `toolchain_check` | 0.00 s | 0.07 s | 0.01 s | 0.05 s |
-| `vectors` | 0.02 s | 0.75 s | 0.16 s | 0.61 s |
+| `reg_dsc_rsa4096_sha256` | 0.26 s | 3.92 s | 1.22 s | 2.86 s |
+| `reg_sod_rsa2048_sha256` | 0.21 s | 2.46 s | 0.82 s | 1.73 s |
+| `reg_dg_sha256` | 0.05 s | 2.59 s | 0.86 s | 1.97 s |
+| `request_aa_rsa` | 0.19 s | 2.29 s | 0.68 s | 1.68 s |
+| `request_noaa` | 0.00 s | 0.19 s | 0.04 s | 0.16 s |
+| `reg_dsc_p384_sha384` (`ecdsa_noaa`) | 2.08 s | 8.69 s | 2.27 s | 5.20 s |
+| `reg_sod_p256_sha256` (`ecdsa_noaa`) | 0.82 s | 3.79 s | 1.15 s | 2.35 s |
+| `toolchain_check` | 0.00 s | 0.03 s | 0.00 s | 0.03 s |
+| `vectors` | 0.02 s | 0.48 s | 0.11 s | 0.39 s |
 
 - `prove()` is the whole call: the witness, the verification key and the proof. `bb prove` is the pinned
-  command on nargo's witness with the key already made; its time includes starting and loading the SRS, and the
-  12.74 s is another job taking the processor, not the circuit.
-- `prove()` derives the key that `verificationKey()` returns on every call. `verificationKey()` alone takes a
-  quarter to a half as long as `prove()`, and shipping the key next to the circuit would save most of that
-  (see "What is left").
-- The witness of `reg_dsc_p384_sha384` takes 6.8 s; `nargo execute` needs 10 s for it on the same machine. With
-  its 2^19 gates this one circuit costs more than the rest of a registration together.
-- With four threads the process has the caller's thread, the prover's, and its three workers.
-- Building the library takes 11 minutes on this laptop with eight jobs (54 CPU minutes), nearly all of it
-  Barretenberg.
+  command on nargo's witness with the key already made; its time includes starting and loading the SRS.
+- `prove()` derives the key that `verificationKey()` returns on every call. `verificationKey()` alone takes
+  about 30% as long as `prove()`, and shipping the key next to the circuit would save most of that (see "What
+  is left").
+- The three registration proofs take 9.0 s for the RSA passport and 15.1 s for the ECDSA one (its
+  `reg_dg_sha256` takes the same 2.59 s). More than half of the latter is `reg_dsc_p384_sha384`, with 2.1 s of
+  witness generation and 2^19 gates.
+- The process that made all these proofs peaked at 820 MiB, reached with `reg_dsc_p384_sha384`. With four
+  threads it has the caller's thread, the prover's, and its three workers.
+- `libippprover.so` is 19.7 MB (7.6 MB gzipped). Building it takes 8 to 9 minutes on the runner, and 11 on the
+  maintainers' laptop with eight jobs (54 CPU minutes), nearly all of it Barretenberg.
 
-There are no phone numbers. `spikes/proving/RESULTS.md` estimates a 4 GB phone at 3 to 5 times the laptop. On
-that estimate the three registration proofs of the RSA profile (14 s here) take 45 to 70 s, around R8's 60 s,
-and those of the ECDSA profile (30 s here) 90 to 150 s, well over it. Both are rough, and both include keys
-that could be shipped instead.
+On the laptop (Ryzen 5 PRO 4650U) the same tests ran while other jobs kept the load above 10, and took about
+twice as long.
+
+There are no phone numbers. `spikes/proving/RESULTS.md` estimates a 4 GB phone at 3 to 5 times that laptop
+when it is quiet, which is about what the runner is: the spike proved the RSA-4096 circuit in 2.45 s there,
+and the runner's `bb prove` takes 2.86 s. On that estimate a registration takes 27 to 45 s for the RSA passport
+and 45 to 75 s for the ECDSA one, against R8's 60 s, and a request with Active Authentication 7 to 11 s.
 
 ## Reproducibility
 
-The arm64 library was built twice on the laptop, from the same commit. The second build had everything
-different that a build could pick up: the paths of the checkout, the sources, the NDK, the Rust toolchain, cargo's
-home and the target directory; the user, the host name, the locale (`tr_TR.UTF-8`), the time zone, the umask and
-the number of jobs. **The two libraries are byte for byte equal.** CI repeats this on every change, on two
-runner images (`arm64-a` on ubuntu-24.04, `arm64-b` on ubuntu-22.04), and fails on a difference. No difference
-had to be left in.
+The arm64 library of one commit was built three times: on the maintainers' laptop, and in CI on the
+`ubuntu-24.04` and `ubuntu-22.04` runner images. Between them everything differed that a build could pick up:
+the machine, the paths of the checkout, the sources, the NDK, the Rust toolchain, cargo's home and the target
+directory; the user, the host name, the locale (`tr_TR.UTF-8`), the time zone, the umask and the number of
+jobs. **The three libraries are byte for byte equal.** CI repeats the comparison of its two builds on every
+change (`arm64-a`, `arm64-b`, `reproducible`) and fails on a difference. No difference had to be left in.
 
 What it took:
 
@@ -173,4 +176,4 @@ What it took:
   Until it does, the APK it builds has no prover.
 - **The verification key on every call.** `prove` passes no key to Barretenberg, which then derives it each
   time. A `prove` that takes the key (shipped with the circuit, and checked against the canister's) would save
-  about a third of the proving time.
+  up to 30% of its time.
