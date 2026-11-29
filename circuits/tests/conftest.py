@@ -5,9 +5,10 @@ import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "scripts"))
 
-from scenario import Scenario  # noqa: E402
+from scenario import FIXTURE_PROFILES, Scenario  # noqa: E402
 
 
 @pytest.fixture(scope="session")
 def scenario():
-    return Scenario()
+    """One registry with the documents of circuits/fixtures and one whose chip has an ECDSA key."""
+    return Scenario(FIXTURE_PROFILES + ("ecdsa_aa",))

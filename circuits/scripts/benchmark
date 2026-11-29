@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Measure `bb prove -t evm` for every circuit and write circuits/BENCHMARKS.md.
 
-    circuits/scripts/benchmark      (after make-fixtures: it proves the witnesses left in circuits/target)
+    circuits/scripts/benchmark      (needs the pinned nargo and bb on PATH)
 
-Each circuit is proven RUNS times with all hardware threads and RUNS times with four; the table shows the
-median wall time and the largest peak memory (`/usr/bin/time -v`). The machine's load is noted, because
-a busy machine makes the times longer.
+Each circuit is executed on the first synthetic document that uses it, then proven RUNS times with all
+hardware threads and RUNS times with four; the table shows the median wall time and the largest peak memory
+(`/usr/bin/time -v`). The machine's load is noted, because a busy machine makes the times longer.
 """
 import datetime
 import json
@@ -17,6 +17,7 @@ import subprocess
 import tempfile
 
 import noir
+from scenario import PROFILES, Scenario
 
 RUNS = 3
 THREADS = (os.cpu_count(), 4)
@@ -53,10 +54,29 @@ def machine():
     return "%s, %d hardware threads, %d GB RAM" % (model, os.cpu_count(), round(memory_kb / 2**20))
 
 
+def inputs_of_every_circuit():
+    """{circuit_id: inputs}, each circuit with the first synthetic document that uses it."""
+    scenario = Scenario(sorted(PROFILES))
+    found = {}
+    for profile, passport in scenario.passports.items():
+        calls = scenario.registration(profile)
+        request = ([scenario.leaf(profile)], 1, bytes(32), 20261129, 0, 0)  # leaves, scope_id, binding, date, query
+        calls.append(scenario.request(profile, *request, with_aa=False))
+        if passport.aa_key is not None:
+            calls.append(scenario.request(profile, *request, with_aa=True))
+        for circuit_id, inputs in calls:
+            found.setdefault(circuit_id, inputs)
+    return found
+
+
 def main():
+    inputs = inputs_of_every_circuit()
+    if sorted(inputs) != noir.circuit_ids():
+        raise SystemExit("benchmark: no synthetic document uses %s" % sorted(set(noir.circuit_ids()) - set(inputs)))
     load_before = os.getloadavg()[0]
     rows = []
     for circuit_id in noir.circuit_ids():
+        noir.execute(circuit_id, inputs[circuit_id])
         size = gates(circuit_id)
         cells = ["`%s`" % circuit_id, "{:,}".format(size), "2^%d" % (size - 1).bit_length()]
         for threads in THREADS:
