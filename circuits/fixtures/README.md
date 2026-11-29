@@ -1,7 +1,7 @@
 # Fixtures
 
-Proofs made from the two synthetic passports of [`tools/synthetic-passport`](../../tools/synthetic-passport), for
-the canister tests. **Synthetic test data**: the documents, their state `UTO` and their CSCAs are invented, and a
+Proofs made from two synthetic passports of [`tools/synthetic-passport`](../../tools/synthetic-passport), `rsa_aa`
+and `ecdsa_noaa`, for the canister tests. **Synthetic test data**: the documents, their state `UTO` and their CSCAs are invented, and a
 proof here verifies nothing about a real document.
 
 Written by `circuits/scripts/make-fixtures` with the toolchain of [`TOOLCHAIN`](../TOOLCHAIN) (`bb prove -t evm`,
@@ -12,7 +12,7 @@ public inputs only change when a circuit or a format changes.
 |---|---|
 | `csca_proposal.json` | An `ipp-csca-proposal/1` that adds both test CSCAs (country `UT`, source `synthetic`). |
 | `rsa_aa.json`, `ecdsa_noaa.json` | One manifest per profile; file names in it are relative to this directory. |
-| `vk/<circuit_id>.vk` | Verification keys (`bb write_vk -t evm`), 1,888 bytes each. |
+| `vk/<circuit_id>.vk` | The verification key of every circuit (`bb write_vk -t evm`), 1,888 bytes each: also of the circuits no proof here uses. A verifier canister must hold them all. |
 | `<profile>/<name>.proof`, `.public_inputs` | A proof and its public inputs (32-byte words, see [`PUBLIC_INPUTS.md`](../PUBLIC_INPUTS.md)). |
 | `<profile>/<name>.inputs.toml` | Everything the prover fed the circuit, private inputs included (the `Prover.toml`): what a phone must derive from the chip files in [`documents/<profile>`](../../tools/synthetic-passport/documents), the registry's leaves and its own salts. |
 
