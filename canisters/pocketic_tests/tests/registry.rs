@@ -1,5 +1,5 @@
-//! Registry canister (Basilisk) on PocketIC, with the mock verifier: request lifecycle, binding, replay, expiry,
-//! the racing-submission lock and its rollback, the attempt cap, takeover, registration and its token bucket,
+//! The registry canister on PocketIC, built with the mock verifier: request lifecycle, binding, replay, expiry,
+//! racing submissions, a trap during verification, the attempt cap, takeover, registration and its token bucket,
 //! governance and the change log, real CSCA certificates, upgrade, and the cost of each call.
 use std::time::Duration;
 
@@ -13,7 +13,7 @@ fn request_lifecycle_and_cost() {
     let r = Reg::new(true);
     let v = vectors();
 
-    // trust anchor and document tree, computed by ipp_crypto inside the canister, equal the host's values
+    // trust anchor and document tree, computed inside the canister, equal the values crypto-py computed
     let (e, cycles) = r.env.update_measured::<_, ApiResult<u64>>(
         r.id, r.env.controller, "propose_update", (fixture("synthetic-anchor-1.json"),), &[r.id]);
     let pid = e.unwrap().unwrap();
@@ -35,7 +35,7 @@ fn request_lifecycle_and_cost() {
         assert_eq!(hexs(&info.root), v["doc_roots"][i as usize].as_str().unwrap());
         record_measurement(json!({"canister": "registry", "call": "register_document", "documents_before": i,
             "instructions": r.metric("register_document").last_instructions, "cycles": cycles[0].to_string(),
-            "note": "registry side only; the verifier adds 3 verifications"}));
+            "note": "mock verifier: without the 3 verifications"}));
     }
     let t = r.tree();
     assert_eq!(t.size, 3);
@@ -79,7 +79,7 @@ fn request_lifecycle_and_cost() {
     let verified = res.unwrap().unwrap();
     record_measurement(json!({"canister": "registry", "call": "submit_proof",
         "instructions": r.metric("submit_proof").last_instructions, "cycles": cycles[0].to_string(),
-        "note": "registry side only; the verifier adds 1 verification"}));
+        "note": "mock verifier: without the verification"}));
     assert_eq!(verified.nationality.as_deref(), Some("NLD"));
     assert_eq!((verified.age_over, verified.expiry_checked, verified.chip_auth), (Some(18), true, ChipAuth::none_unsupported));
     assert_eq!(verified.nullifier.as_ref(), nul("a"));
@@ -106,9 +106,10 @@ fn binding_rejection_for_every_field() {
         scope_id: i.scope_id.to_vec().try_into().unwrap(), requester: r.requester.as_slice(),
         expires_at_ns: i.expires_at_ns, query_hash: i.query_hash.to_vec().try_into().unwrap() };
     let other = principal("other");
+    let another_canister = principal("another-canister");
     let zeros = [0u8; 32];
     let cases: Vec<(&str, BindingFields)> = vec![
-        ("canister id", BindingFields { registry: r.verifier.as_slice(), ..base_clone(&base) }),
+        ("canister id", BindingFields { registry: another_canister.as_slice(), ..base_clone(&base) }),
         ("request id", BindingFields { request_id: rid ^ 1, ..base_clone(&base) }),
         ("nonce", BindingFields { nonce: &zeros, ..base_clone(&base) }),
         ("scope", BindingFields { scope_id: scope_id(r.id.as_slice(), r.requester.as_slice(), "other"), ..base_clone(&base) }),
@@ -198,8 +199,10 @@ fn racing_submissions_answer_once() {
     let b: ApiResult<Verified> = candid::decode_one(&r.env.pic.await_call(m2).unwrap()).unwrap();
     let oks = [a.is_ok(), b.is_ok()].iter().filter(|x| **x).count();
     assert_eq!(oks, 1, "{a:?} {b:?}");
+    // a call is one message, so the second one finds the request answered
     let err = a.err().or(b.err()).unwrap();
-    assert!(err.contains("being verified"), "{err}");
+    assert!(err.contains("already been answered"), "{err}");
+    assert_eq!(r.info(rid).attempts, 1);
     assert_eq!(r.verifier_calls(), 4, "3 for the registration, 1 for the request");
 
     // two requests of one scope racing with the same nullifier
@@ -215,26 +218,34 @@ fn racing_submissions_answer_once() {
 }
 
 #[test]
-fn verifier_failure_rolls_back_the_lock() {
+fn a_trap_during_verification_changes_nothing() {
+    // Verification is a function call inside submit_proof and register_document. If it traps (the mock does for the
+    // proof "trap"), the IC undoes the whole call: the caller gets a reject, and nothing is counted or locked.
     let r = ready();
     let rid = r.create("vote", 0, 0, 300).unwrap();
     let inputs = r.inputs(rid, nul("t"), 0, None);
     let mut trap = request_proof(&inputs);
     trap.proof = ByteBuf::from(b"trap".to_vec());
-    let e = r.submit(rid, trap).unwrap_err();
-    assert!(e.contains("verifier call failed"), "{e}");
+    let calls = r.verifier_calls();
+    let e = r.env.update::<_, ApiResult<Verified>>(r.id, Principal::anonymous(), "submit_proof", (rid, trap)).unwrap_err();
+    assert!(e.contains("trap requested"), "{e}");
     let i = r.info(rid);
-    assert_eq!((i.status, i.attempts), (RequestStatus::Open, 1));
+    assert_eq!((i.status, i.attempts, r.verifier_calls()), (RequestStatus::Open, 0, calls));
     r.submit(rid, request_proof(&inputs)).unwrap();
+    let calls = r.verifier_calls();
 
-    // a stopped verifier: the call is rejected, the request reopens
-    let rid = r.create("vote2", 0, 0, 300).unwrap();
-    r.env.pic.stop_canister(r.verifier, Some(r.env.controller)).unwrap();
-    let e = r.submit(rid, request_proof(&r.inputs(rid, nul("s"), 0, None))).unwrap_err();
-    assert!(e.contains("verifier call failed"), "{e}");
-    assert_eq!(r.info(rid).status, RequestStatus::Open);
-    r.env.pic.start_canister(r.verifier, Some(r.env.controller)).unwrap();
-    r.submit(rid, request_proof(&r.inputs(rid, nul("s"), 0, None))).unwrap();
+    // the same for a registration: the request keeps its three registrations and the leaf can still be registered
+    let open = r.open_request();
+    let leaf = word_from_seed("after a trap");
+    let mut proofs = r.registration(leaf);
+    proofs[1].proof = ByteBuf::from(b"trap".to_vec());
+    let e = r.env.update::<_, ApiResult<LeafInfo>>(r.id, Principal::anonymous(), "register_document", (open, proofs)).unwrap_err();
+    assert!(e.contains("trap requested"), "{e}");
+    assert_eq!((r.tree().size, r.verifier_calls()), (1, calls), "the first proof's verification is undone too");
+    for i in 0..3 {
+        let leaf = if i == 0 { leaf } else { word_from_seed(&format!("after a trap {i}")) };
+        r.register_for(open, r.registration(leaf)).unwrap();
+    }
 }
 
 #[test]
@@ -391,7 +402,7 @@ fn upgrade_keeps_state() {
     let before = (r.info(rid), r.result(r.requester, done), r.tree(), r.csca_root(), r.log());
     let entries: Vec<CscaEntry> = r.env.query(r.id, Principal::anonymous(), "csca_entries", (0u64, 100u32));
 
-    r.env.upgrade(r.id, wasm("IPP_REGISTRY_WASM"), encode_one(()).unwrap());
+    r.env.upgrade(r.id, wasm("IPP_REGISTRY_MOCK_WASM"), encode_one(()).unwrap());
 
     assert_eq!(r.info(rid), before.0);
     assert_eq!(r.result(r.requester, done), before.1);
@@ -410,30 +421,4 @@ fn upgrade_keeps_state() {
     let again = r.create("vote", 0, 0, 600).unwrap();
     assert!(r.submit(again, request_proof(&r.inputs(again, nul("u"), 0, None))).unwrap_err().contains("nullifier used"));
     r.register(r.registration(word_from_seed("after upgrade"))).unwrap();
-}
-
-#[test]
-fn a_verification_stuck_for_5_minutes_is_taken_over() {
-    // A verifier that does not answer (the mock holds "hold:" proofs until release()). After 5 minutes the next
-    // submission takes the request over; the first verification's late answer is refused.
-    let r = ready();
-    let rid = r.create("vote", 0, 0, 3600).unwrap();
-    let good = request_proof(&r.inputs(rid, nul("slow"), 0, None));
-    let mut held = good.clone();
-    held.proof = ByteBuf::from([b"hold:".to_vec(), good.proof.to_vec()].concat());
-    let first = r.env.pic.submit_call(r.id, Principal::anonymous(), "submit_proof", encode_args((rid, held)).unwrap()).unwrap();
-    for _ in 0..5 {
-        r.env.pic.tick();
-    }
-    assert_eq!(r.info(rid).status, RequestStatus::Verifying);
-    assert!(r.submit(rid, good.clone()).unwrap_err().contains("being verified"));
-    r.env.advance(Duration::from_secs(301));
-    let v = r.submit(rid, good).unwrap();
-    assert_eq!(v.request_id, rid);
-    let _: () = r.env.update(r.verifier, Principal::anonymous(), "release", ()).unwrap();
-    let a: ApiResult<Verified> = candid::decode_one(&r.env.pic.await_call(first).unwrap()).unwrap();
-    assert!(a.as_ref().unwrap_err().contains("abandoned"), "{a:?}");
-    let i = r.info(rid);
-    assert_eq!((i.status, i.attempts), (RequestStatus::Verified, 2));
-    assert_eq!(r.result(r.requester, rid).unwrap().verified.unwrap(), v);
 }

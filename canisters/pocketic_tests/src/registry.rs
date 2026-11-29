@@ -7,7 +7,6 @@ use crate::{protocol::*, wasm, Env};
 
 #[derive(CandidType, Deserialize, Clone, Debug)]
 pub struct InitArgs {
-    pub verifier: Principal,
     pub test_mode: bool,
     /// The principals allowed to create requests. Empty: a closed registry.
     pub requesters: Vec<Principal>,
@@ -133,6 +132,17 @@ pub struct TrustAnchor {
 }
 
 #[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct ProposalInfo {
+    pub id: u64,
+    pub status: String,
+    pub sha256: ByteBuf,
+    pub by: Principal,
+    pub at: u64,
+    pub summary: String,
+    pub applied_at: Option<u64>,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Status {
     pub version: String,
     pub environment: String,
@@ -167,35 +177,30 @@ pub fn hex(s: &str) -> Vec<u8> {
     (0..s.len()).step_by(2).map(|i| u8::from_str_radix(&s[i..i + 2], 16).unwrap()).collect()
 }
 
-/// A registry (test mode or not) wired to the mock verifier. `requester` is the one principal it allows to ask.
+/// A registry (test mode or not) built with the mock verifier. `requester` is the one principal it allows to ask.
 pub struct Reg {
     pub env: Env,
     pub id: Principal,
+    /// The canister that verifies the proofs: the registry itself.
     pub verifier: Principal,
     pub requester: Principal,
 }
 
 impl Reg {
     pub fn new(test_mode: bool) -> Self {
-        Self::with_verifier(test_mode, wasm("IPP_MOCK_VERIFIER_WASM"))
-    }
-
-    pub fn with_verifier(test_mode: bool, verifier_wasm: Vec<u8>) -> Self {
-        let requester = crate::principal("ipp-test-requester");
-        Self::install(test_mode, verifier_wasm, vec![requester])
+        Self::install(test_mode, vec![crate::principal("ipp-test-requester")])
     }
 
     /// Installed with an empty requester list, as an operator who passes none would.
     pub fn closed(test_mode: bool) -> Self {
-        Self::install(test_mode, wasm("IPP_MOCK_VERIFIER_WASM"), vec![])
+        Self::install(test_mode, vec![])
     }
 
-    fn install(test_mode: bool, verifier_wasm: Vec<u8>, requesters: Vec<Principal>) -> Self {
+    fn install(test_mode: bool, requesters: Vec<Principal>) -> Self {
         let env = Env::new();
-        let verifier = env.install(verifier_wasm, candid::encode_args(()).unwrap());
-        let arg = encode_one(InitArgs { verifier, test_mode, requesters }).unwrap();
-        let id = env.install(wasm("IPP_REGISTRY_WASM"), arg);
-        Reg { env, id, verifier, requester: crate::principal("ipp-test-requester") }
+        let arg = encode_one(InitArgs { test_mode, requesters }).unwrap();
+        let id = env.install(wasm("IPP_REGISTRY_MOCK_WASM"), arg);
+        Reg { env, id, verifier: id, requester: crate::principal("ipp-test-requester") }
     }
 
     pub fn propose(&self, sender: Principal, text: &str) -> ApiResult<u64> {
@@ -307,8 +312,10 @@ impl Reg {
         self.env.update(self.id, Principal::anonymous(), "submit_proof", (rid, proof)).unwrap()
     }
 
+    /// How many proofs were verified (the `verify` row of `metrics`).
     pub fn verifier_calls(&self) -> u64 {
-        self.env.query(self.verifier, Principal::anonymous(), "calls", ())
+        let ms: Vec<Metric> = self.env.query(self.verifier, Principal::anonymous(), "metrics", ());
+        ms.into_iter().find(|m| m.method == "verify").map(|m| m.calls).unwrap_or(0)
     }
 
     pub fn log(&self) -> Vec<LogEntry> {

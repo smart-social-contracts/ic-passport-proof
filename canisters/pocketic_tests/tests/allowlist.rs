@@ -1,5 +1,5 @@
-//! Who may ask, and what a registration needs (docs/design/protocol.md section 8), against the registry canister with
-//! the mock verifier: the requester allowlist and its change log, registrations tied to an open request of an allowed
+//! Who may ask, and what a registration needs (docs/design/protocol.md section 8), against the registry canister built
+//! with the mock verifier: the requester allowlist and its change log, registrations tied to an open request of an allowed
 //! requester, the bound on registrations per request, and a requester that is removed while its requests are open.
 //!
 //! A refusal can come at the door (inspect_message rejects the ingress message and nothing runs) or from the method
@@ -47,10 +47,9 @@ fn a_registry_installed_without_requesters_is_closed() {
 #[test]
 fn the_installers_list_is_allowed_and_logged() {
     let env = Env::new();
-    let verifier = env.install(wasm("IPP_MOCK_VERIFIER_WASM"), candid::encode_args(()).unwrap());
     let (a, b) = (principal("requester-a"), principal("requester-b"));
-    let arg = encode_one(InitArgs { verifier, test_mode: true, requesters: vec![a, b] }).unwrap();
-    let id = env.install(wasm("IPP_REGISTRY_WASM"), arg);
+    let arg = encode_one(InitArgs { test_mode: true, requesters: vec![a, b] }).unwrap();
+    let id = env.install(wasm("IPP_REGISTRY_MOCK_WASM"), arg);
     let listed: Vec<Principal> = env.query(id, Principal::anonymous(), "requesters", ());
     assert_eq!(texts(&listed), texts(&[a, b]));
     let log: Vec<LogEntry> = env.query(id, Principal::anonymous(), "change_log", (0u64, 100u32));

@@ -1,8 +1,10 @@
 # ipp_crypto
 
-Reference encodings of [protocol v1](../docs/design/protocol.md) in pure Python: one implementation for the registry
-canister (Basilisk), the tools and the tests. Standard library only, Python 3.10 or newer, no `typing`, no C
-extensions. Copy or install the `ipp_crypto` package as it is.
+Reference encodings of [protocol v1](../docs/design/protocol.md) in pure Python, for the tools and the tests, and
+the values every other implementation is held to: the registry canister's Rust code
+(`canisters/registry/src/crypto`, tested against `canisters/registry/tests/vectors/crypto-py.json`, which
+`generate.py` there writes from this package) and the app's Kotlin code. Standard library only, Python 3.10 or newer,
+no `typing`, no C extensions. Copy or install the `ipp_crypto` package as it is.
 
 | Module | What it gives |
 |---|---|

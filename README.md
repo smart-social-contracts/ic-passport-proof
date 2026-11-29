@@ -18,7 +18,7 @@ has been externally audited. Don't rely on it for anything that matters. What's 
 4. For the request, it proves membership in that tree, the asked facts, and a per-scope identifier (nullifier).
    If the chip supports Active Authentication, it also proves a fresh chip signature over a challenge from the
    request. The proof is bound to the canister, request, nonce, scope, requester and expiry.
-5. The registry checks the proof through a Rust verifier canister, records the nullifier, and the service reads
+5. The registry canister verifies the proof itself, records the nullifier, and the service reads
    the result.
 
 The passport data never leaves the phone. The app talks only to IC boundary nodes; there is no server, no
@@ -31,7 +31,7 @@ against in [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md).
 | Path | What |
 |---|---|
 | [circuits/](circuits/README.md) | Noir circuits (48: registration per algorithm, requests with and without AA), proven with Barretenberg 5.2.1 |
-| [canisters/](canisters/README.md) | The registry (Basilisk, Python) and the verifier (Rust); PocketIC tests; `scripts/deploy-local.sh` |
+| [canisters/](canisters/README.md) | The registry canister (Rust), which also verifies the proofs; PocketIC tests; `scripts/deploy-local.sh`, `scripts/deploy.sh` |
 | [app/](app/README.md) | The Android app (Kotlin, JMRTD), its IC client, and the on-device prover built from source ([app/prover-native](app/prover-native/README.md)) |
 | [crypto-py/](crypto-py/README.md) | Reference encodings (Poseidon2, trees, leaves, identifiers) shared by the registry and the tests |
 | [tools/csca-update/](tools/csca-update/README.md) | Builds trust-anchor updates from official master lists, in CI |
@@ -44,7 +44,7 @@ against in [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md).
 
 - **The canisters, end to end with real proofs:** `canisters/sandbox.sh bash canisters/scripts/test.sh` (see
   [canisters/README.md](canisters/README.md)).
-- **A local IC with both canisters and synthetic trust anchors:** `canisters/scripts/deploy-local.sh`.
+- **A local IC with the canister and synthetic trust anchors:** `canisters/scripts/deploy-local.sh`.
 - **Rebuild a release and compare it with the published APK:** `build/rebuild.sh <tag> [release.apk]`
   ([docs/REBUILDING.md](docs/REBUILDING.md)). How releases are made and signed is in [docs/RELEASING.md](docs/RELEASING.md).
 

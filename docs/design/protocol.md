@@ -13,10 +13,9 @@ bytes of a 32-byte hash read as a big-endian integer, which is always `< r`.
 
 | Component | Language | Job |
 |---|---|---|
-| `canisters/registry` | Basilisk (Python) | Public API: requests, document tree, nullifiers, trust anchors, change log |
-| `canisters/verifier` | Rust | Verifies UltraHonk proofs against the verification keys it stores; no other state |
+| `canisters/registry` | Rust | The one canister. Public API: requests, document tree, nullifiers, trust anchors, change log; verifies the UltraHonk proofs against the verification keys it stores ([decision 0002](../decisions/0002-one-rust-canister.md)) |
 | `circuits/` | Noir | Registration circuits (document → leaf) and request circuits (leaf → disclosed facts) |
-| `crypto-py/` (`ipp_crypto`) | Python | Reference encodings shared by the registry canister and tests: Poseidon2, leaves, tree, hashes below |
+| `crypto-py/` (`ipp_crypto`) | Python | Reference encodings: Poseidon2, leaves, tree, hashes below. The canister's Rust code is tested against its values |
 | `app/` | Kotlin | Android app: MRZ, NFC, proving, consent, submission |
 | `tools/csca-update/` | Python | Fetch master lists, verify, diff, write a registry update proposal (runs in GitHub Actions) |
 
@@ -102,7 +101,7 @@ There is one request circuit per Active Authentication algorithm family, plus on
 (`chip_auth` 0 or 2). `request_aa_rsa` covers ISO/IEC 9796-2 with 1024/1536/2048-bit keys, e = 65537 or 3, and the
 SHA-1 and SHA-256 trailers (BC, 33CC, 34CC). Other trailers or key sizes get a separate circuit later; until then such
 documents can answer only `aa_skipped`. ECDSA AA gets one circuit per curve. Each has a `circuit_id`
-(`request_aa_rsa`, `request_aa_ecdsa_p256`, `request_aa_ecdsa_brainpoolp256r1`, `request_noaa`); the verifier stores one key per `circuit_id`.
+(`request_aa_rsa`, `request_aa_ecdsa_p256`, `request_aa_ecdsa_brainpoolp256r1`, `request_noaa`); the registry stores one key per `circuit_id`.
 The leaf therefore commits to whether the SOD contains DG15 and, if so, to the DG15 public key.
 
 ## 6. Registration circuit public inputs
@@ -134,13 +133,15 @@ from the compiled circuits. That file and `ipp_crypto` are the source of truth f
   `request_noaa`, `request_aa_rsa`, `request_aa_ecdsa_<curve>`. `reg_dg_<hash>` is for a SOD that hashes the data groups
   and, in its SignerInfo, the eContent with one hash. The other twelve pairs of SHA-1, SHA-256, SHA-384 and SHA-512 have
   `reg_dg_<dg hash>_sa_<eContent hash>` (`sa` for the signed attributes, which hold the eContent's digest). The registry
-  tells them apart by the `reg_dg_` prefix alone, and the verifier holds one key per id.
+  tells them apart by the `reg_dg_` prefix alone, and holds one key per id.
 
 ## 7. Trust anchors (R16)
 
 - The registry stores each CSCA certificate (DER), its leaf in the CSCA tree, and its provenance (source list, list
   hash, date). `csca_root` is computed by the registry from the stored leaves, never supplied.
-- Verification keys live in the verifier, keyed by `circuit_id`, with a hash of each.
+- Verification keys live in the registry too, keyed by `circuit_id`, with a hash of each. Controllers store and
+  remove them with `set_vk` and `remove_vk`; each change is a change-log entry (`set_vk`, `remove_vk`) with the
+  circuit in the summary and the key's sha256 in `proposal_sha256`. Anyone can read a key back (`vk`, `vkeys`).
 - Changes go through `propose_update(proposal) -> id` and `apply_update(id)`. Both are controller-only for now. The
   check is a single `is_authorised(caller, action)` function, so a governance canister can take it over later.
 - Each applied change is appended to a change log: `{seq, at, by, kind, summary, proposal_sha256}`. It's queryable
@@ -162,7 +163,11 @@ change_log     : (nat64, nat32) -> (vec LogEntry) query
 propose_update / apply_update                                   // controllers only
 requesters     : () -> (vec principal) query                    // who may create requests
 add_requester / remove_requester : (principal) -> (Result<LogEntry, text>)   // controllers only
-init argument  : record { verifier : principal; test_mode : bool; requesters : vec principal }
+set_vk         : (text, blob, variant { zk; plain }) -> (Result<blob, text>)  // controllers only: circuit_id, key, flavour
+remove_vk      : (text) -> (Result<null, text>)                 // controllers only
+vkeys / vk     : () -> (vec VkInfo) query / (text) -> (opt blob) query
+verify         : (text, blob, blob) -> (Result<null, text>)     // controllers only: one proof against a stored key
+init argument  : record { test_mode : bool; requesters : vec principal }
 Proof    = record { circuit_id : text; proof : blob; public_inputs : blob }   // public_inputs: 32-byte big-endian words
 RequestInfo = record { requester : principal; scope : text; mask : nat8; min_age : nat8; expires_at_ns : nat64;
                        nonce : blob; scope_id : blob; binding : blob; aa_challenge : blob;
@@ -176,8 +181,15 @@ Verified = record { request_id : nat64; nullifier : blob; nationality : opt text
 - `create_request` rejects the anonymous principal and any principal that is not on the requester list (below).
   `submit_proof` and `register_document` accept anonymous callers: the app calls as anonymous (section 6 of the brief).
   What they need is a request (next points).
-- `submit_proof` marks the request `Verifying` before calling the verifier and restores it if the call fails, so two
-  racing submissions can't both pass. A request is answered once; later submissions are rejected.
+- `submit_proof` verifies the proof inside the call. The call is one message: it runs to its end before the next
+  one starts, so of two racing submissions the second finds the request answered. A request is answered once; later
+  submissions are rejected. `register_document` is one message too.
+- The status `Verifying` is from the two-canister registry, where a request waited for the verifier canister's reply.
+  It stays in the type so that clients written for that registry still decode a `RequestInfo`, but no request is
+  ever in it now, and a client need not handle it. For the same reason `status().verifier` stays: it is the
+  registry's own id.
+- If a verification traps, the IC undoes the whole call: the caller gets a reject, and nothing is counted. So a proof
+  that made the verifier trap would not use up one of the request's attempts (docs/THREAT_MODEL.md, T8).
 - `expiry_checked` is true when the request asked for "not expired" (mask bit 4) and the proof showed it. It is never
   false because the document has expired: an expired document gives no proof at all.
 - A nullifier already used in the scope is rejected, except by a proof with a higher `chip_auth` rank
@@ -202,8 +214,8 @@ lists. Without this anyone could make requests and registrations until the cycle
   (it came in the link) and registers while answering it, so honest use is unchanged.
 - **The bound: 3 registrations per request**, counted when the registry decides to verify, whether the registration
   then succeeds or not. One document needs one. The others cover a retry: if the reply is lost, an app that keeps no
-  opening makes a new leaf and registers again; a trust-anchor change during verification also fails one. Three
-  registrations are at most about 3.5B cycles, next to the 5 verifications (about 1.4B) a request already allows
+  opening makes a new leaf and registers again. Three
+  registrations are at most about 2.3B cycles, next to the 5 verifications (about 1.2B) a request already allows
   (`max_attempts`). A refusal that costs no verification (wrong number of proofs, a leaf already in the tree) does not
   count. The global token bucket of failed registrations stays as the second limit.
 - **A removed requester.** Open requests of a requester that is removed stay stored and `request_info` still answers,

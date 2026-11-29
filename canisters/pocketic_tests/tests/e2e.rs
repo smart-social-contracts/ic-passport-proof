@@ -1,4 +1,4 @@
-//! End to end with real proofs: the real verifier canister, the circuits' keys, and proofs of synthetic passports
+//! End to end with real proofs: the registry canister as it is deployed, the circuits' keys, and proofs of synthetic passports
 //! (tools/synthetic-passport). Runs when `circuits/fixtures/` holds profile manifests, and is skipped with a
 //! message before that. Layout (task `circuits`), paths relative to circuits/fixtures:
 //!
@@ -49,7 +49,6 @@ fn on_path(tool: &str) -> bool {
 struct E2e {
     env: Env,
     registry: Principal,
-    verifier: Principal,
     requester: Principal,
 }
 
@@ -92,15 +91,39 @@ impl E2e {
 
     fn submit(&self, rid: u64, proof: &Proof, label: &str) -> ApiResult<Verified> {
         let (res, cycles) = self.env.update_measured::<_, ApiResult<Verified>>(
-            self.registry, Principal::anonymous(), "submit_proof", (rid, proof.clone()), &[self.registry, self.verifier]);
+            self.registry, Principal::anonymous(), "submit_proof", (rid, proof.clone()), &[self.registry]);
         let res = res.unwrap();
         if res.is_ok() {
-            record_measurement(json!({"canister": "registry+verifier", "call": "submit_proof (real proof)",
+            record_measurement(json!({"canister": "registry", "call": "submit_proof (real proof)",
                 "case": label, "circuit": proof.circuit_id, "proof_bytes": proof.proof.len(),
-                "cycles_registry": cycles[0].to_string(), "cycles_verifier": cycles[1].to_string()}));
+                "instructions": metric(&self.env, self.registry, "submit_proof").last_instructions,
+                "cycles": cycles[0].to_string()}));
         }
         res
     }
+}
+
+fn metric(env: &Env, registry: Principal, method: &str) -> Metric {
+    let ms: Vec<Metric> = env.query(registry, Principal::anonymous(), "metrics", ());
+    ms.into_iter().find(|m| m.method == method).unwrap_or_else(|| panic!("no metric for {method}"))
+}
+
+/// What a call costs before it does anything: an update that is refused at once (a stranger's `remove_vk`), the
+/// same for a replicated query, and a refused update with a large argument (the canister pays for the bytes of an
+/// ingress message it accepts, whatever the method then says). The measured calls of this test carry this overhead.
+fn record_empty_call(env: &Env, registry: Principal) {
+    let stranger = principal("e2e-stranger");
+    let (res, cycles) =
+        env.update_measured::<_, UnitResult>(registry, stranger, "remove_vk", ("none".to_string(),), &[registry]);
+    assert!(res.unwrap().unwrap_err().contains("not authorised"));
+    record_measurement(json!({"canister": "registry", "call": "empty update (refused remove_vk)", "cycles": cycles[0].to_string()}));
+    let (_, cycles) = env.update_measured::<_, Vec<Principal>>(registry, stranger, "requesters", (), &[registry]);
+    record_measurement(json!({"canister": "registry", "call": "empty replicated query (requesters)", "cycles": cycles[0].to_string()}));
+    let (res, cycles) =
+        env.update_measured::<_, ApiResult<u64>>(registry, stranger, "propose_update", ("x".repeat(100_000),), &[registry]);
+    assert!(res.unwrap().unwrap_err().contains("not authorised"));
+    record_measurement(json!({"canister": "registry", "call": "refused update with a 100 KB argument (propose_update)",
+        "cycles": cycles[0].to_string()}));
 }
 
 #[test]
@@ -111,12 +134,10 @@ fn real_proofs_end_to_end() {
         return;
     }
     let env = Env::new();
-    let verifier = env.install(wasm("IPP_VERIFIER_WASM"), candid::encode_args(()).unwrap());
     let requester = principal("e2e-requester");
-    let init = InitArgs { verifier, test_mode: true, requesters: vec![requester] };
+    let init = InitArgs { test_mode: true, requesters: vec![requester] };
     let registry = env.install(wasm("IPP_REGISTRY_WASM"), encode_one(init).unwrap());
-    let r: UnitResult = env.update(verifier, env.controller, "set_clients", (vec![registry],)).unwrap();
-    r.unwrap();
+    record_empty_call(&env, registry);
     let mut keys = std::collections::BTreeMap::new();
     for (_, m) in &ms {
         for (cid, file) in m["vks"].as_object().expect("vks") {
@@ -125,7 +146,7 @@ fn real_proofs_end_to_end() {
     }
     for (cid, file) in &keys {
         let r: BlobResult =
-            env.update(verifier, env.controller, "set_vk", (cid.clone(), ByteBuf::from(read(file)), Flavour::Zk)).unwrap();
+            env.update(registry, env.controller, "set_vk", (cid.clone(), ByteBuf::from(read(file)), Flavour::Zk)).unwrap();
         r.unwrap_or_else(|e| panic!("set_vk {cid}: {e}"));
     }
 
@@ -153,7 +174,7 @@ fn real_proofs_end_to_end() {
                 public_inputs: ByteBuf::from(read(&p["public_inputs"])),
             })
             .collect();
-        // a tampered proof is refused by the real verifier (one verification)
+        // a tampered proof is refused by the verifier (one verification)
         let mut bad = proofs.clone();
         let mid = bad[0].proof.len() / 2;
         bad[0].proof[mid] ^= 1;
@@ -161,10 +182,11 @@ fn real_proofs_end_to_end() {
         assert!(e.unwrap_err().contains("rejected by the verifier"), "{profile}");
 
         let (res, cycles) = env.update_measured::<_, ApiResult<LeafInfo>>(
-            registry, Principal::anonymous(), "register_document", (rid, proofs.clone()), &[registry, verifier]);
+            registry, Principal::anonymous(), "register_document", (rid, proofs.clone()), &[registry]);
         res.unwrap().unwrap_or_else(|e| panic!("{profile}: register_document: {e}"));
-        record_measurement(json!({"canister": "registry+verifier", "call": "register_document (real proofs)",
-            "profile": profile, "cycles_registry": cycles[0].to_string(), "cycles_verifier": cycles[1].to_string()}));
+        record_measurement(json!({"canister": "registry", "call": "register_document (real proofs)",
+            "profile": profile, "instructions": metric(&env, registry, "register_document").last_instructions,
+            "cycles": cycles[0].to_string()}));
         let again: ApiResult<LeafInfo> =
             env.update(registry, Principal::anonymous(), "register_document", (rid, proofs)).unwrap();
         assert!(again.unwrap_err().contains("already in the document tree"), "{profile}");
@@ -176,7 +198,7 @@ fn real_proofs_end_to_end() {
         eprintln!("SKIPPED the request half: needs {} and nargo + bb 5.2.1 on PATH", prover.display());
         return;
     }
-    let t = E2e { env, registry, verifier, requester };
+    let t = E2e { env, registry, requester };
     for (profile, _) in &ms {
         let aa = profile.contains("aa") && !profile.contains("noaa");
         // nationality and age 18, then replay

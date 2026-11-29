@@ -81,7 +81,7 @@ calling those files, so a bump is a change to the file and nothing else:
 |---|---|
 | JDK, Gradle, Android platform and build-tools, NDK, CMake (the app's build) | `app/tools/fetch-toolchain.sh` |
 | NDK and Rust (the prover) | `app/prover-native/TOOLCHAIN` (the NDK is pinned here and in `fetch-toolchain.sh`: bump both) |
-| nargo and bb | `circuits/TOOLCHAIN` (they move together with the circuits and the verifier canister) |
+| nargo and bb | `circuits/TOOLCHAIN` (they move together with the circuits and the registry canister's verifier and Poseidon2) |
 | Debian base image and apt snapshot | `build/Dockerfile` (the digest of `debian:trixie-slim`, and the snapshot date of the day that image was made) |
 
 After a bump, run the **release** workflow by hand (Actions, release, Run workflow, without `draft`): it builds twice and
