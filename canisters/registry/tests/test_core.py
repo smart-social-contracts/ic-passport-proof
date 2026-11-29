@@ -50,7 +50,7 @@ class Requests(Base):
         ok = self.submit(rid, self.proof_for(rid, nat="NLD"))
         self.assertEqual(ok[0], "Ok", ok)
         v = ok[1]
-        self.assertEqual((v["nationality"], v["age_over"], v["not_expired"], v["chip_auth"]), ("NLD", 18, True, 0))
+        self.assertEqual((v["nationality"], v["age_over"], v["expiry_checked"], v["chip_auth"]), ("NLD", 18, True, 0))
         self.assertEqual(v["environment"], "test")
         self.assertEqual(self.info(rid)["status"], "Verified")
         r = self.reg.result(H.REQUESTER, rid)

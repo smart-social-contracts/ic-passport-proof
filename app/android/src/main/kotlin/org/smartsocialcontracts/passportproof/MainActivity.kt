@@ -391,7 +391,7 @@ class MainActivity : Activity() {
         val lines = mutableListOf<String>()
         verified.nationality?.let { lines.add("Nationality: $it") }
         verified.ageOver?.let { lines.add("At least $it years old") }
-        if (info.query.notExpired) lines.add(if (verified.notExpired) "The passport has not expired" else "The passport has expired")
+        if (info.query.notExpired) lines.add(if (verified.expiryChecked) "The passport has not expired" else "Expiry was not checked")
         lines.add(
             when (verified.chipAuth) {
                 ChipAuth.AA_FRESH -> "The chip proved it was present for this request"

@@ -92,7 +92,7 @@ fn request_lifecycle_and_cost() {
         "instructions": r.metric("submit_proof").last_instructions, "cycles": cycles[0].to_string(),
         "note": "registry side only; the verifier adds 1 verification"}));
     assert_eq!(verified.nationality.as_deref(), Some("NLD"));
-    assert_eq!((verified.age_over, verified.not_expired, verified.chip_auth), (Some(18), true, ChipAuth::none_unsupported));
+    assert_eq!((verified.age_over, verified.expiry_checked, verified.chip_auth), (Some(18), true, ChipAuth::none_unsupported));
     assert_eq!(verified.nullifier.as_ref(), nul("a"));
     assert_eq!(verified.environment, "test");
 

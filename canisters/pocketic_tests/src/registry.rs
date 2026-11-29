@@ -70,7 +70,7 @@ pub struct Verified {
     pub nullifier: ByteBuf,
     pub nationality: Option<String>,
     pub age_over: Option<u8>,
-    pub not_expired: bool,
+    pub expiry_checked: bool,
     pub chip_auth: ChipAuth,
     pub verified_at_ns: u64,
     pub environment: String,

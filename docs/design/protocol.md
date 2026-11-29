@@ -155,13 +155,15 @@ RequestInfo = record { requester : principal; scope : text; mask : nat8; min_age
 CscaEntry = record { index : nat64; leaf : blob; country : text; not_after : nat64; fingerprint : blob; public_key : blob }
 Result<T, E> = variant { Ok : T; Err : E }
 Verified = record { request_id : nat64; nullifier : blob; nationality : opt text; age_over : opt nat8;
-                    not_expired : bool; chip_auth : ChipAuth; verified_at_ns : nat64 }
+                    expiry_checked : bool; chip_auth : ChipAuth; verified_at_ns : nat64 }
 ```
 
 - `create_request` rejects the anonymous principal. `submit_proof` and `register_document` accept it: the app calls as
   anonymous (section 6 of the brief).
 - `submit_proof` marks the request `Verifying` before calling the verifier and restores it if the call fails, so two
   racing submissions can't both pass. A request is answered once; later submissions are rejected.
+- `expiry_checked` is true when the request asked for "not expired" (mask bit 4) and the proof showed it. It is never
+  false because the document has expired: an expired document gives no proof at all.
 - A nullifier already used in the scope is rejected, except by a proof with a higher `chip_auth` rank
   (`aa_fresh` > `none_unsupported` = `aa_skipped`), which takes the nullifier over (section 4).
 - There is deliberately no "path for leaf i" call: asking for one would tell the node answering it which leaf the
