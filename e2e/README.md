@@ -44,29 +44,30 @@ The step times are printed at the end and kept in `$IPP_E2E_BUILD/run/timings.tx
 
 ## Measured
 
-The maintainers' laptop (Ryzen 5 PRO 4650U, shared with other jobs at a load of 8 to 11), 29 Nov 2026, with the
-builds already done; the proofs use four threads.
+The maintainers' laptop (Ryzen 5 PRO 4650U, shared with other jobs at a load of 8 to 11), 29 Nov 2026, main at
+`c1ce83c` plus this test; the proofs use four threads.
 
 | Step | Wall time |
 |---|---:|
-| `deploy-local.sh` up (install, keys, trust anchors) | 6.6 s |
-| requester `create-request` (two certified calls, each BLS check in pure Python) | 2.2–2.3 s |
-| requester `result` | 1.5 s |
-| `request_info`, certified call through the app's client | 0.2–0.7 s |
-| `rsa_aa`: Active Authentication answer by the synthetic-passport tool (it regenerates the document each time) | 8.0 s |
-| `rsa_aa`: prove `reg_dsc_rsa4096_sha256` / `reg_sod_rsa2048_sha256` / `reg_dg_sha256` | 6.5 / 3.8 / 4.3 s |
-| `rsa_aa`: `register_document` (3 proofs verified by the verifier canister) | 0.37 s |
-| `rsa_aa`: prove `request_aa_rsa`, then `submit_proof` | 3.8 s, 0.33 s |
-| `rsa_aa`: the whole `ProofFlow.run` | 19.8 s |
-| `ecdsa_noaa`: prove `reg_dsc_p384_sha384` / `reg_sod_p256_sha256` / `reg_dg_sha256` | 23.7 / 6.5 / 4.1 s |
-| `ecdsa_noaa`: `register_document`; prove `request_noaa`; `submit_proof` | 0.53 s; 0.31 s; 0.24 s |
-| `ecdsa_noaa`: the whole `ProofFlow.run` | 35.8 s |
+| `deploy-local.sh` up (install, keys, trust anchors) | 7.1 s |
+| requester `create-request` (two certified calls, each BLS check in pure Python) | 2.3–2.8 s |
+| requester `result` | 1.3–1.4 s |
+| `request_info`, certified call through the app's client | 0.2–0.6 s |
+| `rsa_aa`: Active Authentication answer by the synthetic-passport tool (it regenerates the document each time) | 7.7 s |
+| `rsa_aa`: prove `reg_dsc_rsa4096_sha256` / `reg_sod_rsa2048_sha256` / `reg_dg_sha256` | 3.9 / 3.4 / 3.5 s |
+| `rsa_aa`: `register_document` (3 proofs verified by the verifier canister) | 0.54 s |
+| `rsa_aa`: prove `request_aa_rsa`, then `submit_proof` | 3.5 s, 0.33 s |
+| `rsa_aa`: the whole `ProofFlow.run` | 15.4 s |
+| `ecdsa_noaa`: prove `reg_dsc_p384_sha384` / `reg_sod_p256_sha256` / `reg_dg_sha256` | 16.0 / 7.4 / 3.7 s |
+| `ecdsa_noaa`: `register_document`; prove `request_noaa`; `submit_proof` | 0.39 s; 0.31 s; 0.30 s |
+| `ecdsa_noaa`: the whole `ProofFlow.run` | 28.2 s |
 | `ecdsa_noaa` with fresh AA required: refused | before any proof (0.00 s) |
-| each refused replay | 0.23 s |
-| the JVM test task, Gradle included | 84 s |
+| each refused replay | 0.24 s |
+| the JVM test task, Gradle included | 66 s |
 
-First builds on the laptop: `libippprover.so` for x86-64 in 11 minutes (8.5 of them compiling, six jobs), the circuit
-files in about 8. Both are kept and built again only when their sources change.
+Builds on the laptop: `libippprover.so` for x86-64 in 11 minutes the first time (8.5 of them compiling, six jobs), the
+circuit files in 4.6 minutes, the canister wasm files in 1.5 minutes once the crates were downloaded. Built outputs are
+kept: the library is built again only when its sources change, the circuit files when the manifest does.
 
 ## What it proves, and what it does not
 
@@ -87,6 +88,8 @@ It does **not** show:
 
 ## Notes
 
+- Gradle runs for the `core` module only (`--configure-on-demand`), with `app/tools/build.sh`'s flags: a JVM test needs
+  neither the Android modules nor the APK's assets.
 - `IPP_E2E_CANISTER_ARTIFACTS=<canister build folder>` copies an existing build's `pocket-ic`, `ipp_verifier.wasm` and
   `registry.wasm` instead of building them (it checks that the registry wasm embeds every source file of this
   checkout unchanged). `GRADLE`, `TOOLS` and `GRADLE_RO_DEP_CACHE` are passed to `app/tools/sandbox.sh`.

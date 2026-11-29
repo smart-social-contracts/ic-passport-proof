@@ -62,6 +62,9 @@ in_gradle() {
   if [ "$CI_RUN" = 1 ]; then (cd "$REPO/app" && . tools/env.sh && "$@")
   else B="$B" "$REPO/app/tools/sandbox.sh" "$@"; fi
 }
+# Gradle as app/tools/build.sh runs it (no daemon, no caches that skip work), for the core module only: a JVM test needs
+# neither the Android modules configured nor build.sh's APK assets (SRS, Tesseract) fetched into the checkout.
+core_gradle() { in_gradle gradle --no-daemon --no-build-cache --no-configuration-cache --console=plain --configure-on-demand "$@"; }
 
 free_gb=$(df -Pk "$B" | awk 'NR == 2 { print int($4 / 1048576) }')
 [ "$free_gb" -ge 3 ] || fail "only $free_gb GB free in $B; the first run needs about 2 GB"
@@ -127,7 +130,7 @@ requester_venv() {
 
 deploy_local_binary() { in_canisters cargo build -q --locked -p ipp_pocketic_tests --bin deploy_local; }
 
-gradle_compile() { in_gradle tools/build.sh :core:testClasses; }
+gradle_compile() { core_gradle :core:testClasses; }
 
 step "build: canister wasm files" canisters
 step "build: libippprover.so for this machine" prover
@@ -208,7 +211,7 @@ cat > "$SETTINGS" <<EOF
 EOF
 rm -f "$RUN/report.json"
 step "app core: HostEndToEndTest (all four scenarios; its own step times are below)" \
-  in_gradle tools/build.sh :core:e2eTest -Pipp.e2e="$SETTINGS"
+  core_gradle :core:e2eTest -Pipp.e2e="$SETTINGS"
 [ -s "$RUN/report.json" ] || fail "the JVM test wrote no report"
 
 # --- 5. the requester reads the results ------------------------------------------------------------------------------

@@ -69,13 +69,13 @@ jobs:
       - name: The pinned NDK, for the prover's C++ (sha256 checked; only when the library is not cached)
         if: steps.prover.outputs.cache-hit != 'true'
         run: |
-          app/prover-native/install-toolchain.sh "$RUNNER_TEMP/prover-toolchain"
-          echo "ANDROID_NDK_HOME=$RUNNER_TEMP/prover-toolchain/ndk" >> "$GITHUB_ENV"
+          app/tools/fetch-toolchain.sh "$TOOLS" ndk
+          echo "ANDROID_NDK_HOME=$TOOLS/android-sdk/ndk/27.1.12297006" >> "$GITHUB_ENV"
           echo "IPP_NATIVE_SOURCES=$RUNNER_TEMP/prover-sources" >> "$GITHUB_ENV"
 
-      - name: JDK, Gradle and Android SDK of the app (sha256 checked)
+      - name: JDK and Gradle of the app (sha256 checked; the JVM test needs no Android SDK)
         run: |
-          app/tools/fetch-toolchain.sh "$TOOLS"
+          app/tools/fetch-toolchain.sh "$TOOLS" jdk gradle
           echo "JDK_HOME=$TOOLS/jdk17" >> "$GITHUB_ENV"
           echo "SDK_HOME=$TOOLS/android-sdk" >> "$GITHUB_ENV"
           echo "GRADLE_HOME=$TOOLS/gradle" >> "$GITHUB_ENV"
