@@ -27,3 +27,8 @@ dependencies {
     // Builds synthetic documents (certificates) for the chip tests.
     testImplementation(libs.bouncycastle.bcpkix)
 }
+
+tasks.test {
+    // Tests read the vectors of the reference implementation (crypto-py) and the synthetic documents from the repository.
+    systemProperty("repo.root", rootProject.projectDir.parentFile.absolutePath)
+}
