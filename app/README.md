@@ -184,8 +184,8 @@ The library's own error text can quote values from the circuit's inputs, so the 
 refused the inputs of this circuit, or could not read its files" (R1). Without the library in the build (a debug build made
 without it) every call says it is not part of the build. The Merkle path comes from the native library too
 (`NativeProver.merklePath`; Barretenberg's Poseidon2 instead of `BigInteger`), with the Kotlin path as the fallback. The SRS is
-`bn254_g1.dat` (2^19 points, 32 MiB) and `bn254_g2.dat` made by `prover-native/srs.sh`, shipped as `assets/srs/`: `tools/build.sh` runs
-the script, which downloads the first 32 MiB of Aztec's file and fails unless both files have the recorded SHA-256; the app
+`bn254_g1.dat` (2^20 points, 64 MiB) and `bn254_g2.dat` made by `prover-native/srs.sh`, shipped as `assets/srs/`: `tools/build.sh` runs
+the script, which downloads the first 64 MiB of Aztec's file and fails unless both files have the recorded SHA-256; the app
 copies them once to private storage and checks both hashes again before the first proof (`SrsFiles`, and a test that fails
 if its pinned hashes differ from the script's). Where the library goes: `app/prover-native/out/jniLibs/arm64-v8a/libippprover.so`.
 CI builds it in its own job, cached under a key made from `app/prover-native` (without the Markdown) and `circuits/TOOLCHAIN`,

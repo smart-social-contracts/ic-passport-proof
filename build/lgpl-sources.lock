@@ -1,0 +1,7 @@
+# The source jars of the LGPL libraries inside the APK: <path on Maven Central> <sha256>.
+# lgpl-sources.sh fetches each, checks the hash, and fails unless the library's version is the one the APK is built
+# with (app/gradle/verification-metadata.xml). Bump a library there and here together.
+org/jmrtd/jmrtd/0.8.10/jmrtd-0.8.10-sources.jar b159f4c7a7fe9c0cf1a7822a3fe07119c3966f5cb83956c30781335979610586
+net/sf/scuba/scuba-smartcards/0.1.0/scuba-smartcards-0.1.0-sources.jar 7940f864a09ffee714d6943a40d918cb7df1435e21bb179bb02d91d92fb3989c
+net/sf/scuba/scuba-sc-android/0.1.0/scuba-sc-android-0.1.0-sources.jar 57d2b440743fbd28e1ee2a28ac44c7883c60ea44ca70139b3ce34a539dffa313
+org/ejbca/cvc/cert-cvc/1.4.13/cert-cvc-1.4.13-sources.jar 10c4497a3698a9e37add3bdbc8b3ea994d502ad2100e3eb7a878a21121f48a26

@@ -9,6 +9,8 @@ node_modules/
 local.properties
 .gradle/
 build/
+# ... except the release pipeline at the top of the repository (Gradle output is in app/*/build).
+!/build/
 .pytest_cache/
 .kotlin/
 app/circuit-assets/

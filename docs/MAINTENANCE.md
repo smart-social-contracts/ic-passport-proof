@@ -71,3 +71,23 @@ against the other publishers' lists. Do not take a fingerprint from the same dow
 
 Terms of the lists are in `sources.json`. The Dutch list is CC BY 4.0: the diff carries the credit line, and the
 NPKD terms allow automated retrieval at most once per day.
+
+## Build toolchain and releases
+
+The tools that build the APK are pinned in four places, each with a SHA-256, and the build container installs them by
+calling those files, so a bump is a change to the file and nothing else:
+
+| Tool | File |
+|---|---|
+| JDK, Gradle, Android platform and build-tools, NDK, CMake (the app's build) | `app/tools/fetch-toolchain.sh` |
+| NDK and Rust (the prover) | `app/prover-native/TOOLCHAIN` (the NDK is pinned here and in `fetch-toolchain.sh`: bump both) |
+| nargo and bb | `circuits/TOOLCHAIN` (they move together with the circuits and the verifier canister) |
+| Debian base image and apt snapshot | `build/Dockerfile` (the digest of `debian:trixie-slim`, and the snapshot date of the day that image was made) |
+
+After a bump, run the **release** workflow by hand (Actions, release, Run workflow, without `draft`): it builds twice and
+compares. Pull requests that touch `build/` run it as well. A bump of the NDK, the JDK or a Gradle plugin is the kind that
+changes the bytes, so expect the SBOM and the APK hash to change.
+
+How to rebuild a release: [REBUILDING.md](REBUILDING.md). How the maintainer signs and publishes one:
+[RELEASING.md](RELEASING.md). The source jars of the LGPL libraries (JMRTD, SCUBA, cert-cvc) are pinned in
+`build/lgpl-sources.lock`: change it when one of those versions changes, and the workflow fails until you do.
