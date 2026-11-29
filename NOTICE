@@ -33,3 +33,7 @@ This product includes or adapts third-party work. Each item keeps its own licenc
   (tools/csca-update/anchors/NL-NPKD.der and, once applied, tools/csca-update/current.json and the registry's trust
   anchors) are unaltered. Retrieved 28 Nov 2026; each later retrieval date is in the diff of its proposal.
   Not affiliated with or endorsed by Justid or the Netherlands.
+- canisters/registry/tests/fixtures/csca-bootstrap-part1.json: 150 public CSCA certificates, unaltered, from the
+  German (BSI), Italian (Ministry of the Interior), Dutch (npkd.nl, CC BY 4.0, see above) and Swedish (Police
+  Authority) master lists, as tools/csca-update merged them on 28 Nov 2026. Used only to measure and test the
+  registry; not affiliated with or endorsed by any of these publishers.

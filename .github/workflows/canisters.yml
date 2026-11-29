@@ -55,6 +55,16 @@ jobs:
       - name: Fetch pinned tools (PocketIC, Basilisk, Hypothesis)
         run: canisters/scripts/fetch-tools.sh
 
+      - name: Proving toolchain for the end-to-end test (once circuits/fixtures has profiles)
+        run: |
+          if ls circuits/fixtures/*.json >/dev/null 2>&1; then
+            circuits/install-toolchain.sh "$IPP_BUILD/toolchain"
+            echo "$IPP_BUILD/toolchain" >> "$GITHUB_PATH"
+            circuits/deps.sh fetch
+          else
+            echo "no circuits/fixtures yet: the end-to-end test will skip"
+          fi
+
       - name: Build canisters
         run: canisters/scripts/build.sh
 
