@@ -44,6 +44,8 @@ class ProofFlow(
     private val clock: () -> Long = System::currentTimeMillis,
     private val random: SecureRandom = SecureRandom(),
     private val pageSize: Int = 1000,
+    /** The sibling path of a leaf in the document tree. The native library computes it much faster than Kotlin can. */
+    private val merklePath: (leaves: List<BigInteger>, index: Int) -> List<BigInteger> = { leaves, index -> MerkleTree.path(leaves, index) },
 ) {
     /**
      * [remember] is the user's choice to keep the opening on this phone (encrypted), so that the next request skips
@@ -72,7 +74,7 @@ class ProofFlow(
         }
         if (remember && stored == null) store.save(opening)
 
-        val path = MerkleTree.path(tree.leaves, index)
+        val path = merklePath(tree.leaves, index)
         val root = MerkleTree.rootFromPath(opening.leaf, index.toLong(), path)
         if (!tree.recentRoots.contains(root)) throw FlowException("The registry's document tree changed while it was read. Try again.")
 

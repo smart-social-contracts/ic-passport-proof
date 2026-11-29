@@ -145,6 +145,19 @@ class ProofFlowTest {
     }
 
     @Test
+    fun theMerklePathCanComeFromElsewhere() {
+        // The app passes the native library's path function; the flow must use it and the proof must still carry the right root.
+        val calls = mutableListOf<Pair<Int, Int>>()
+        val registry = FakeRegistry()
+        val flow = ProofFlow(registry, FakeProver(), fakeCircuits, FakeWitnessBuilder(), NoOpeningStore, clock) { leaves, index ->
+            calls.add(leaves.size to index)
+            org.smartsocialcontracts.passportproof.core.crypto.MerkleTree.path(leaves, index)
+        }
+        flow.run(request, chip(), remember = false, onEvent = noEvents)
+        assertEquals(listOf(1 to 0), calls)
+    }
+
+    @Test
     fun noAaDocumentsUseTheCircuitWithoutIt() {
         val plain = ToolPassport.noAa()
         val chip = ReplayChipReader(plain).read(plain.key, Protocol.aaChallenge(request.binding)) {}
