@@ -1,6 +1,61 @@
+import java.security.MessageDigest
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
+}
+
+/**
+ * Puts the compiled circuits into the APK's assets (`assets/circuits/<circuit id>.json`). They are built from source by
+ * `circuits/scripts/build-app-assets` (nargo and bb at the versions of circuits/TOOLCHAIN) into a directory, by default
+ * `app/circuit-assets`. Every file is checked against the committed manifest `circuits/app-assets.manifest.json`, so the
+ * APK holds exactly the circuits the verifier canister has keys for, and nothing else. A release build without them
+ * fails; a debug build only warns, so that the screens can be worked on without nargo.
+ */
+abstract class StageCircuitAssets : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val circuitFiles: ConfigurableFileCollection
+
+    @get:Input
+    abstract val sourceDirectory: Property<String>
+
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val manifest: RegularFileProperty
+
+    @get:Input
+    abstract val required: Property<Boolean>
+
+    @get:OutputDirectory
+    abstract val output: DirectoryProperty
+
+    @TaskAction
+    fun stage() {
+        val source = File(sourceDirectory.get())
+        val target = output.get().asFile.resolve("circuits").apply { deleteRecursively(); mkdirs() }
+        if (!source.isDirectory) {
+            val how = "Build them with circuits/scripts/build-app-assets $source (see circuits/README.md)."
+            if (required.get()) throw GradleException("The circuit files are missing in $source. $how")
+            logger.warn("No circuit files in $source: this build cannot prove. $how")
+            return
+        }
+        @Suppress("UNCHECKED_CAST")
+        val expected = (groovy.json.JsonSlurper().parse(manifest.get().asFile) as Map<String, Any>)["sha256"] as Map<String, String>
+        val programs = expected.keys.filter { it.endsWith(".json") }.sorted()
+        val present = source.listFiles { f -> f.name.endsWith(".json") && f.name != "manifest.json" }.orEmpty().map { it.name }.sorted()
+        if (present != programs) {
+            throw GradleException("The circuit files in $source are $present, but the committed manifest lists $programs")
+        }
+        for (name in programs) {
+            val file = source.resolve(name)
+            val actual = MessageDigest.getInstance("SHA-256").digest(file.readBytes()).joinToString("") { "%02x".format(it) }
+            if (actual != expected.getValue(name)) {
+                throw GradleException("$name in $source has sha256 $actual, the committed manifest says ${expected.getValue(name)}")
+            }
+            file.copyTo(target.resolve(name))
+        }
+    }
 }
 
 android {
@@ -58,6 +113,20 @@ android {
     // Lint downloads a large tool set; the policy tests below check the manifest and the APK instead.
     lint {
         checkReleaseBuilds = false
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        val sourceDirectory = rootProject.file(providers.gradleProperty("ipp.circuitAssets").getOrElse("circuit-assets"))
+        val stage = tasks.register<StageCircuitAssets>("stageCircuitAssets${variant.name.replaceFirstChar(Char::uppercase)}") {
+            circuitFiles.from(fileTree(sourceDirectory) { include("*.json") })
+            this.sourceDirectory.set(sourceDirectory.absolutePath)
+            manifest.set(rootProject.file("../circuits/app-assets.manifest.json"))
+            required.set(variant.buildType == "release")
+            output.set(layout.buildDirectory.dir("generated/circuit-assets/${variant.name}"))
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(stage, StageCircuitAssets::output)
     }
 }
 
