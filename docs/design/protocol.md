@@ -111,11 +111,12 @@ The leaf therefore commits to whether the SOD contains DG15 and, if so, to the D
 |---|---|---|
 | CSCA→DSC (`reg_dsc_<alg>`) | `csca_root`, `comm_1` | `csca_root` is a current or recent (last 8) trust-anchor root |
 
+| DSC→SOD (`reg_sod_<alg>`) | `comm_1`, `comm_2` | `comm_1` equals the previous proof's |
+| SOD→DGs (`reg_dg_<hash>`) | `comm_2`, `leaf` | `comm_2` equals the previous proof's; `leaf` not already in the tree |
+
 RSA CSCA circuits hard-code e = 65537, because the trust-anchor leaf does not commit to the exponent. The registry and
 `tools/csca-update` refuse RSA CSCAs with any other exponent (review finding 1, [reviews](../reviews/circuits-2026-11-29.md)).
 No circuit checks certificate validity dates or key usage, as in ZKPassport's.
-| DSC→SOD (`reg_sod_<alg>`) | `comm_1`, `comm_2` | `comm_1` equals the previous proof's |
-| SOD→DGs (`reg_dg_<hash>`) | `comm_2`, `leaf` | `comm_2` equals the previous proof's; `leaf` not already in the tree |
 
 The exact input lists are fixed in `circuits/PUBLIC_INPUTS.md`, generated
 from the compiled circuits. That file and `ipp_crypto` are the source of truth for the registry. The encodings
