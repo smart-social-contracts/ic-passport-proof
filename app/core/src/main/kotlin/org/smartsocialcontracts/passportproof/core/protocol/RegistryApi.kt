@@ -31,7 +31,7 @@ class Verified(
     val nullifier: ByteArray,
     val nationality: String?,
     val ageOver: Int?,
-    val notExpired: Boolean,
+    val expiryChecked: Boolean,
     val chipAuth: ChipAuth,
     val verifiedAtNs: Long,
 )
@@ -96,7 +96,7 @@ class RegistryClient(private val agent: IcAgent, override val canister: Principa
             nullifier = blob(ok, "nullifier"),
             nationality = optional(ok, "nationality")?.let { (it as? CandidValue.Text)?.value ?: bad("nationality") },
             ageOver = optional(ok, "age_over")?.let { (it as? CandidValue.Num)?.value?.toInt() ?: bad("age_over") },
-            notExpired = (ok["not_expired"] as? CandidValue.Bool)?.value ?: bad("not_expired"),
+            expiryChecked = (ok["expiry_checked"] as? CandidValue.Bool)?.value ?: bad("expiry_checked"),
             chipAuth = chipAuth,
             verifiedAtNs = nat64(ok, "verified_at_ns"),
         )

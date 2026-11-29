@@ -90,7 +90,7 @@ class Verified(Record):
     nullifier: blob
     nationality: Opt[text]
     age_over: Opt[nat8]
-    not_expired: bool
+    expiry_checked: bool
     chip_auth: ChipAuth
     verified_at_ns: nat64
     environment: text
@@ -248,7 +248,7 @@ def _variant(name):
 def _verified(v):
     return {
         "request_id": v["request_id"], "nullifier": v["nullifier"], "nationality": v["nationality"],
-        "age_over": v["age_over"], "not_expired": v["not_expired"],
+        "age_over": v["age_over"], "expiry_checked": v["expiry_checked"],
         "chip_auth": _variant({0: "none_unsupported", 1: "aa_fresh", 2: "aa_skipped"}[v["chip_auth"]]),
         "verified_at_ns": v["verified_at_ns"], "environment": v["environment"],
     }
