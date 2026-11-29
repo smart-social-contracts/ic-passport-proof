@@ -6,6 +6,8 @@
 # Hidden:  the rest of /home (ssh keys, gh token, identities, ~/.config), /run (ssh/gpg agents, pcscd), /tmp, devices.
 #   tools/sandbox.sh tools/build.sh testDebugUnitTest
 # Environment: B (build folder), TOOLS (JDK and SDK), GRADLE (Gradle distribution).
+# ANDROID_USER_HOME keeps AGP's debug signing key in B/home/.android: Java takes ~ from the account, not from $HOME,
+# so the key would otherwise land in the throwaway /home and every debug build would need an uninstall to update.
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"           # app/
 repo="$(cd "$here/.." && pwd)"                    # repository checkout
@@ -25,6 +27,7 @@ exec bwrap \
   --clearenv \
   --setenv HOME "$B/home" --setenv USER builder --setenv TERM dumb --setenv LANG C.UTF-8 \
   --setenv GRADLE_USER_HOME "$B/home/.gradle" \
+  --setenv ANDROID_USER_HOME "$B/home/.android" \
   --setenv JDK_HOME "$TOOLS/jdk17" --setenv SDK_HOME "$TOOLS/android-sdk" --setenv GRADLE_HOME "$GRADLE" \
   --chdir "$here" \
   bash -c '. tools/env.sh && exec "$@"' sandbox "$@"
