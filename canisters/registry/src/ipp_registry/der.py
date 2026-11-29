@@ -91,7 +91,8 @@ OID_EC = bytes.fromhex("2a8648ce3d0201")  # 1.2.840.10045.2.1 id-ecPublicKey
 
 
 def _public_key(der, spki):
-    """The key as the circuits take it (ipp_crypto/csca.py): RSA modulus big-endian in key-size bytes, or X || Y."""
+    """(kind, key, RSA exponent or None): the key as the circuits take it (ipp_crypto/csca.py), the RSA modulus
+    big-endian in key-size bytes or the EC point's X || Y."""
     parts = _children(der, spki[2], spki[3])
     if len(parts) != 2 or parts[0][0] != 0x30 or parts[1][0] != 0x03:
         raise ValueError("X.509: bad SubjectPublicKeyInfo")
@@ -117,17 +118,20 @@ def _public_key(der, spki):
             n = n[1:]
         if len(n) < 64:
             raise ValueError("X.509: RSA modulus too short")
-        return "rsa", bytes(n)
+        ev = key[ints[1][2]:ints[1][3]]
+        if not ev or ev[0] & 0x80 or (len(ev) > 1 and ev[0] == 0 and not ev[1] & 0x80):
+            raise ValueError("X.509: bad RSA exponent (negative or not minimal)")
+        return "rsa", bytes(n), int.from_bytes(ev, "big")
     if oid == OID_EC:
         if len(key) < 3 or key[0] != 0x04 or len(key) % 2 == 0:
             raise ValueError("X.509: only uncompressed EC points are supported")
-        return "ec", bytes(key[1:])
+        return "ec", bytes(key[1:]), None
     raise ValueError("X.509: unsupported key algorithm")
 
 
 def parse_certificate(der):
-    """country (C=, upper case, or None), not_before / not_after (YYYYMMDD), not_after_unix, key_kind and
-    public_key of a certificate."""
+    """country (C=, upper case, or None), not_before / not_after (YYYYMMDD), not_after_unix, key_kind,
+    public_key and rsa_exponent (None for EC) of a certificate."""
     tag, s, e = _tlv(der, 0)
     if tag != 0x30 or e != len(der):
         raise ValueError("X.509: not one DER SEQUENCE")
@@ -161,7 +165,7 @@ def parse_certificate(der):
                 if parts[1][0] not in (0x13, 0x0C):  # PrintableString, UTF8String
                     raise ValueError("X.509: bad country")
                 country = der[parts[1][2]:parts[1][3]].decode("ascii").upper()
-    kind, key = _public_key(der, spki)
+    kind, key, exponent = _public_key(der, spki)
     return {
         "country": country,
         "not_before": not_before,
@@ -169,4 +173,5 @@ def parse_certificate(der):
         "not_after_unix": not_after_unix,
         "key_kind": kind,
         "public_key": key,
+        "rsa_exponent": exponent,
     }

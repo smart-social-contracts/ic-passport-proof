@@ -273,7 +273,7 @@ def synthetic_rsa_modulus(seed, bits=2048):
 
 
 def synthetic_cert(country="UT", serial=1, not_before="20250101000000Z", not_after="20360101000000Z", key=None,
-                   kind="rsa"):
+                   kind="rsa", exponent=65537):
     """A structurally valid, unsigned certificate. CN says it is synthetic. `kind` "rsa" (2048-bit) or "ec"
     (P-256, uncompressed point); `key` overrides the modulus (int) or X || Y (64 bytes)."""
     cn = "IPP SYNTHETIC TEST CSCA %d - NOT A REAL CERTIFICATE" % serial
@@ -281,7 +281,7 @@ def synthetic_cert(country="UT", serial=1, not_before="20250101000000Z", not_aft
     if kind == "rsa":
         n = key if key is not None else synthetic_rsa_modulus(seed)
         spki = _seq(_seq(_oid(1, 2, 840, 113549, 1, 1, 1), _tlv(0x05, b"")),
-                    _tlv(0x03, b"\x00" + _seq(_int(n), _int(65537))))
+                    _tlv(0x03, b"\x00" + _seq(_int(n), _int(exponent))))
         alg = _seq(_oid(1, 2, 840, 113549, 1, 1, 11), _tlv(0x05, b""))
     else:
         xy = key if key is not None else hashlib.sha256(b"x/" + seed).digest() + hashlib.sha256(b"y/" + seed).digest()
