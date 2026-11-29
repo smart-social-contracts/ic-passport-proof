@@ -1,0 +1,286 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dutch. Made by a machine from values/strings.xml; awaiting review by a native speaker (app/README.md). -->
+<resources>
+    <!-- Words used on many screens -->
+    <string name="back">Terug</string>
+    <string name="cancel">Annuleren</string>
+    <string name="continue_">Doorgaan</string>
+    <string name="home">Home</string>
+    <string name="try_again">Opnieuw proberen</string>
+    <string name="delete">Verwijderen</string>
+    <string name="delete_all">Alles verwijderen</string>
+    <string name="on">Aan</string>
+    <string name="off">Uit</string>
+    <string name="test_registry">Testregister: geen echte verificatie. Niets wat met dit register gebeurt, telt als bewijs van iets.</string>
+    <string name="technical_detail">Technisch detail</string>
+    <string name="requester">Aanvrager</string>
+    <string name="service_canister">Dienstcanister</string>
+
+    <!-- Home -->
+    <string name="home_headline">Bewijs een feit uit je paspoort. Deel verder niets.</string>
+    <string name="home_lead">Een dienst op de Internet Computer vraagt erom. Jij keurt het goed. Je telefoon maakt het bewijs en je paspoortgegevens blijven op je telefoon.</string>
+    <string name="home_scan">Verzoek scannen</string>
+    <string name="home_link">Verzoeklink</string>
+    <string name="home_link_help">Of open een verzoeklink, of plak die hier.</string>
+    <string name="home_privacy">Niets wat je invoert of van je paspoort leest, verlaat deze telefoon, behalve het bewijs dat je goedkeurt. Er zijn geen accounts en geen analytics.</string>
+    <string name="home_documents">Mijn documenten</string>
+    <string name="home_history">Geschiedenis</string>
+    <string name="home_about">Info en licenties</string>
+    <string name="home_version">Versie %s</string>
+    <string name="home_not_a_link">Dit is geen verzoeklink. Het lijkt op ipp://request?c=&lt;canister-id&gt;&amp;r=&lt;nummer&gt;.</string>
+    <string name="home_declined">Je hebt geweigerd. Er is niets verstuurd.</string>
+    <string name="home_no_request">Het register heeft geen verzoek met dit nummer.</string>
+    <string name="registry_none">In deze versie van de app is geen register ingesteld. De app kan dus nog geen verzoek beantwoorden. Er is niets verstuurd.</string>
+    <string name="registry_not_listed">Dit verzoek is voor het register %s, dat deze versie van de app niet gebruikt. Er is niets verstuurd.</string>
+
+    <!-- Fetching the request -->
+    <string name="fetch_title">Verzoek</string>
+    <string name="fetch_status">We vragen het aan de Internet Computer. Het antwoord wordt gecontroleerd met de hoofdsleutel van het netwerk.</string>
+
+    <!-- Consent -->
+    <string name="consent_title">Een dienst vraagt om een bewijs</string>
+    <string name="consent_who">Wie het vraagt</string>
+    <string name="consent_label">Label</string>
+    <string name="consent_label_note">De aanvrager heeft dit label gekozen. De app kan het niet controleren.</string>
+    <string name="consent_what">Wat er gevraagd wordt</string>
+    <string name="ask_nothing">Niets over jou. Alleen dat dit paspoort één keer meetelt voor de aanvrager.</string>
+    <string name="ask_nationality">Je nationaliteit: de landcode van drie letters van je paspoort.</string>
+    <string name="ask_age">Dat je minstens %d jaar oud bent. Je geboortedatum wordt niet gedeeld.</string>
+    <string name="ask_not_expired">Dat je paspoort niet is verlopen. De vervaldatum wordt niet gedeeld.</string>
+    <string name="ask_chip">Dat de chip van je paspoort zelf aanwezig was voor dit verzoek.</string>
+    <string name="consent_chip">De chipcontrole</string>
+    <string name="consent_chip_required">Dit verzoek heeft de chip van je paspoort nodig om te laten zien dat hij echt aanwezig is. Je telefoon stuurt de chip een nieuw nummer en de chip ondertekent het met een sleutel die niet van de chip gekopieerd kan worden. Een paspoort zonder zo\'n sleutel kan dit verzoek niet beantwoorden.</string>
+    <string name="consent_chip_optional">Dit verzoek heeft de chip niet nodig om te laten zien dat hij echt aanwezig is. Kan de chip van je paspoort dat laten zien, dan staat dat in het bewijs. Kan hij het niet, dan staat ook dat in het bewijs.</string>
+    <string name="consent_always">Altijd gedeeld</string>
+    <string name="consent_always_text">Een identificatiecode alleen voor deze aanvrager, zodat elk paspoort voor hen één keer meetelt. Die is steeds hetzelfde wanneer je een verzoek van deze aanvrager beantwoordt, en hij is niet te koppelen aan je identificatiecodes bij andere aanvragers.</string>
+    <string name="consent_never">Nooit gedeeld: je naam, documentnummer, foto, geboortedatum, vervaldatum of andere gegevens van de chip.</string>
+    <string name="consent_valid_until">Geldig tot</string>
+    <string name="consent_approve">Goedkeuren</string>
+    <string name="consent_decline">Weigeren</string>
+    <string name="blocked_unknown">Dit verzoek vraagt iets wat deze versie van de app niet kent. Werk de app bij voordat je antwoordt.</string>
+    <string name="blocked_expired">Dit verzoek is verlopen. Vraag de aanvrager om een nieuw verzoek.</string>
+    <string name="blocked_not_open">Dit verzoek is al beantwoord of gesloten.</string>
+
+    <!-- The details that open the chip -->
+    <string name="mrz_title">Je paspoort</string>
+    <string name="mrz_lead">Met deze gegevens wordt de chip geopend. Ze blijven op deze telefoon en worden niet opgeslagen.</string>
+    <string name="mrz_camera">Lezen met de camera</string>
+    <string name="mrz_number">Documentnummer</string>
+    <string name="mrz_birth">Geboortedatum</string>
+    <string name="mrz_expiry">Vervaldatum</string>
+    <string name="mrz_date_hint">JJMMDD</string>
+    <string name="mrz_check">Controlecijfer</string>
+    <string name="mrz_optional">Optioneel</string>
+    <string name="mrz_check_note">Het controlecijfer is het cijfer dat in de zone direct na elk veld staat. Als je het intypt, worden typefouten opgemerkt.</string>
+    <string name="mrz_can">Toegangsnummer van de kaart</string>
+    <string name="mrz_can_hint">Alleen identiteitskaarten, 6 cijfers</string>
+    <string name="mrz_zone">Machineleesbare zone</string>
+    <string name="mrz_zone_help">Typ de regels onderaan de pagina met de foto. De controlecijfers daarin worden gecontroleerd.</string>
+    <string name="mrz_zone_hint">Twee of drie regels</string>
+    <string name="mrz_use_zone">Typ in plaats daarvan de zoneregels</string>
+    <string name="mrz_use_fields">Vul in plaats daarvan de velden in</string>
+    <string name="mrz_from_camera">Gelezen met de camera. Vergelijk elke waarde met je document voordat je doorgaat.</string>
+    <string name="mrz_choose">Kies uit Mijn documenten</string>
+    <string name="mrz_chosen">Je koos “%s”. De vervaldatum is al ingevuld. Typ de rest.</string>
+    <string name="mrz_personal_number">Persoonsnummer</string>
+    <string name="mrz_whole_zone">De hele zone</string>
+    <string name="mrz_problem_number">Het documentnummer heeft 1 tot 9 letters en cijfers.</string>
+    <string name="mrz_problem_can">Het toegangsnummer van de kaart heeft 6 cijfers.</string>
+    <string name="mrz_problem_date_format">%s: zes cijfers, JJMMDD, zoals gedrukt in de zone.</string>
+    <string name="mrz_problem_date_invalid">%s: dit is geen geldige datum.</string>
+    <string name="mrz_problem_check">%s: het controlecijfer klopt niet. Controleer wat je hebt getypt.</string>
+    <string name="mrz_problem_check_any">Een controlecijfer klopt niet. Controleer wat je hebt getypt.</string>
+    <string name="mrz_problem_shape">Een zone heeft twee regels van 44 of 36 tekens (paspoort, verblijfsvergunning) of drie regels van 30 (identiteitskaart).</string>
+    <string name="mrz_problem_long">Documentnummers van meer dan negen tekens worden nog niet ondersteund.</string>
+
+    <!-- The camera, for the zone and for request codes -->
+    <string name="camera_zone_hint">Houd de pagina met onderaan de regels van letters en &lt;-tekens binnen het kader. Houd de pagina stil en zorg voor goed licht.</string>
+    <string name="camera_zone_picture">Camerabeeld met een kader voor de zone</string>
+    <string name="camera_type_instead">Typ de gegevens in plaats daarvan</string>
+    <string name="camera_zone_denied">Geen toestemming voor de camera. Je kunt de gegevens in plaats daarvan typen.</string>
+    <string name="camera_zone_failed">Lezen met de camera is mislukt. Je kunt de gegevens in plaats daarvan typen.</string>
+    <string name="camera_none">Deze telefoon heeft geen camera aan de achterkant.</string>
+    <string name="camera_no_size">De camera heeft geen bruikbaar beeldformaat.</string>
+    <string name="camera_not_opened">De camera kon niet worden geopend.</string>
+    <string name="camera_not_started">De camera kon niet starten.</string>
+    <string name="qr_hint">Richt de camera op de QR-code van het verzoek.</string>
+    <string name="qr_picture">Camerabeeld met een kader voor de QR-code</string>
+    <string name="qr_other_code">Deze code is geen verzoeklink. Er wordt naar een andere gezocht.</string>
+    <string name="qr_paste_instead">Plak in plaats daarvan een link</string>
+    <string name="qr_denied">Geen toestemming voor de camera. Je kunt de link in plaats daarvan plakken.</string>
+
+    <!-- Reading the chip -->
+    <string name="scan_title">De chip lezen</string>
+    <string name="scan_lead">Houd het paspoort met de pagina met je foto tegen de achterkant van je telefoon. Houd het stil tot het volgende scherm verschijnt. Dit kan tot een halve minuut duren.</string>
+    <string name="scan_where_known">De markering laat zien waar de NFC-antenne van deze telefoon zit. Houd het paspoort erachter.</string>
+    <string name="scan_where_unknown">Bij de meeste telefoons zit de NFC-antenne midden op de achterkant, of bij de camera. Gebeurt er niets, verschuif het paspoort dan langzaam over de achterkant.</string>
+    <string name="scan_cover">Dikke of metalen hoesjes kunnen het signaal blokkeren.</string>
+    <string name="scan_picture_known">Tekening van deze telefoon. De NFC-antenne zit %s.</string>
+    <string name="scan_picture_unknown">Tekening van een telefoon met een paspoort tegen het midden van de achterkant.</string>
+    <string name="scan_position_top">in het bovenste deel van de achterkant</string>
+    <string name="scan_position_middle">in het midden van de achterkant</string>
+    <string name="scan_position_bottom">in het onderste deel van de achterkant</string>
+    <string name="scan_waiting">Wachten op het paspoort…</string>
+    <string name="scan_connecting">Paspoort gevonden. Houd het stil.</string>
+    <string name="scan_unlocking">De chip wordt ontgrendeld…</string>
+    <string name="scan_reading_list">De bestandslijst van de chip wordt gelezen…</string>
+    <string name="scan_reading_security">Het beveiligingsbestand van de chip wordt gelezen…</string>
+    <string name="scan_reading_data">De documentgegevens worden gelezen…</string>
+    <string name="scan_reading_key">De chipsleutel wordt gelezen…</string>
+    <string name="scan_checking_chip">De chip wordt gevraagd te laten zien dat hij echt aanwezig is…</string>
+    <string name="scan_done">Klaar.</string>
+    <string name="scan_retrying">De verbinding is verbroken. Houd het paspoort stil (poging %1$d van %2$d).</string>
+    <string name="scan_no_nfc">Deze telefoon heeft geen NFC en kan dus geen paspoort lezen.</string>
+    <string name="scan_nfc_off">NFC staat uit.</string>
+    <string name="scan_nfc_settings">NFC-instellingen openen</string>
+    <string name="scan_change">Documentgegevens wijzigen</string>
+    <string name="scan_failed">De chip is niet gelezen</string>
+    <string name="scan_lost">Het paspoort werd te vroeg van de telefoon weggehaald. Houd het stil tegen de telefoon tot het volgende scherm verschijnt.</string>
+    <string name="scan_timeout">De chip antwoordde te langzaam. Haal het paspoort uit het hoesje, houd het plat tegen de telefoon en probeer het opnieuw.</string>
+    <string name="scan_denied">De chip accepteerde de documentgegevens niet. Een ervan is fout: controleer het documentnummer en beide data.</string>
+    <string name="scan_not_a_document">Dit is geen document dat deze app kan lezen. De app heeft de contactloze chip van een paspoort of identiteitskaart nodig.</string>
+    <string name="scan_other">De chip lezen is mislukt. Probeer het opnieuw.</string>
+    <string name="scan_check_details">Controleer de gegevens</string>
+    <string name="chip_problem_security_file">Het beveiligingsbestand van de chip kon niet worden gelezen.</string>
+    <string name="chip_problem_hash">De chip gebruikt een hashfunctie die deze app niet kent.</string>
+    <string name="chip_problem_data">De gegevens van de chip komen niet overeen met het beveiligingsbestand. Het lezen kan misgegaan zijn, of het document is beschadigd.</string>
+    <string name="chip_problem_key">De chipsleutel komt niet overeen met het beveiligingsbestand.</string>
+    <string name="chip_problem_key_missing">De chipsleutel is niet gelezen.</string>
+    <string name="chip_problem_settings">De instellingen van de chip komen niet overeen met het beveiligingsbestand.</string>
+    <string name="chip_problem_answer">Het antwoord van de chip op de chipcontrole is niet geldig.</string>
+
+    <!-- Before proving -->
+    <string name="prove_title">Het bewijs maken</string>
+    <string name="prove_read">Het paspoort is gelezen en de gegevens kloppen met elkaar.</string>
+    <string name="prove_chip_done">De chip heeft laten zien dat hij echt aanwezig is.</string>
+    <string name="prove_chip_no_key">Dit paspoort heeft geen chipsleutel, dus de chip kan niet laten zien dat hij echt aanwezig is.</string>
+    <string name="prove_chip_not_asked">De chip is niet gevraagd te laten zien dat hij echt aanwezig is.</string>
+    <string name="prove_chip_no_answer">De chip heeft een sleutel, maar gaf geen antwoord op de chipcontrole.</string>
+    <string name="prove_local">Het bewijs wordt op deze telefoon gemaakt. De eerste keer wordt het paspoort ook geregistreerd, wat langer duurt.</string>
+    <string name="prove_remember">Onthoud dit document</string>
+    <string name="prove_remember_note">De volgende keer wordt het registreren overgeslagen en het document komt in Mijn documenten te staan. Alleen op deze telefoon bewaard, versleuteld achter je schermvergrendeling: een bijnaam, het land, de vervaldatum en de laatste drie tekens van het nummer. Je naam niet, tenzij je dat aanzet.</string>
+    <string name="prove_no_lock">Stel een schermvergrendeling in op deze telefoon om documenten te onthouden.</string>
+    <string name="prove_known">Dit is “%s” uit Mijn documenten. Registreren wordt overgeslagen als het document nog geregistreerd is.</string>
+    <string name="prove_not_chosen">Dit is niet “%s”, het document dat je koos. Het document dat is gelezen, wordt gebruikt.</string>
+    <string name="prove_locked">Mijn documenten bleef vergrendeld. Je kunt zonder Mijn documenten starten: het paspoort wordt dan opnieuw geregistreerd.</string>
+    <string name="prove_start">Start</string>
+    <string name="prove_start_without">Start zonder Mijn documenten</string>
+
+    <!-- Proving -->
+    <string name="proving_title">Het bewijs wordt gemaakt</string>
+    <string name="proving_note">Houd de app open. Het scherm blijft aan. Niets verlaat de telefoon behalve het bewijs.</string>
+    <string name="step_prepare">Maak je klaar</string>
+    <string name="step_certificate">Bewijs het certificaat van de uitgever</string>
+    <string name="step_signature">Bewijs de handtekening van het paspoort</string>
+    <string name="step_data">Bewijs de gegevens van het paspoort</string>
+    <string name="step_register">Registreer het paspoort</string>
+    <string name="step_request">Bewijs wat gevraagd is</string>
+    <string name="step_send">Verstuur het bewijs</string>
+    <string name="step_now">Stap %1$d van %2$d: %3$s.</string>
+    <string name="step_now_about">Stap %1$d van %2$d: %3$s. Ongeveer %4$s.</string>
+    <string name="step_about">ongeveer %s</string>
+    <string name="step_of_about">%1$s van ongeveer %2$s</string>
+    <string name="step_is_done">%1$s: klaar in %2$s</string>
+    <string name="step_is_running">%1$s: bezig, %2$s</string>
+    <string name="step_is_waiting">%1$s: wacht</string>
+    <string name="time_seconds">%d s</string>
+    <string name="time_minutes">%1$d min %2$d s</string>
+
+    <!-- When it did not work -->
+    <string name="failure_title">Het bewijs is niet gemaakt</string>
+    <string name="failure_nothing_sent">Er is niets verstuurd.</string>
+    <string name="failure_maybe_sent">Het register heeft het bewijs misschien ontvangen. Vraag de aanvrager of het is aangekomen voordat je het opnieuw probeert.</string>
+    <string name="error_request">Het verzoek is niet geldig en is daarom genegeerd.</string>
+    <string name="error_certificate">Het antwoord kon niet worden gecontroleerd met de hoofdsleutel van het netwerk en is daarom genegeerd.</string>
+    <string name="error_rejected">De dienst weigerde het verzoek.</string>
+    <string name="error_refused">Het register weigerde.</string>
+    <string name="error_proof">Het bewijs kon niet worden gemaakt.</string>
+    <string name="error_format">Het antwoord van het netwerk had niet de verwachte vorm.</string>
+    <string name="error_network">Het netwerk is niet bereikbaar. Controleer de verbinding en probeer het opnieuw.</string>
+    <string name="error_unusable">Dit verzoek kan niet worden gebruikt.</string>
+    <string name="error_unknown">Er ging iets mis.</string>
+    <string name="error_authority">Het register kent de instantie die dit document heeft uitgegeven nog niet, dus het document kan niet worden geregistreerd.</string>
+    <string name="error_security_file">Het beveiligingsbestand van het document kon niet worden gelezen.</string>
+    <string name="error_documents">Mijn documenten kon niet worden geopend.</string>
+    <string name="flow_not_registered">Het register heeft het document niet toegevoegd. Probeer het opnieuw.</string>
+    <string name="flow_tree_changed">De lijst met documenten van het register veranderde terwijl die werd gelezen. Probeer het opnieuw.</string>
+    <string name="flow_tree_incomplete">Het register stuurde een onvolledige lijst met documenten. Probeer het opnieuw.</string>
+    <string name="flow_no_chip_key">De aanvrager heeft de chip nodig om te laten zien dat hij echt aanwezig is, en dit paspoort kan dat niet: het heeft geen chipsleutel.</string>
+    <string name="flow_chip_not_asked">De chip is niet gevraagd te laten zien dat hij echt aanwezig is. Lees het paspoort opnieuw.</string>
+    <string name="flow_chip_no_answer">De aanvrager heeft de chip nodig om te laten zien dat hij echt aanwezig is, maar de chip gaf geen antwoord op de chipcontrole. Lees het paspoort opnieuw.</string>
+    <string name="prover_missing">De prover-bibliotheek zit niet in deze build, dus er kan geen bewijs worden gemaakt.</string>
+    <string name="prover_refused">De prover weigerde de invoer van dit circuit, of kon de bestanden ervan niet lezen.</string>
+    <string name="circuit_missing">Het circuit “%s” zit niet in deze build.</string>
+
+    <!-- A document the app cannot prove yet -->
+    <string name="unsupported_title">Dit document wordt nog niet ondersteund</string>
+    <string name="unsupported_meaning">Er is niets mis met je document. Het beschermt zijn gegevens op een manier waarvoor deze versie van de app nog geen bewijs kan maken. Er is niets verstuurd.</string>
+    <string name="unsupported_do">Wat je kunt doen</string>
+    <string name="unsupported_do_other">Gebruik een ander paspoort of een andere identiteitskaart, als je die hebt.</string>
+    <string name="unsupported_do_update">Kijk of er een nieuwere versie van de app is. Ondersteuning voor meer documenten wordt na verloop van tijd toegevoegd.</string>
+    <string name="unsupported_do_report">Stuur de technische details hieronder naar de makers van de app, zodat ze weten welke documenten ze moeten toevoegen.</string>
+    <string name="unsupported_found">Wat de app vond</string>
+    <string name="unsupported_details">Technische details</string>
+    <string name="unsupported_details_note">Alleen de namen en sleutelgroottes van de methoden die je document gebruikt, en de versie van de app. Niets over jou.</string>
+    <string name="unsupported_copy">Technische details kopiëren</string>
+    <string name="unsupported_copied">Gekopieerd.</string>
+
+    <!-- When it worked -->
+    <string name="done_title">Klaar</string>
+    <string name="done_back_to">Je kunt nu teruggaan naar “%s”.</string>
+    <string name="done_return">Terug naar “%s”</string>
+    <string name="done_test_title">Geaccepteerd door een testregister</string>
+    <string name="result_sees">De aanvrager kan nu zien</string>
+    <string name="result_once">Dat dit paspoort voor hen één keer meetelt</string>
+    <string name="result_nationality">Nationaliteit: %s</string>
+    <string name="result_age">Minstens %d jaar oud</string>
+    <string name="result_not_expired">Het paspoort is niet verlopen</string>
+    <string name="result_expiry_unchecked">De vervaldatum is niet gecontroleerd</string>
+    <string name="result_chip">De chipcontrole</string>
+    <string name="chip_fresh">De chip van je paspoort heeft voor dit verzoek een nieuw nummer ondertekend, dus dit bewijs laat zien dat de chip zelf aanwezig was.</string>
+    <string name="chip_skipped">Je paspoort heeft een chipsleutel, maar dit bewijs heeft die niet gebruikt, dus het laat niet zien dat de chip zelf aanwezig was.</string>
+    <string name="chip_none">Je paspoort heeft geen chipsleutel, dus dit bewijs kan niet laten zien dat de chip zelf aanwezig was.</string>
+    <string name="result_identifier">Je identificatiecode voor deze aanvrager: %s… Die is elke keer hetzelfde wanneer je een verzoek van deze aanvrager beantwoordt.</string>
+    <string name="result_in_history">Genoteerd in de geschiedenis op deze telefoon.</string>
+
+    <!-- History -->
+    <string name="history_lead">Wat deze telefoon deelde, en met wie. Alleen op deze telefoon bewaard, versleuteld. Er staat in wat er gevraagd werd, nooit wat je paspoort antwoordde.</string>
+    <string name="history_switch">Geschiedenis bijhouden</string>
+    <string name="history_is_off">De geschiedenis staat uit. Er wordt niets genoteerd als je een verzoek beantwoordt.</string>
+    <string name="history_empty">Nog niets.</string>
+    <string name="history_asked">Gevraagd</string>
+    <string name="asked_nothing">Alleen dat het paspoort één keer meetelt</string>
+    <string name="asked_nationality">Nationaliteit</string>
+    <string name="asked_age">Minstens %d jaar oud</string>
+    <string name="asked_not_expired">Paspoort niet verlopen</string>
+    <string name="asked_chip">Chip zelf aanwezig</string>
+    <string name="outcome_accepted">Geaccepteerd</string>
+    <string name="outcome_refused">Geweigerd door het register</string>
+    <string name="outcome_uncertain">Verstuurd. Het antwoord ging verloren</string>
+    <string name="history_test">Testregister</string>
+    <string name="history_delete_entry">Verwijder dit item van %s</string>
+
+    <!-- My documents -->
+    <string name="documents_lead">Documenten die je hebt laten onthouden. Alleen op deze telefoon bewaard, versleuteld achter je schermvergrendeling.</string>
+    <string name="documents_empty">Er wordt geen document onthouden. Je kunt er een laten onthouden als je een verzoek beantwoordt.</string>
+    <string name="documents_unlock">Mijn documenten ontgrendelen</string>
+    <string name="documents_unlock_text">Bevestig je schermvergrendeling om de documenten te openen die op deze telefoon zijn onthouden.</string>
+    <string name="documents_locked">Mijn documenten bleef vergrendeld.</string>
+    <string name="documents_no_lock">Stel een schermvergrendeling in op deze telefoon om Mijn documenten te gebruiken.</string>
+    <string name="documents_which">Welk document?</string>
+    <string name="document_unnamed">Document</string>
+    <string name="document_number_ends">Nummer eindigend op %s</string>
+    <string name="document_issued_by">Uitgegeven door %s</string>
+    <string name="document_expires">Verloopt op %s</string>
+    <string name="document_no_photo">Geen foto</string>
+    <string name="document_nickname">Bijnaam</string>
+    <string name="document_nickname_hint">Mijn paspoort</string>
+    <string name="document_show_name">Naam tonen</string>
+    <string name="document_name_later">De naam verschijnt nadat je dit document opnieuw hebt gelezen.</string>
+    <string name="document_rename">Hernoemen</string>
+    <string name="document_save">Opslaan</string>
+    <string name="document_delete">%s verwijderen</string>
+
+    <!-- About and licences -->
+    <string name="licences_title">Info en licenties</string>
+</resources>

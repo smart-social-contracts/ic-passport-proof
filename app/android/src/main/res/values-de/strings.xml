@@ -1,0 +1,286 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- German. Made by a machine from values/strings.xml; awaiting review by a native speaker (app/README.md). -->
+<resources>
+    <!-- Words used on many screens -->
+    <string name="back">Zurück</string>
+    <string name="cancel">Abbrechen</string>
+    <string name="continue_">Weiter</string>
+    <string name="home">Start</string>
+    <string name="try_again">Erneut versuchen</string>
+    <string name="delete">Löschen</string>
+    <string name="delete_all">Alle löschen</string>
+    <string name="on">Ein</string>
+    <string name="off">Aus</string>
+    <string name="test_registry">Testregister: keine echte Überprüfung. Nichts, was mit diesem Register geschieht, zählt als Nachweis für irgendetwas.</string>
+    <string name="technical_detail">Technisches Detail</string>
+    <string name="requester">Anfragende Stelle</string>
+    <string name="service_canister">Dienst-Canister</string>
+
+    <!-- Home -->
+    <string name="home_headline">Weisen Sie eine Tatsache aus Ihrem Reisepass nach. Geben Sie sonst nichts weiter.</string>
+    <string name="home_lead">Ein Dienst auf dem Internet Computer fragt an. Sie genehmigen. Ihr Smartphone erstellt den Nachweis, und Ihre Passdaten bleiben darauf.</string>
+    <string name="home_scan">Anfrage scannen</string>
+    <string name="home_link">Anfrage-Link</string>
+    <string name="home_link_help">Oder öffnen Sie einen Anfrage-Link oder fügen Sie ihn hier ein.</string>
+    <string name="home_privacy">Nichts, was Sie eingeben oder von Ihrem Reisepass lesen, verlässt dieses Smartphone, außer dem Nachweis, den Sie genehmigen. Es gibt keine Konten und keine Nutzungsanalyse.</string>
+    <string name="home_documents">Meine Dokumente</string>
+    <string name="home_history">Verlauf</string>
+    <string name="home_about">Info und Lizenzen</string>
+    <string name="home_version">Version %s</string>
+    <string name="home_not_a_link">Das ist kein Anfrage-Link. Er sieht so aus: ipp://request?c=&lt;Canister-ID&gt;&amp;r=&lt;Nummer&gt;.</string>
+    <string name="home_declined">Sie haben abgelehnt. Es wurde nichts gesendet.</string>
+    <string name="home_no_request">Das Register hat keine Anfrage mit dieser Nummer.</string>
+    <string name="registry_none">In dieser Version der App ist kein Register eingerichtet. Sie kann deshalb noch keine Anfrage beantworten. Es wurde nichts gesendet.</string>
+    <string name="registry_not_listed">Diese Anfrage gehört zum Register %s, das diese Version der App nicht verwendet. Es wurde nichts gesendet.</string>
+
+    <!-- Fetching the request -->
+    <string name="fetch_title">Anfrage</string>
+    <string name="fetch_status">Der Internet Computer wird gefragt. Die Antwort wird mit dem Root-Schlüssel des Netzwerks geprüft.</string>
+
+    <!-- Consent -->
+    <string name="consent_title">Ein Dienst bittet um einen Nachweis</string>
+    <string name="consent_who">Wer anfragt</string>
+    <string name="consent_label">Bezeichnung</string>
+    <string name="consent_label_note">Die anfragende Stelle hat diese Bezeichnung gewählt. Die App kann sie nicht prüfen.</string>
+    <string name="consent_what">Was angefragt wird</string>
+    <string name="ask_nothing">Nichts über Sie. Nur, dass dieser Reisepass für die anfragende Stelle einmal zählt.</string>
+    <string name="ask_nationality">Ihre Staatsangehörigkeit: der Ländercode Ihres Reisepasses aus drei Buchstaben.</string>
+    <string name="ask_age">Dass Sie mindestens %d Jahre alt sind. Ihr Geburtsdatum wird nicht weitergegeben.</string>
+    <string name="ask_not_expired">Dass Ihr Reisepass nicht abgelaufen ist. Das Ablaufdatum wird nicht weitergegeben.</string>
+    <string name="ask_chip">Dass der Chip Ihres Reisepasses für diese Anfrage selbst da war.</string>
+    <string name="consent_chip">Die Chip-Prüfung</string>
+    <string name="consent_chip_required">Diese Anfrage braucht den Chip Ihres Reisepasses, um zu zeigen, dass er wirklich da ist. Ihr Smartphone sendet dem Chip eine frische Zahl, und der Chip signiert sie mit einem Schlüssel, der sich nicht vom Chip kopieren lässt. Ein Reisepass ohne einen solchen Schlüssel kann diese Anfrage nicht beantworten.</string>
+    <string name="consent_chip_optional">Diese Anfrage braucht den Chip nicht, um zu zeigen, dass er wirklich da ist. Wenn der Chip Ihres Reisepasses es zeigen kann, sagt der Nachweis das. Wenn er es nicht kann, sagt der Nachweis auch das.</string>
+    <string name="consent_always">Immer weitergegeben</string>
+    <string name="consent_always_text">Eine Kennung nur für diese anfragende Stelle, damit jeder Reisepass für sie nur einmal zählt. Sie ist immer dieselbe, wenn Sie dieser anfragenden Stelle antworten, und lässt sich nicht mit Ihren Kennungen bei anderen anfragenden Stellen verknüpfen.</string>
+    <string name="consent_never">Nie weitergegeben: Ihr Name, Ihre Dokumentnummer, Ihr Foto, Ihr Geburtsdatum, Ihr Ablaufdatum oder andere Chip-Daten.</string>
+    <string name="consent_valid_until">Gültig bis</string>
+    <string name="consent_approve">Genehmigen</string>
+    <string name="consent_decline">Ablehnen</string>
+    <string name="blocked_unknown">Diese Anfrage verlangt etwas, das diese Version der App nicht kennt. Aktualisieren Sie die App, bevor Sie antworten.</string>
+    <string name="blocked_expired">Diese Anfrage ist abgelaufen. Bitten Sie die anfragende Stelle um eine neue.</string>
+    <string name="blocked_not_open">Diese Anfrage wurde schon beantwortet oder geschlossen.</string>
+
+    <!-- The details that open the chip -->
+    <string name="mrz_title">Ihr Reisepass</string>
+    <string name="mrz_lead">Diese Angaben öffnen den Chip. Sie bleiben auf diesem Smartphone und werden nicht gespeichert.</string>
+    <string name="mrz_camera">Mit der Kamera lesen</string>
+    <string name="mrz_number">Dokumentnummer</string>
+    <string name="mrz_birth">Geburtsdatum</string>
+    <string name="mrz_expiry">Ablaufdatum</string>
+    <string name="mrz_date_hint">JJMMTT</string>
+    <string name="mrz_check">Prüfziffer</string>
+    <string name="mrz_optional">Optional</string>
+    <string name="mrz_check_note">Die Prüfziffer ist die Ziffer, die in der Zone direkt hinter jedem Feld steht. Wenn Sie sie eingeben, fallen Tippfehler auf.</string>
+    <string name="mrz_can">Kartenzugangsnummer</string>
+    <string name="mrz_can_hint">Nur für Personalausweise, 6 Ziffern</string>
+    <string name="mrz_zone">Maschinenlesbare Zone</string>
+    <string name="mrz_zone_help">Geben Sie die Zeilen am unteren Rand der Fotoseite ein. Die Prüfziffern darin werden überprüft.</string>
+    <string name="mrz_zone_hint">Zwei oder drei Zeilen</string>
+    <string name="mrz_use_zone">Stattdessen die Zeilen der Zone eingeben</string>
+    <string name="mrz_use_fields">Stattdessen die Felder ausfüllen</string>
+    <string name="mrz_from_camera">Mit der Kamera gelesen. Vergleichen Sie jeden Wert mit Ihrem Dokument, bevor Sie fortfahren.</string>
+    <string name="mrz_choose">Aus Meine Dokumente wählen</string>
+    <string name="mrz_chosen">Sie haben „%s“ gewählt. Das Ablaufdatum ist eingetragen. Geben Sie den Rest ein.</string>
+    <string name="mrz_personal_number">Persönliche Nummer</string>
+    <string name="mrz_whole_zone">Die Zone als Ganzes</string>
+    <string name="mrz_problem_number">Die Dokumentnummer hat 1 bis 9 Buchstaben und Ziffern.</string>
+    <string name="mrz_problem_can">Die Kartenzugangsnummer hat 6 Ziffern.</string>
+    <string name="mrz_problem_date_format">%s: sechs Ziffern, JJMMTT, wie in der Zone gedruckt.</string>
+    <string name="mrz_problem_date_invalid">%s: Das ist kein gültiges Datum.</string>
+    <string name="mrz_problem_check">%s: Die Prüfziffer stimmt nicht. Prüfen Sie Ihre Eingabe.</string>
+    <string name="mrz_problem_check_any">Eine Prüfziffer stimmt nicht. Prüfen Sie Ihre Eingabe.</string>
+    <string name="mrz_problem_shape">Eine Zone hat zwei Zeilen mit 44 oder 36 Zeichen (Reisepass, Aufenthaltstitel) oder drei Zeilen mit 30 (Personalausweis).</string>
+    <string name="mrz_problem_long">Dokumentnummern mit mehr als neun Zeichen werden noch nicht unterstützt.</string>
+
+    <!-- The camera, for the zone and for request codes -->
+    <string name="camera_zone_hint">Halten Sie die Seite mit den Zeilen aus Buchstaben und &lt;-Zeichen am unteren Rand in den Rahmen. Halten Sie sie ruhig und gut beleuchtet.</string>
+    <string name="camera_zone_picture">Kamerabild mit einem Rahmen für die Zone</string>
+    <string name="camera_type_instead">Stattdessen die Angaben eingeben</string>
+    <string name="camera_zone_denied">Die Kamera wurde nicht erlaubt. Sie können die Angaben stattdessen eingeben.</string>
+    <string name="camera_zone_failed">Das Lesen mit der Kamera ist fehlgeschlagen. Sie können die Angaben stattdessen eingeben.</string>
+    <string name="camera_none">Dieses Smartphone hat keine Rückkamera.</string>
+    <string name="camera_no_size">Die Kamera hat keine nutzbare Bildgröße.</string>
+    <string name="camera_not_opened">Die Kamera konnte nicht geöffnet werden.</string>
+    <string name="camera_not_started">Die Kamera konnte nicht gestartet werden.</string>
+    <string name="qr_hint">Richten Sie die Kamera auf den QR-Code der Anfrage.</string>
+    <string name="qr_picture">Kamerabild mit einem Rahmen für den QR-Code</string>
+    <string name="qr_other_code">Dieser Code ist kein Anfrage-Link. Es wird nach einem anderen gesucht.</string>
+    <string name="qr_paste_instead">Stattdessen einen Link einfügen</string>
+    <string name="qr_denied">Die Kamera wurde nicht erlaubt. Sie können den Link stattdessen einfügen.</string>
+
+    <!-- Reading the chip -->
+    <string name="scan_title">Chip lesen</string>
+    <string name="scan_lead">Halten Sie den Reisepass an die Rückseite Ihres Smartphones, mit der Fotoseite am Gerät. Halten Sie still, bis der nächste Bildschirm erscheint. Das kann bis zu einer halben Minute dauern.</string>
+    <string name="scan_where_known">Die Markierung zeigt, wo die NFC-Antenne dieses Smartphones sitzt. Halten Sie den Reisepass dahinter.</string>
+    <string name="scan_where_unknown">Bei den meisten Smartphones sitzt die NFC-Antenne in der Mitte der Rückseite oder in der Nähe der Kamera. Wenn nichts passiert, bewegen Sie den Reisepass langsam über die Rückseite.</string>
+    <string name="scan_cover">Dicke oder metallische Hüllen können das Signal blockieren.</string>
+    <string name="scan_picture_known">Zeichnung dieses Smartphones. Seine NFC-Antenne ist %s.</string>
+    <string name="scan_picture_unknown">Zeichnung eines Smartphones, an dessen Rückseite in der Mitte ein Reisepass gehalten wird.</string>
+    <string name="scan_position_top">im oberen Teil der Rückseite</string>
+    <string name="scan_position_middle">in der Mitte der Rückseite</string>
+    <string name="scan_position_bottom">im unteren Teil der Rückseite</string>
+    <string name="scan_waiting">Warten auf den Reisepass…</string>
+    <string name="scan_connecting">Reisepass gefunden. Halten Sie still.</string>
+    <string name="scan_unlocking">Chip wird entsperrt…</string>
+    <string name="scan_reading_list">Dateiliste des Chips wird gelesen…</string>
+    <string name="scan_reading_security">Sicherheitsdatei des Chips wird gelesen…</string>
+    <string name="scan_reading_data">Dokumentdaten werden gelesen…</string>
+    <string name="scan_reading_key">Chip-Schlüssel wird gelesen…</string>
+    <string name="scan_checking_chip">Der Chip soll zeigen, dass er wirklich da ist…</string>
+    <string name="scan_done">Fertig.</string>
+    <string name="scan_retrying">Die Verbindung wurde unterbrochen. Halten Sie den Reisepass still (Versuch %1$d von %2$d).</string>
+    <string name="scan_no_nfc">Dieses Smartphone hat kein NFC und kann deshalb keinen Reisepass lesen.</string>
+    <string name="scan_nfc_off">NFC ist ausgeschaltet.</string>
+    <string name="scan_nfc_settings">NFC-Einstellungen öffnen</string>
+    <string name="scan_change">Dokumentangaben ändern</string>
+    <string name="scan_failed">Der Chip wurde nicht gelesen</string>
+    <string name="scan_lost">Der Reisepass wurde zu früh wegbewegt. Halten Sie ihn ruhig an das Smartphone, bis der nächste Bildschirm erscheint.</string>
+    <string name="scan_timeout">Der Chip hat zu langsam geantwortet. Nehmen Sie den Reisepass aus der Hülle, halten Sie ihn flach an das Smartphone und versuchen Sie es erneut.</string>
+    <string name="scan_denied">Der Chip hat die Dokumentangaben nicht angenommen. Eine Angabe ist falsch: Prüfen Sie die Nummer und beide Datumsangaben.</string>
+    <string name="scan_not_a_document">Dieses Dokument kann die App nicht lesen. Sie braucht den kontaktlosen Chip eines Reisepasses oder Personalausweises.</string>
+    <string name="scan_other">Das Lesen des Chips ist fehlgeschlagen. Versuchen Sie es erneut.</string>
+    <string name="scan_check_details">Angaben prüfen</string>
+    <string name="chip_problem_security_file">Die Sicherheitsdatei des Chips konnte nicht gelesen werden.</string>
+    <string name="chip_problem_hash">Der Chip verwendet eine Hash-Funktion, die diese App nicht kennt.</string>
+    <string name="chip_problem_data">Die Daten des Chips passen nicht zu seiner Sicherheitsdatei. Beim Lesen kann etwas schiefgegangen sein, oder das Dokument ist beschädigt.</string>
+    <string name="chip_problem_key">Der Chip-Schlüssel passt nicht zur Sicherheitsdatei des Chips.</string>
+    <string name="chip_problem_key_missing">Der Chip-Schlüssel wurde nicht gelesen.</string>
+    <string name="chip_problem_settings">Die Einstellungen des Chips passen nicht zu seiner Sicherheitsdatei.</string>
+    <string name="chip_problem_answer">Die Antwort des Chips auf die Prüfung ist nicht gültig.</string>
+
+    <!-- Before proving -->
+    <string name="prove_title">Nachweis erstellen</string>
+    <string name="prove_read">Der Reisepass wurde gelesen, und seine Daten passen zusammen.</string>
+    <string name="prove_chip_done">Der Chip hat gezeigt, dass er wirklich da ist.</string>
+    <string name="prove_chip_no_key">Dieser Reisepass hat keinen Chip-Schlüssel, deshalb kann sein Chip nicht zeigen, dass er wirklich da ist.</string>
+    <string name="prove_chip_not_asked">Der Chip wurde nicht gebeten zu zeigen, dass er wirklich da ist.</string>
+    <string name="prove_chip_no_answer">Der Chip hat einen Schlüssel, hat die Prüfung aber nicht beantwortet.</string>
+    <string name="prove_local">Der Nachweis wird auf diesem Smartphone erstellt. Beim ersten Mal wird der Reisepass auch registriert, was länger dauert.</string>
+    <string name="prove_remember">Dieses Dokument merken</string>
+    <string name="prove_remember_note">Beim nächsten Mal entfällt das Registrieren, und das Dokument erscheint in Meine Dokumente. Nur auf diesem Smartphone gespeichert, verschlüsselt hinter Ihrer Bildschirmsperre: ein Spitzname, das Land, das Ablaufdatum und die letzten drei Zeichen der Nummer. Nicht Ihr Name, außer Sie schalten es ein.</string>
+    <string name="prove_no_lock">Richten Sie auf diesem Smartphone eine Bildschirmsperre ein, um Dokumente zu merken.</string>
+    <string name="prove_known">Das ist „%s“ aus Meine Dokumente. Das Registrieren entfällt, wenn das Dokument noch registriert ist.</string>
+    <string name="prove_not_chosen">Das ist nicht „%s“, das Dokument, das Sie gewählt haben. Es wird das Dokument verwendet, das gelesen wurde.</string>
+    <string name="prove_locked">Meine Dokumente blieben gesperrt. Sie können ohne sie starten: Der Reisepass wird dann erneut registriert.</string>
+    <string name="prove_start">Starten</string>
+    <string name="prove_start_without">Ohne Meine Dokumente starten</string>
+
+    <!-- Proving -->
+    <string name="proving_title">Nachweis wird erstellt</string>
+    <string name="proving_note">Lassen Sie die App geöffnet. Der Bildschirm bleibt an. Nichts verlässt das Smartphone außer dem Nachweis.</string>
+    <string name="step_prepare">Vorbereiten</string>
+    <string name="step_certificate">Zertifikat des Ausstellers nachweisen</string>
+    <string name="step_signature">Signatur des Reisepasses nachweisen</string>
+    <string name="step_data">Daten des Reisepasses nachweisen</string>
+    <string name="step_register">Reisepass registrieren</string>
+    <string name="step_request">Das Angefragte nachweisen</string>
+    <string name="step_send">Nachweis senden</string>
+    <string name="step_now">Schritt %1$d von %2$d: %3$s.</string>
+    <string name="step_now_about">Schritt %1$d von %2$d: %3$s. Etwa %4$s.</string>
+    <string name="step_about">etwa %s</string>
+    <string name="step_of_about">%1$s von etwa %2$s</string>
+    <string name="step_is_done">%1$s: fertig in %2$s</string>
+    <string name="step_is_running">%1$s: läuft, %2$s</string>
+    <string name="step_is_waiting">%1$s: wartet</string>
+    <string name="time_seconds">%d s</string>
+    <string name="time_minutes">%1$d Min. %2$d s</string>
+
+    <!-- When it did not work -->
+    <string name="failure_title">Der Nachweis wurde nicht erstellt</string>
+    <string name="failure_nothing_sent">Es wurde nichts gesendet.</string>
+    <string name="failure_maybe_sent">Das Register hat den Nachweis möglicherweise erhalten. Fragen Sie die anfragende Stelle, ob er angekommen ist, bevor Sie es erneut versuchen.</string>
+    <string name="error_request">Die Anfrage ist nicht gültig und wurde deshalb ignoriert.</string>
+    <string name="error_certificate">Die Antwort konnte nicht mit dem Root-Schlüssel des Netzwerks geprüft werden und wurde deshalb ignoriert.</string>
+    <string name="error_rejected">Der Dienst hat die Anfrage zurückgewiesen.</string>
+    <string name="error_refused">Das Register hat es zurückgewiesen.</string>
+    <string name="error_proof">Der Nachweis konnte nicht erstellt werden.</string>
+    <string name="error_format">Die Antwort des Netzwerks hatte nicht das erwartete Format.</string>
+    <string name="error_network">Das Netzwerk war nicht erreichbar. Prüfen Sie die Verbindung und versuchen Sie es erneut.</string>
+    <string name="error_unusable">Diese Anfrage kann nicht verwendet werden.</string>
+    <string name="error_unknown">Etwas ist schiefgegangen.</string>
+    <string name="error_authority">Das Register kennt die Behörde, die dieses Dokument ausgestellt hat, noch nicht. Das Dokument kann deshalb nicht registriert werden.</string>
+    <string name="error_security_file">Die Sicherheitsdatei des Dokuments konnte nicht gelesen werden.</string>
+    <string name="error_documents">Meine Dokumente konnten nicht geöffnet werden.</string>
+    <string name="flow_not_registered">Das Register hat das Dokument nicht hinzugefügt. Versuchen Sie es erneut.</string>
+    <string name="flow_tree_changed">Die Liste der Dokumente im Register hat sich geändert, während sie gelesen wurde. Versuchen Sie es erneut.</string>
+    <string name="flow_tree_incomplete">Das Register hat eine unvollständige Liste der Dokumente gesendet. Versuchen Sie es erneut.</string>
+    <string name="flow_no_chip_key">Die anfragende Stelle braucht den Chip, um zu zeigen, dass er wirklich da ist, und dieser Reisepass kann das nicht: Er hat keinen Chip-Schlüssel.</string>
+    <string name="flow_chip_not_asked">Der Chip wurde nicht gebeten zu zeigen, dass er wirklich da ist. Lesen Sie den Reisepass erneut.</string>
+    <string name="flow_chip_no_answer">Die anfragende Stelle braucht den Chip, um zu zeigen, dass er wirklich da ist, aber der Chip hat die Prüfung nicht beantwortet. Lesen Sie den Reisepass erneut.</string>
+    <string name="prover_missing">Die Prover-Bibliothek ist nicht Teil dieses Builds, daher kann kein Nachweis erstellt werden.</string>
+    <string name="prover_refused">Der Prover hat die Eingaben dieses Schaltkreises zurückgewiesen oder konnte seine Dateien nicht lesen.</string>
+    <string name="circuit_missing">Der Schaltkreis „%s“ ist nicht Teil dieses Builds.</string>
+
+    <!-- A document the app cannot prove yet -->
+    <string name="unsupported_title">Dieses Dokument wird noch nicht unterstützt</string>
+    <string name="unsupported_meaning">Mit Ihrem Dokument ist alles in Ordnung. Es schützt seine Daten auf eine Weise, für die diese Version der App noch keinen Nachweis hat. Es wurde nichts gesendet.</string>
+    <string name="unsupported_do">Was Sie tun können</string>
+    <string name="unsupported_do_other">Verwenden Sie einen anderen Reisepass oder Personalausweis, falls Sie einen haben.</string>
+    <string name="unsupported_do_update">Suchen Sie nach einer neueren Version der App. Die Unterstützung für weitere Dokumente kommt mit der Zeit dazu.</string>
+    <string name="unsupported_do_report">Senden Sie die technischen Details unten an die Menschen, die die App entwickeln, damit sie wissen, welche Dokumente sie hinzufügen müssen.</string>
+    <string name="unsupported_found">Was die App gefunden hat</string>
+    <string name="unsupported_details">Technische Details</string>
+    <string name="unsupported_details_note">Nur die Namen und Schlüsselgrößen der Verfahren, die Ihr Dokument verwendet, und die Version der App. Nichts über Sie.</string>
+    <string name="unsupported_copy">Technische Details kopieren</string>
+    <string name="unsupported_copied">Kopiert.</string>
+
+    <!-- When it worked -->
+    <string name="done_title">Fertig</string>
+    <string name="done_back_to">Sie können jetzt zu „%s“ zurückgehen.</string>
+    <string name="done_return">Zurück zu „%s“</string>
+    <string name="done_test_title">Von einem Testregister angenommen</string>
+    <string name="result_sees">Die anfragende Stelle sieht jetzt</string>
+    <string name="result_once">Dass dieser Reisepass für sie einmal zählt</string>
+    <string name="result_nationality">Staatsangehörigkeit: %s</string>
+    <string name="result_age">Mindestens %d Jahre alt</string>
+    <string name="result_not_expired">Der Reisepass ist nicht abgelaufen</string>
+    <string name="result_expiry_unchecked">Das Ablaufdatum wurde nicht geprüft</string>
+    <string name="result_chip">Die Chip-Prüfung</string>
+    <string name="chip_fresh">Der Chip Ihres Reisepasses hat für diese Anfrage eine frische Zahl signiert. Dieser Nachweis zeigt also, dass der Chip selbst da war.</string>
+    <string name="chip_skipped">Ihr Reisepass hat einen Chip-Schlüssel, aber dieser Nachweis hat ihn nicht verwendet. Er zeigt also nicht, dass der Chip selbst da war.</string>
+    <string name="chip_none">Ihr Reisepass hat keinen Chip-Schlüssel. Dieser Nachweis kann also nicht zeigen, dass der Chip selbst da war.</string>
+    <string name="result_identifier">Ihre Kennung für diese anfragende Stelle: %s… Sie ist jedes Mal dieselbe, wenn Sie dieser anfragenden Stelle antworten.</string>
+    <string name="result_in_history">Im Verlauf auf diesem Smartphone vermerkt.</string>
+
+    <!-- History -->
+    <string name="history_lead">Was dieses Smartphone weitergegeben hat und an wen. Nur auf diesem Smartphone gespeichert, verschlüsselt. Es enthält, was angefragt wurde, nie, was Ihr Reisepass geantwortet hat.</string>
+    <string name="history_switch">Verlauf führen</string>
+    <string name="history_is_off">Der Verlauf ist aus. Beim Beantworten einer Anfrage wird nichts vermerkt.</string>
+    <string name="history_empty">Noch nichts.</string>
+    <string name="history_asked">Angefragt</string>
+    <string name="asked_nothing">Nur, dass der Reisepass einmal zählt</string>
+    <string name="asked_nationality">Staatsangehörigkeit</string>
+    <string name="asked_age">Mindestens %d Jahre alt</string>
+    <string name="asked_not_expired">Reisepass nicht abgelaufen</string>
+    <string name="asked_chip">Chip selbst da</string>
+    <string name="outcome_accepted">Angenommen</string>
+    <string name="outcome_refused">Vom Register zurückgewiesen</string>
+    <string name="outcome_uncertain">Gesendet. Die Antwort ging verloren</string>
+    <string name="history_test">Testregister</string>
+    <string name="history_delete_entry">Diesen Eintrag von %s löschen</string>
+
+    <!-- My documents -->
+    <string name="documents_lead">Dokumente, die Sie zum Merken gewählt haben. Nur auf diesem Smartphone gespeichert, verschlüsselt hinter Ihrer Bildschirmsperre.</string>
+    <string name="documents_empty">Es ist kein Dokument gemerkt. Beim Beantworten einer Anfrage können Sie eines merken.</string>
+    <string name="documents_unlock">Meine Dokumente entsperren</string>
+    <string name="documents_unlock_text">Bestätigen Sie Ihre Bildschirmsperre, um die auf diesem Smartphone gemerkten Dokumente zu öffnen.</string>
+    <string name="documents_locked">Meine Dokumente blieben gesperrt.</string>
+    <string name="documents_no_lock">Richten Sie auf diesem Smartphone eine Bildschirmsperre ein, um Meine Dokumente zu nutzen.</string>
+    <string name="documents_which">Welches Dokument?</string>
+    <string name="document_unnamed">Dokument</string>
+    <string name="document_number_ends">Nummer endet auf %s</string>
+    <string name="document_issued_by">Ausgestellt von %s</string>
+    <string name="document_expires">Läuft ab am %s</string>
+    <string name="document_no_photo">Kein Foto</string>
+    <string name="document_nickname">Spitzname</string>
+    <string name="document_nickname_hint">Mein Reisepass</string>
+    <string name="document_show_name">Namen anzeigen</string>
+    <string name="document_name_later">Der Name erscheint, nachdem Sie dieses Dokument das nächste Mal gelesen haben.</string>
+    <string name="document_rename">Umbenennen</string>
+    <string name="document_save">Speichern</string>
+    <string name="document_delete">%s löschen</string>
+
+    <!-- About and licences -->
+    <string name="licences_title">Info und Lizenzen</string>
+</resources>
