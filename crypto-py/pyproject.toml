@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ipp-crypto"
+version = "0.1.0"
+description = "Reference encodings of ic-passport-proof protocol v1: Poseidon2, trees, identifiers, public inputs"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.10"
+dependencies = []
+
+[tool.setuptools]
+packages = ["ipp_crypto"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

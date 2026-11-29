@@ -1,0 +1,9 @@
+[package]
+name = "ipp"
+type = "lib"
+authors = ["ic-passport-proof contributors"]
+compiler_version = ">=1.0.0"
+
+[dependencies]
+utils = { path = "../../vendor/zkpassport/lib/utils" }
+poseidon = { tag = "v0.3.0", git = "https://github.com/noir-lang/poseidon" }

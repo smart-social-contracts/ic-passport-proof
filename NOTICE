@@ -4,9 +4,24 @@ Copyright 2026 the smart-social-contracts contributors. Licensed under the Apach
 This product includes or adapts third-party work. Each item keeps its own licence text where it is vendored:
 
 - ZKPassport circuits (https://github.com/zkpassport/circuits), Apache-2.0, Copyright the ZKPassport authors:
-  registration circuits and Noir libraries adapted in circuits/.
+  Noir libraries vendored in circuits/vendor/zkpassport (licence text, source commit and changes there), and
+  registration circuits adapted from them in circuits/.
+- Poseidon2 round constants for BN254 in crypto-py/ipp_crypto/_poseidon2_constants.py: the values of the Poseidon2
+  reference instance, taken from TaceoLabs/noir-poseidon (https://github.com/TaceoLabs/noir-poseidon), MIT,
+  Copyright (c) 2023 TaceoLabs.
 - py_ecc 8.0.0 (https://github.com/ethereum/py_ecc), MIT, Copyright (c) 2015 Vitalik Buterin: vendored in
   spikes/canister-verify/py/src/py_ecc for the phase-0 measurement only.
 - ultrahonk-no-std (https://github.com/zkVerify/ultrahonk_verifier), MIT/Apache-2.0, Copyright Horizen Labs and Aztec:
   used as a dependency of the verifier canister; its bb v5.0.0 test vectors are copied unchanged into
   canisters/verifier/tests/fixtures/zkverify-bb5.
+- Test data for the Android app's IC client (app/core/src/test/resources/mainnet-certificate-2022.hex): a public IC
+  mainnet certificate from the agent-rs and icp-js-core test suites (https://github.com/dfinity/agent-rs,
+  https://github.com/dfinity/icp-js-core), Apache-2.0, Copyright DFINITY Foundation. It is used to check the client's
+  certificate and BLS signature verification against the mainnet root key.
+- BouncyCastle (https://www.bouncycastle.org), MIT, Copyright (c) The Legion of the Bouncy Castle Inc.: BLS12-381
+  pairing and hash-to-curve in the Android app's IC client.
+- Dutch CSCA master list (https://www.npkd.nl/), published by the Justitiële Informatiedienst of the Dutch Ministry of
+  Justice and Security under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/): the certificates taken from it
+  (tools/csca-update/anchors/NL-NPKD.der and, once applied, tools/csca-update/current.json and the registry's trust
+  anchors) are unaltered. Retrieved 28 Nov 2026; each later retrieval date is in the diff of its proposal.
+  Not affiliated with or endorsed by Justid or the Netherlands.

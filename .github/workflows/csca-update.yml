@@ -1,0 +1,66 @@
+# CSCA trust-anchor updates (R16). Tests run on pull requests. Every week, and on manual dispatch, the tool fetches
+# the master lists, verifies them and uploads a proposal and a diff as a workflow artifact. Nothing is committed and
+# nothing is applied: a controller reviews the diff and applies the proposal to the registry (docs/MAINTENANCE.md).
+name: csca-update
+
+on:
+  pull_request:
+    paths:
+      - "tools/csca-update/**"
+      - ".github/workflows/csca-update.yml"
+  schedule:
+    - cron: "23 4 * * 1" # Mondays, 04:23 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: csca-update-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install the pinned dependencies (hashes checked, no source builds)
+        run: |
+          pip install --require-hashes --only-binary=:all: -r tools/csca-update/requirements-dev.txt
+      - name: Run the tests
+        run: python -m pytest -q tools/csca-update/tests
+
+  propose:
+    if: github.event_name != 'pull_request'
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install the pinned dependencies (hashes checked, no source builds)
+        run: |
+          pip install --require-hashes --only-binary=:all: -r tools/csca-update/requirements.txt
+      - name: Fetch, verify and write the proposal
+        shell: bash # with pipefail, so that a refused list fails the step even though its output goes through tee
+        run: |
+          python -I tools/csca-update/csca-update propose --out-dir out \
+            --created-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: csca-proposal
+          path: |
+            out/proposal.json
+            out/diff.md
+          if-no-files-found: error
+          retention-days: 90

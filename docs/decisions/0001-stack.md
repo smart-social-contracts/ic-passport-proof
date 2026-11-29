@@ -49,8 +49,26 @@ the proof cheaply: an empty call is 3–4M, RSA-4096 certificate check 42M, ECDS
 | ZKPassport's outer aggregation of 4 proofs | 3,014,439 |
 
 All per-document circuits are 2^17–2^18 gates. Only ZKPassport's outer recursion circuit (2^22) is heavy, and it is
-what pushed them to a cloud prover. We drop it, so nothing heavy remains for the phone. Proving times and RAM on this
-laptop, and the phone estimate, are in the proving results (no phone was available, R8 still needs a phone run).
+what pushed them to a cloud prover. We drop it, so nothing heavy remains for the phone.
+
+**Proving time on this laptop** (Ryzen 5 4650U, median of 3, bb 6.0.0; [spikes/proving](../../spikes/proving/RESULTS.md)):
+
+| Part | 1 / 4 / 8 threads | Peak RAM |
+|---|---:|---:|
+| CSCA→DSC RSA-4096 | 6.4 / 2.5 / 2.2 s | 340 MB |
+| DSC→SOD RSA-2048 | 3.9 / 1.6 / 1.4 s | 227 MB |
+| Integrity | 2.8 / 1.2 / 1.0 s | 154 MB |
+| Request-sized (`compare_age`, 80k gates) | 2.4 / 1.3 / 1.0 s | 166 MB |
+| ZKPassport outer aggregation (dropped) | 87 / 39 / 37 s | 3.85 GB |
+| Rarimo register (Groth16, rapidsnark) | 23.5 / 8.4 / 7.0 s | 1.08 GB + 694 MB key |
+
+**Phone estimate (not measured, no phone available):** 16–27 s once per document, 4–6 s per request, under 0.4 GB,
+against R8's 60 s on a 4 GB phone. The estimate scales by mopro's published device ratios.
+`spikes/proving/phone/run-on-phone.sh` measures it on a phone with one command.
+
+**Toolchain:** nargo 1.0.0 + bb **5.2.1** ([circuits/TOOLCHAIN](../../circuits/TOOLCHAIN)). bb 6.0.0 changed the
+Fiat–Shamir challenges, and the verifier rejects its proofs. bb 5.2.1 proofs of the current ZKPassport circuits verify
+with the unchanged verifier. The circuits re-measure on 5.2.1 in `circuits/BENCHMARKS.md`.
 
 **Coverage** ([coverage](../phase0/coverage.md)): 713 CSCA certificates from 4 free official master lists (135
 states). At the algorithm level, ZKPassport's circuits cover all 135 states for CSCA→DSC, and all 53 states that have

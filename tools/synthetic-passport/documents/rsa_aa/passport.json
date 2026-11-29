@@ -1,0 +1,36 @@
+{
+ "synthetic": true,
+ "notice": "SYNTHETIC TEST DOCUMENT. Not a real passport, not a real person, not a real issuing authority.",
+ "profile": "rsa_aa",
+ "summary": "CSCA RSA-4096 SHA-256, DSC RSA-2048 PKCS#1 v1.5 SHA-256, AA RSA-1024 ISO 9796-2 SHA-1",
+ "mrz": [
+  "P<UTOSPECIMEN<<SYNTHETIC<ALPHA<<<<<<<<<<<<<<",
+  "X0000000A1UTO9001011F3501014<<<<<<<<<<<<<<04"
+ ],
+ "access_key": {
+  "document_number": "X0000000A",
+  "date_of_birth": "900101",
+  "date_of_expiry": "350101"
+ },
+ "issuing_state": "UTO",
+ "files": {
+  "EF.COM": "EF.COM.bin",
+  "EF.SOD": "EF.SOD.bin",
+  "EF.DG1": "EF.DG1.bin",
+  "EF.DG2": "EF.DG2.bin",
+  "EF.DG15": "EF.DG15.bin"
+ },
+ "csca_certificate": "csca.der",
+ "active_authentication": {
+  "algorithm": "RSA, ISO/IEC 9796-2 scheme 1",
+  "hash": "sha1",
+  "trailer": "BC",
+  "private_key": {
+   "n": "0xb6df31758d23aef34db47c77e97c5d459ba02f066ecd6739d1ef7d9a14e30be8780f1d6974cdb680bf205c15ed1e30f9b95f2c9f2b97eb32d35fef00a471b55fa80029d9f5ba9db60c6a114d2f528180c14eae01e2abf189804023515329c65cdf2b9b798f1c5ec635a09b2069ab3a2a4971e89e4bcae434c1e145e85989071f",
+   "e": "0x10001",
+   "d": "0x4291d31e58a7a1bb3e1132b23013ae9c753f857ed0fd02d3c0816ef6951de5aad571a3224d7bc930eae26bc32b932efee9252548380550802b04242bd6b0f1f5e72551529117cd27fe1fd3758396db5cf47671a9ce9c31c0799c8576a4bd303b350eaaad565b36f48f0d7b15007e370566b228ce3cab75b337a96bd436a0b5d1",
+   "p": "0xedd7a398028087874c98759b082a61cc19c9a0ced3856a222d2829641cdfab6d2e91c1ae6b71cd5e07b20bcb907b7c58dd20d0d43a240e4ac6c72737e7282517",
+   "q": "0xc4d537be377db54f169c1edfb6ee9e7aa2c883756f8de1d83d238dc5663c5114237bf289ca228b24889ae455876abe59151a6786315a6884da0e3f1efd128339"
+  }
+ }
+}

@@ -1,0 +1,12 @@
+registerIdentity_1_256_3_5_576_248_NA.dev/circuit_final.zkey 693790350 bytes sha256 b6c00d636b788fe863c0fb2c3ae639124a8ec495f6e9e3f3ae8b91d59c69192a
+zkey protocol=1 (1=groth16) vars=1485680 public=5 domain=2^21 (2097152) coefs=1912584 constraints=1509183
+queryIdentity.dev/circuit_final.zkey 14547433 bytes sha256 754b2bd2b5e43d2bfe42cea6bb46272da7c0b6b76ba2eed79347dcd64714b72b
+zkey protocol=1 (1=groth16) vars=24270 public=23 domain=2^15 (32768) coefs=106423 constraints=23427
+queryIdentity.dev/queryIdentity.r1cs 10909600 bytes sha256 bde90da174bec699176893dec6dd88b74f1a09ac99ff1d22aed41abf6775a5e2
+r1cs constraints=23427 wires=24270 public_out=9 public_in=14 private_in=828 labels=86115
+registerIdentity_1_256_3_5_576_248_NA.dev/verification_key.json 3252 bytes
+queryIdentity.dev/verification_key.json 6959 bytes
+register witness (wtns) 47541836 bytes; query 776716 bytes
+/bin/bash: line 1: warning: command substitution: ignored null byte in input
+register public signals: ["0","13402376056202237294148859292049581662587595102215043606312950631493436378677","3823800958953786074862286971182879991400932379861586892582127903359108349692","4574305820309780495668514122961272160115092294147807638687609190753487149096","6779239233341176558713535596378038848528914352479102777658816188122026798321"]
+rapidsnark JSON proof: 810 bytes

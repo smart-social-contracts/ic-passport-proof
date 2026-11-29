@@ -1,0 +1,2 @@
+[workspace]
+members = ["toolchain_check", "vectors", "lib/ipp", "vendor/zkpassport/lib/utils", "vendor/zkpassport/lib/commitment/common"]

@@ -1,0 +1,4 @@
+# Noir dependencies: <git url> <tag> <commit>. nargo has no lock file and a tag can move, so deps.sh puts each
+# dependency into nargo's cache at the commit recorded here and fails on a mismatch. A Nargo.toml may only name
+# a (url, tag) pair that is listed here.
+https://github.com/noir-lang/poseidon v0.3.0 0880c371e88e583d39515fd3f877538657ac41eb
