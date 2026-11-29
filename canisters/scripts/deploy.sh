@@ -184,7 +184,11 @@ STATUS="$(read_back status)"
 ENVIRONMENT=production
 [ "$TEST_MODE" = true ] && ENVIRONMENT=test
 check "module hash" "$(module_hash)" "$WASM_SHA"
-check "version" "$(jq -r .version <<< "$STATUS")" "$(jq -r .version <<< "$STATUS" | grep -v -i mock || echo 'a build that verifies proofs')"
+VERSION="$(jq -r .version <<< "$STATUS")"
+case "$VERSION" in
+  *mock*) echo "  FAIL version: $VERSION is the test double that verifies no proof"; FAILED=1 ;;
+  *) echo "  ok   version: $VERSION" ;;
+esac
 check "environment" "$(jq -r .environment <<< "$STATUS")" "$ENVIRONMENT"
 check "proofs are verified by" "$(jq -r .verifier <<< "$STATUS")" "$CANISTER"
 HAVE="$(read_back vkeys)"

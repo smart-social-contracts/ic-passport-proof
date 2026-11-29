@@ -3,8 +3,8 @@
 //!
 //! A proof is verified inside the call, between a `check_*` and a `finish_*`:
 //! `check_*` only reads and refuses everything that needs no verification; lib.rs then runs the verifier; `finish_*`
-//! records the outcome. A refusal returns `Err` and has changed nothing, except that a proof the verifier rejected
-//! counts as an attempt.
+//! records the outcome. A refusal returns `Err` and has changed nothing, except that what the verifier rejected is
+//! counted: as an attempt of the request, or as one of its registrations and against the bucket of failed ones.
 use candid::Principal;
 use serde_bytes::ByteBuf;
 use sha2::{Digest, Sha256};
@@ -128,7 +128,8 @@ fn bytes(word: &[u8]) -> ByteBuf {
 
 // ---- installing and upgrading ------------------------------------------------------------------------------------
 
-/// `requesters` are the principals allowed to create requests. None means a closed registry: nobody may ask.
+/// `args.requesters` are the principals allowed to create requests. An empty list is a closed registry: nobody may
+/// ask until a controller adds a requester.
 pub fn install(s: &mut State, ctx: &Ctx, args: &InitArgs) -> ApiResult<()> {
     s.update_config(|c| c.test_mode = args.test_mode);
     let summary = format!(
@@ -684,7 +685,7 @@ pub fn finish_register(
     Ok(LeafInfo { index, root: bytes(&root) })
 }
 
-/// Tokens in the registration bucket now, for tests and the upgrade test's read-back.
+/// Tokens in the registration bucket now.
 #[cfg(test)]
 pub fn registration_tokens(s: &State, now: u64) -> f64 {
     bucket(s, now).0 as f64 / TOKEN as f64
