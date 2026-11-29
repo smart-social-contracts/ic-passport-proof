@@ -93,20 +93,17 @@ class RequestInfoTest {
     }
 
     @Test
-    fun consentListsEachAskAndNothingElse() {
+    fun consentCarriesWhatIsAskedAndNothingElse() {
         val consent = Consent.of(parse(reply(mask = 1 or 2 or 4 or 8, minAge = 21))!!, nowMs = 0)
-        assertEquals(4, consent.asks.size)
-        assertTrue(consent.asks[0].contains("nationality"))
-        assertTrue(consent.asks[1].contains("at least 21 years"))
-        assertTrue(consent.asks[2].contains("not expired"))
-        assertTrue(consent.asks[3].contains("chip was physically present"))
+        assertTrue(consent.query.nationality && consent.query.ageAtLeast && consent.query.notExpired && consent.query.requiresChipAuth)
+        assertEquals(21, consent.query.minAge)
         assertEquals(requester, consent.requester)
         assertEquals(registry, consent.registry)
         assertEquals(expires / 1_000_000L, consent.expiresAtMs)
-        assertNull(consent.blockedReason)
+        assertNull(consent.blocked)
 
         val none = Consent.of(parse(reply(mask = 0, minAge = 0))!!, nowMs = 0)
-        assertTrue("uniqueness is the only thing asked", none.asks.isEmpty())
+        assertEquals("uniqueness is the only thing asked", 0, none.query.mask)
     }
 
     @Test
@@ -118,13 +115,11 @@ class RequestInfoTest {
 
     @Test
     fun consentBlocksWhatItMustNotApprove() {
-        val unknownBit = Consent.of(parse(reply(mask = 16))!!, nowMs = 0)
-        assertTrue(unknownBit.blockedReason!!.contains("Update the app"))
-        val expired = Consent.of(parse(reply())!!, nowMs = expires / 1_000_000L)
-        assertTrue(expired.blockedReason!!.contains("expired"))
+        assertEquals(Blocked.UNKNOWN_QUESTION, Consent.of(parse(reply(mask = 16))!!, nowMs = 0).blocked)
+        assertEquals(Blocked.EXPIRED, Consent.of(parse(reply())!!, nowMs = expires / 1_000_000L).blocked)
         for (status in RequestInfo.statusNames - "Open") {
-            assertNotNull(status, Consent.of(parse(reply(status = status))!!, nowMs = 0).blockedReason)
+            assertEquals(status, Blocked.NOT_OPEN, Consent.of(parse(reply(status = status))!!, nowMs = 0).blocked)
         }
-        assertNull(Consent.of(parse(reply(status = "Open"))!!, nowMs = 0).blockedReason)
+        assertNull(Consent.of(parse(reply(status = "Open"))!!, nowMs = 0).blocked)
     }
 }

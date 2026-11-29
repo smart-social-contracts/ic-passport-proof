@@ -9,6 +9,7 @@ import org.smartsocialcontracts.passportproof.core.chip.ToolPassport
 import org.smartsocialcontracts.passportproof.core.crypto.MerkleTree
 import org.smartsocialcontracts.passportproof.core.crypto.Poseidon2
 import org.smartsocialcontracts.passportproof.core.crypto.PublicInputs
+import org.smartsocialcontracts.passportproof.core.documents.Documents
 import org.smartsocialcontracts.passportproof.core.protocol.CscaEntry
 import org.smartsocialcontracts.passportproof.core.protocol.Protocol
 import java.math.BigInteger
@@ -115,28 +116,36 @@ class PrivacyTest {
     private fun rootOf(proof: org.smartsocialcontracts.passportproof.core.protocol.ProofData): BigInteger =
         PublicInputs.parse(proof.circuitId, proof.publicInputs).getValue("tree_root")
 
-    private fun flow(registry: FakeRegistry, store: OpeningStore) =
-        ProofFlow(registry, FakeProver(), fakeCircuits, FakeWitnessBuilder(), store, { 1_795_000_000_000L })
+    private fun flow(registry: FakeRegistry) =
+        ProofFlow(registry, FakeProver(), fakeCircuits, FakeWitnessBuilder(), { 1_795_000_000_000L })
 
     private fun requestFor(id: Long) = TestRequests.build(requestId = id)
 
     private fun chipFor(request: org.smartsocialcontracts.passportproof.core.protocol.RequestInfo) =
         ReplayChipReader(passport).read(passport.key, Protocol.aaChallenge(request.binding)) {}
 
+    /** Answers a request as the app does for a user who remembers the document: with its remembered opening, or a fresh one that is then remembered. */
+    private fun answer(registry: FakeRegistry, documents: Documents, id: Long) {
+        val request = requestFor(id)
+        val chip = chipFor(request)
+        val opening = documents.find(chip)?.opening(chip) ?: DocumentOpening.from(chip).also { documents.remember(it, "", showName = false) }
+        flow(registry).run(request, chip, opening) {}
+    }
+
     @Test
     fun everyRequestUsesTheRegistrysLatestRootNotAnEarlierOne() {
         val registry = FakeRegistry()
-        val store = MemoryOpeningStore()
+        val documents = Documents(MemoryDocumentStorage())
         val roots = mutableListOf<BigInteger>()
         for (id in 1L..4L) {
-            val request = requestFor(id)
-            flow(registry, store).run(request, chipFor(request), remember = true) {}
+            answer(registry, documents, id)
             roots += rootOf(registry.submitted.last().second)
             assertEquals("the root is the registry's current one", BigInteger(1, registry.documentTree().root), roots.last())
             // Other people register between this person's requests.
             registry.leaves.add(BigInteger.valueOf(1_000 + id))
         }
         assertEquals("a new root each time: nothing is reused from the phone's own registration", 4, roots.toSet().size)
+        assertEquals("the remembered document registered once", 1, registry.registered.size)
     }
 
     @Test
@@ -144,7 +153,8 @@ class PrivacyTest {
         val registry = FakeRegistry()
         registry.duringRegistration = { registry.leaves.add(BigInteger.valueOf(777)) }
         val request = requestFor(1)
-        flow(registry, MemoryOpeningStore()).run(request, chipFor(request), remember = false) {}
+        val chip = chipFor(request)
+        flow(registry).run(request, chip, DocumentOpening.from(chip)) {}
         val expected = MerkleTree.root(registry.leaves, MerkleTree.DOCUMENT_TREE_DEPTH)
         assertEquals("the proof's root is the one after the other registration, not the one right after this phone's own", expected, rootOf(registry.submitted.single().second))
         assertEquals(2, registry.leaves.size)
@@ -152,15 +162,13 @@ class PrivacyTest {
 
     @Test
     fun noRootIsKeptBetweenRuns() {
-        // What is remembered on the phone is the opening, never a root or the leaves.
-        val store = MemoryOpeningStore()
+        // What is remembered on the phone is what opens the leaf, never a root or the leaves.
+        val storage = MemoryDocumentStorage()
         val registry = FakeRegistry()
-        val request = requestFor(1)
-        flow(registry, store).run(request, chipFor(request), remember = true) {}
-        val saved = store.saved!!.encode()
-        val remembered = BigInteger(1, saved)
+        answer(registry, Documents(storage), 1)
+        val remembered = BigInteger(1, storage.records.values.single())
         for (root in registry.leaves + listOf(BigInteger(1, registry.documentTree().root))) {
-            assertTrue("the stored opening does not contain the root or a leaf", !remembered.toString(16).contains(root.toString(16).padStart(8, '0')))
+            assertTrue("the remembered document does not contain the root or a leaf", !remembered.toString(16).contains(root.toString(16).padStart(8, '0')))
         }
     }
 }

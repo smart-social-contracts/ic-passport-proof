@@ -29,6 +29,10 @@ interface WitnessBuilder {
     @Throws(ProverException::class)
     fun registration(chip: ChipData, opening: DocumentOpening, trustAnchors: List<CscaEntry>): List<CircuitCall>
 
+    /** The circuit [request] will use for this document and request: known before the tree is, so that the steps can be listed up front. */
+    @Throws(ProverException::class)
+    fun requestCircuit(chip: ChipData, request: RequestInfo): String
+
     @Throws(ProverException::class)
     fun request(chip: ChipData, opening: DocumentOpening, material: RequestMaterial): CircuitCall
 }

@@ -14,18 +14,41 @@ import org.smartsocialcontracts.passportproof.core.prover.ProofBytes
 import org.smartsocialcontracts.passportproof.core.prover.Prover
 import org.smartsocialcontracts.passportproof.core.prover.ProverException
 import java.math.BigInteger
-import java.security.SecureRandom
 import java.util.Calendar
 import java.util.TimeZone
 
+/** Why a request cannot be answered with this document. The screen has a sentence for each, in every language. */
+enum class FlowFailure {
+    /** The registry took the registration, but the document's leaf is not in its tree. */
+    NOT_REGISTERED,
+    /** The tree changed between reading its leaves and its roots. */
+    TREE_CHANGED,
+    /** The registry returned fewer leaves than its tree holds. */
+    TREE_INCOMPLETE,
+    /** The request needs the chip's own proof, and the document has no chip key. */
+    NO_CHIP_KEY,
+    /** The request needs the chip's own proof, and the chip was not asked for it. */
+    CHIP_NOT_ASKED,
+    /** The request needs the chip's own proof, and the chip did not give it. */
+    CHIP_DID_NOT_ANSWER,
+}
+
 /** The request cannot be answered with this document, for a reason the user can act on. */
-class FlowException(message: String) : Exception(message)
+class FlowException(val failure: FlowFailure) : Exception(failure.name)
 
 /** What the screen shows while the proof is made. */
 sealed class FlowEvent {
     object CheckingProver : FlowEvent()
     object ReadingTree : FlowEvent()
+
+    /**
+     * The proofs this run makes, by circuit id: the three registration proofs if the document is not in the registry's
+     * tree yet (none otherwise), then the request proof. Sent once, before the first proof, so that the screen can list
+     * the steps and say how long each may take.
+     */
+    data class Plan(val registration: List<String>, val request: String) : FlowEvent()
     data class Registering(val step: Int, val of: Int) : FlowEvent()
+    object SendingRegistration : FlowEvent()
     object Proving : FlowEvent()
     object Submitting : FlowEvent()
 }
@@ -33,31 +56,27 @@ sealed class FlowEvent {
 /**
  * Answers one request with one document that was just read (protocol section 2): register the document if its leaf is
  * not in the registry's tree yet, then prove the request against the tree, then submit. Every proof is checked against
- * the request before it leaves the phone.
+ * the request before it leaves the phone. Nothing is stored here: whether a document is remembered is the caller's
+ * business, which hands in the opening.
  */
 class ProofFlow(
     private val registry: RegistryApi,
     private val prover: Prover,
     private val circuits: CircuitSource,
     private val witness: WitnessBuilder,
-    private val store: OpeningStore = NoOpeningStore,
     private val clock: () -> Long = System::currentTimeMillis,
-    private val random: SecureRandom = SecureRandom(),
     private val pageSize: Int = 1000,
     /** The sibling path of a leaf in the document tree. The native library computes it much faster than Kotlin can. */
     private val merklePath: (leaves: List<BigInteger>, index: Int) -> List<BigInteger> = { leaves, index -> MerkleTree.path(leaves, index) },
 ) {
     /**
-     * [remember] is the user's choice to keep the opening on this phone (encrypted), so that the next request skips
-     * registration. Without it nothing is stored.
+     * [opening] is the document's: the one of a remembered document, which skips registration if it is still in the
+     * tree, or a fresh one ([DocumentOpening.from]).
      */
-    fun run(request: RequestInfo, chip: ChipData, remember: Boolean, onEvent: (FlowEvent) -> Unit): Verified {
+    fun run(request: RequestInfo, chip: ChipData, opening: DocumentOpening, onEvent: (FlowEvent) -> Unit): Verified {
         onEvent(FlowEvent.CheckingProver)
         Prover.requireExpectedVersion(prover)
         requireChipProof(request, chip)
-
-        val stored = store.load()?.takeIf { it.isFor(chip) }
-        val opening = stored ?: DocumentOpening.from(chip, random)
 
         // The tree is read now, not remembered from an earlier run or from this phone's own registration: a proof made
         // against an old root would show that this document was registered at that time, and all its requests would carry
@@ -65,18 +84,19 @@ class ProofFlow(
         onEvent(FlowEvent.ReadingTree)
         var tree = Tree.download(registry, pageSize)
         var index = tree.indexOf(opening.leaf)
-        if (index < 0) {
-            register(request, chip, opening, onEvent)
+        val registration = if (index < 0) witness.registration(chip, opening, trustAnchors()) else emptyList()
+        onEvent(FlowEvent.Plan(registration.map { it.circuitId }, witness.requestCircuit(chip, request)))
+        if (registration.isNotEmpty()) {
+            register(request, registration, opening, onEvent)
             // Registering takes a while and changes the tree: read it again before proving the request.
             tree = Tree.download(registry, pageSize)
             index = tree.indexOf(opening.leaf)
-            if (index < 0) throw FlowException("The registry did not add the document. Try again.")
+            if (index < 0) throw FlowException(FlowFailure.NOT_REGISTERED)
         }
-        if (remember && stored == null) store.save(opening)
 
         val path = merklePath(tree.leaves, index)
         val root = MerkleTree.rootFromPath(opening.leaf, index.toLong(), path)
-        if (!tree.recentRoots.contains(root)) throw FlowException("The registry's document tree changed while it was read. Try again.")
+        if (!tree.recentRoots.contains(root)) throw FlowException(FlowFailure.TREE_CHANGED)
 
         onEvent(FlowEvent.Proving)
         val material = RequestMaterial(request, root, index.toLong(), path, today())
@@ -88,13 +108,13 @@ class ProofFlow(
         return registry.submitProof(request.requestId, ProofData(call.circuitId, proof.proof, proof.publicInputs))
     }
 
+    private fun trustAnchors() = generateSequence(0L) { it + pageSize }
+        .map { registry.cscaEntries(it, pageSize) }
+        .takeWhile { it.isNotEmpty() }
+        .flatten().toList()
+
     /** The registry takes a registration only for an open request of an allowed requester, so it names this request. */
-    private fun register(request: RequestInfo, chip: ChipData, opening: DocumentOpening, onEvent: (FlowEvent) -> Unit) {
-        val anchors = generateSequence(0L) { it + pageSize }
-            .map { registry.cscaEntries(it, pageSize) }
-            .takeWhile { it.isNotEmpty() }
-            .flatten().toList()
-        val calls = witness.registration(chip, opening, anchors)
+    private fun register(request: RequestInfo, calls: List<CircuitCall>, opening: DocumentOpening, onEvent: (FlowEvent) -> Unit) {
         val proofs = calls.mapIndexed { i, call ->
             onEvent(FlowEvent.Registering(i + 1, calls.size))
             val proof = prove(call)
@@ -104,6 +124,7 @@ class ProofFlow(
         val last = proofs.last()
         val leaf = PublicInputs.parse(last.circuitId, last.publicInputs)["leaf"]
         if (leaf != opening.leaf) throw ProverException("The registration proof is for another document leaf than this phone computed. Nothing was sent.")
+        onEvent(FlowEvent.SendingRegistration)
         registry.registerDocument(request.requestId, proofs)
     }
 
@@ -112,11 +133,11 @@ class ProofFlow(
     /** A request that demands the chip's proof cannot be answered by a document that did not give one. */
     private fun requireChipProof(request: RequestInfo, chip: ChipData) {
         if (!request.query.requiresChipAuth) return
-        when (val outcome = chip.activeAuth) {
+        when (chip.activeAuth) {
             is ActiveAuthOutcome.Done -> Unit
-            is ActiveAuthOutcome.NotSupported -> throw FlowException("The requester needs proof that the chip is present, and this document cannot give it: it has no Active Authentication.")
-            is ActiveAuthOutcome.Skipped -> throw FlowException("The chip's authentication was not run for this request. Try again.")
-            is ActiveAuthOutcome.Failed -> throw FlowException("The requester needs proof that the chip is present, but ${outcome.reason.replaceFirstChar { it.lowercase() }}.")
+            is ActiveAuthOutcome.NotSupported -> throw FlowException(FlowFailure.NO_CHIP_KEY)
+            is ActiveAuthOutcome.Skipped -> throw FlowException(FlowFailure.CHIP_NOT_ASKED)
+            is ActiveAuthOutcome.Failed -> throw FlowException(FlowFailure.CHIP_DID_NOT_ANSWER)
         }
     }
 
@@ -160,7 +181,7 @@ class ProofFlow(
                 val leaves = mutableListOf<BigInteger>()
                 while (leaves.size < info.size) {
                     val page = registry.leaves(leaves.size.toLong(), pageSize)
-                    if (page.isEmpty()) throw FlowException("The registry returned fewer leaves than its tree holds.")
+                    if (page.isEmpty()) throw FlowException(FlowFailure.TREE_INCOMPLETE)
                     page.forEach { leaves.add(BigInteger(1, it)) }
                 }
                 return Tree(leaves.take(info.size.toInt()), info.recentRoots.map { BigInteger(1, it) }.toSet())

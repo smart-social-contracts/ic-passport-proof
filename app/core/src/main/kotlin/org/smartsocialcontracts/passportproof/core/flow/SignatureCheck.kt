@@ -12,6 +12,9 @@ import org.smartsocialcontracts.passportproof.core.prover.ProverException
 import java.io.IOException
 import java.math.BigInteger
 
+/** No trust anchor of the registry signed this document's certificate. The screen has its own sentence for this, in every language. */
+class UnknownAuthorityException : ProverException("The registry does not list the certificate authority of this document, so it cannot be registered yet.")
+
 /** The registry's entry whose key signed a document signer certificate, and what the circuit of that key must be told about it. */
 class CscaMatch(
     val entry: CscaEntry,
@@ -74,7 +77,7 @@ object SignatureCheck {
                 }
             }
         }
-        throw ProverException("The registry does not list the certificate authority of this document, so it cannot be registered yet.")
+        throw UnknownAuthorityException()
     }
 
     private fun verifiesRsa(key: CscaKey.Rsa, exponent: BigInteger, dsc: DocumentSigner): Boolean = attempt {

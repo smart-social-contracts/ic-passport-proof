@@ -7,6 +7,7 @@ import org.smartsocialcontracts.passportproof.core.crypto.DocumentCommitments
 import org.smartsocialcontracts.passportproof.core.crypto.Packing
 import org.smartsocialcontracts.passportproof.core.protocol.CscaEntry
 import org.smartsocialcontracts.passportproof.core.protocol.Protocol
+import org.smartsocialcontracts.passportproof.core.protocol.RequestInfo
 import org.smartsocialcontracts.passportproof.core.prover.ProverException
 import java.math.BigInteger
 import java.security.SecureRandom
@@ -80,9 +81,11 @@ class NoirWitnessBuilder(private val newSalt: () -> BigInteger) : WitnessBuilder
         listOf(CircuitCall(circuits.dsc, dscInputs.toJson()), CircuitCall(circuits.sod, sodInputs.toJson()), CircuitCall(circuits.dg, dgInputs.toJson()))
     }
 
+    override fun requestCircuit(chip: ChipData, request: RequestInfo): String = refusing { CircuitSelection.request(chip, request.query.requiresChipAuth) }
+
     override fun request(chip: ChipData, opening: DocumentOpening, material: RequestMaterial): CircuitCall = refusing {
         val request = material.request
-        val circuitId = CircuitSelection.request(chip, request.query.requiresChipAuth)
+        val circuitId = requestCircuit(chip, request)
         val (hi, lo) = Protocol.bindingHalves(request.binding)
         val inputs = NoirInputs()
             .number("tree_root", material.treeRoot)

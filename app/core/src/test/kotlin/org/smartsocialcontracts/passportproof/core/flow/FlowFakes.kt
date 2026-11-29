@@ -2,6 +2,7 @@ package org.smartsocialcontracts.passportproof.core.flow
 
 import org.smartsocialcontracts.passportproof.core.chip.ChipData
 import org.smartsocialcontracts.passportproof.core.crypto.MerkleTree
+import org.smartsocialcontracts.passportproof.core.documents.DocumentStorage
 import org.smartsocialcontracts.passportproof.core.crypto.PublicInputs
 import org.smartsocialcontracts.passportproof.core.ic.Candid
 import org.smartsocialcontracts.passportproof.core.ic.CandidValue
@@ -20,6 +21,8 @@ import org.smartsocialcontracts.passportproof.core.protocol.Verified
 import org.smartsocialcontracts.passportproof.core.prover.CircuitSource
 import org.smartsocialcontracts.passportproof.core.prover.ProofBytes
 import org.smartsocialcontracts.passportproof.core.prover.Prover
+import java.io.ByteArrayOutputStream
+import java.io.DataOutputStream
 import java.math.BigInteger
 
 /** An in-memory registry: a document tree and the calls the flow makes, recorded. */
@@ -87,10 +90,12 @@ class FakeWitnessBuilder(private val wrongBinding: Boolean = false) : WitnessBui
         )
     }
 
+    override fun requestCircuit(chip: ChipData, request: RequestInfo) = CircuitSelection.request(chip, request.query.requiresChipAuth)
+
     override fun request(chip: ChipData, opening: DocumentOpening, material: RequestMaterial): CircuitCall {
         val request = material.request
         val (hi, lo) = Protocol.bindingHalves(request.binding)
-        val id = CircuitSelection.request(chip, request.query.requiresChipAuth)
+        val id = requestCircuit(chip, request)
         val values = mapOf(
             "tree_root" to material.treeRoot,
             "scope_id" to request.scopeId,
@@ -107,12 +112,31 @@ class FakeWitnessBuilder(private val wrongBinding: Boolean = false) : WitnessBui
     }
 }
 
-class MemoryOpeningStore : OpeningStore {
-    var saved: DocumentOpening? = null
-    override fun load() = saved
-    override fun save(opening: DocumentOpening) { saved = opening }
-    override fun delete() { saved = null }
-    override fun exists() = saved != null
+/** Remembered documents kept in memory, as the phone keeps them in encrypted files. */
+class MemoryDocumentStorage : DocumentStorage {
+    val records = sortedMapOf<String, ByteArray>()
+    override fun ids() = records.keys.toList()
+    override fun read(id: String) = records[id]
+    override fun write(id: String, record: ByteArray) { records[id] = record }
+    override fun delete(id: String) { records.remove(id) }
+    override fun deleteAll() = records.clear()
+}
+
+/**
+ * The bytes version 0.1.0-rc.1 kept of its one remembered document, written here as that version wrote them: a version
+ * byte, the salt and the private nullifier in 32 bytes each, then DG1 and DG15 with their lengths. The app only reads
+ * this form now ([DocumentOpening.decode]); the tests write it to show that it still can.
+ */
+fun DocumentOpening.asKeptByTheFirstVersion(): ByteArray {
+    val out = ByteArrayOutputStream()
+    DataOutputStream(out).apply {
+        writeByte(1)
+        write(Protocol.u256be(salt))
+        write(Protocol.u256be(privateNullifier))
+        writeShort(dg1.size); write(dg1)
+        writeShort(dg15?.size ?: 0); dg15?.let { write(it) }
+    }
+    return out.toByteArray()
 }
 
 /** A consistent request, as the registry would answer `request_info`. */
