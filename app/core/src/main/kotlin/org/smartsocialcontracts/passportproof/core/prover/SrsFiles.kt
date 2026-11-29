@@ -6,9 +6,9 @@ import java.io.InputStream
 import java.security.MessageDigest
 
 /**
- * The structured reference string the prover reads (a directory with `bn254_g1.dat` and `bn254_g2.dat`): the first 2^19
- * G1 points and the G2 point of Aztec's ceremony, as `app/prover-native/srs.sh` makes them. 2^19 because
- * `reg_dsc_p384_sha384` has about 395,000 gates. The files are shipped in the APK, copied once into the app's private
+ * The structured reference string the prover reads (a directory with `bn254_g1.dat` and `bn254_g2.dat`): the first 2^20
+ * G1 points and the G2 point of Aztec's ceremony, as `app/prover-native/srs.sh` makes them. 2^20 because the largest
+ * circuits (P-521 and brainpoolP512r1 with SHA-512) need more than 2^19 gates. The files are shipped in the APK, copied once into the app's private
  * storage, and checked against these hashes before the prover first uses them; a file that does not match is replaced from
  * the APK, and an APK whose file does not match is refused.
  */
@@ -53,7 +53,7 @@ class SrsFiles(private val expected: Map<String, String> = PINNED) {
 
         /** The values of app/prover-native/srs.sh; SrsFilesTest fails if they drift apart. */
         val PINNED = mapOf(
-            G1 to "ea7b37bb4e1840b5632675fb2d79873ac0a1598374d3087344ba0e980736b8ac",
+            G1 to "5d0ff516149e0c6644ab16567b914c9d02bf41f872c1129af8436b41d4d82c62",
             G2 to "01797bfc4de5a96f0e516a9ea4537d18786dc30cb991aca4274c95822b69c32f",
         )
     }
