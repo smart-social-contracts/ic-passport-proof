@@ -119,8 +119,9 @@ from the compiled circuits. That file and `ipp_crypto` are the source of truth f
   lists no DG15. Registration therefore doesn't depend on the AA algorithm; each `request_aa_*` circuit parses its
   key type from DG15.
 - **Trust-anchor leaf:** ZKPassport's leaf v1. The tree has depth 16 and holds at most 2^16 - 1 leaves; the document
-  tree has depth 24. `country` is the MRZ issuing-state code (Germany is `D<<`), mapped from the certificate's `C` by
-  one function in `ipp_crypto`.
+  tree has depth 24. `country` is the MRZ issuing-state code, mapped from the certificate's `C` by
+  `ipp_crypto.countries.issuing_state`. Germany is the one exception: its MRZs say `D<<`, the circuits convert that
+  before comparing, and so its leaves say `DEU`.
 - **Circuit ids:** `reg_dsc_<alg>_<hash>`, `reg_sod_<alg>_<hash>`, `reg_dg_<hash>`, `request_noaa`, `request_aa_rsa`,
   `request_aa_ecdsa_<curve>`.
 

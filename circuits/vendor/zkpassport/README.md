@@ -12,6 +12,13 @@
 |---|---|
 | `lib/utils` | Byte packing, MRZ fields, DER lengths, sub-array search |
 | `lib/commitment/common` | The trust-anchor leaf, Merkle paths, the commitments between the registration circuits, the private nullifier |
+| `lib/commitment/dsc-to-id` | `commit_to_id`: what `reg_sod_*` checks and outputs |
+| `lib/sig-check/common`, `rsa`, `ecdsa` | Hashing the signed data and verifying the CSCA's and the DSC's signature |
+| `lib/data-check/tbs-pubkey` | The DSC's public key is the one in its certificate |
+| `lib/data-check/integrity` | The length of DG1 (`get_checked_dg1_size`); `reg_dg_*` does the rest in `circuits/lib/registration` |
+
+The circuits in `circuits/bin/reg_*` are adapted from upstream's generated `sig_check_dsc_*`, `sig_check_id_data_*`
+and `data_check_integrity_*` circuits; each says from which.
 
 ## Changes
 

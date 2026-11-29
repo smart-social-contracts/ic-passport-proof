@@ -1,0 +1,164 @@
+#!/usr/bin/env python3
+"""Write circuits/fixtures: proofs of the synthetic passports, for the canister tests.
+
+    circuits/scripts/make-fixtures          (needs the pinned nargo and bb on PATH)
+
+For each profile it registers the document (three proofs), answers two requests and makes the proofs a
+registry must refuse. Every proof is made with `bb prove -t evm` and checked with `bb verify`. See
+circuits/fixtures/README.md for the layout.
+
+Proofs are randomised (zero knowledge), so a rerun rewrites every proof file. Keys, public inputs and the
+manifests only change when a circuit or a format changes.
+"""
+import hashlib
+import json
+import pathlib
+import shutil
+
+import noir
+from scenario import Scenario
+
+from ipp_crypto import csca, merkle, public_inputs, request
+
+FIXTURES = pathlib.Path(__file__).resolve().parents[1] / "fixtures"
+
+# A fixed registry and requester, for the request proofs. Canister ids and principals are raw bytes.
+REGISTRY = bytes.fromhex("00000000015000010101")
+REQUESTER = bytes.fromhex("00000000015000020101")
+TODAY = 20261129
+EXPIRES_AT_NS = 1795996800 * 10**9
+
+
+def hex_word(value):
+    return "%064x" % value
+
+
+class Writer:
+    """Proves circuits and files the results under circuits/fixtures."""
+
+    def __init__(self):
+        self.keys = {}
+
+    def prove(self, circuit_id, inputs, path):
+        """Prove `circuit_id` for `inputs`; `path` is the fixture path without extension. Returns a manifest entry."""
+        noir.execute(circuit_id, inputs)
+        proof = noir.prove(circuit_id, noir.TARGET / "fixtures")
+        (FIXTURES / path).parent.mkdir(parents=True, exist_ok=True)
+        (FIXTURES / (path + ".proof")).write_bytes(proof.proof)
+        (FIXTURES / (path + ".public_inputs")).write_bytes(proof.public_inputs)
+        # the prover's inputs, private ones included: test vectors for whoever builds them from a chip
+        (FIXTURES / (path + ".inputs.toml")).write_text(noir.to_toml(inputs))
+        if circuit_id not in self.keys:
+            self.keys[circuit_id] = "vk/%s.vk" % circuit_id
+            (FIXTURES / "vk").mkdir(exist_ok=True)
+            shutil.copy(noir.verification_key(circuit_id), FIXTURES / self.keys[circuit_id])
+        return {
+            "circuit_id": circuit_id,
+            "proof": path + ".proof",
+            "public_inputs": path + ".public_inputs",
+            "inputs": path + ".inputs.toml",
+        }
+
+
+def request_fields(request_id, scope, mask, min_age):
+    """A request as the registry would hold it, with the values it derives (protocol section 3)."""
+    nonce = hashlib.sha256(b"ipp fixtures/nonce/%d" % request_id).digest()
+    scope_id = request.scope_id(REGISTRY, REQUESTER, scope)
+    binding = request.binding(
+        REGISTRY, request_id, nonce, scope_id, REQUESTER, EXPIRES_AT_NS, request.query_hash(mask, min_age)
+    )
+    return {
+        "request_id": request_id,
+        "registry": REGISTRY.hex(),
+        "requester": REQUESTER.hex(),
+        "scope": scope,
+        "mask": mask,
+        "min_age": min_age,
+        "expires_at_ns": EXPIRES_AT_NS,
+        "nonce": nonce.hex(),
+        "scope_id": hex_word(scope_id),
+        "binding": binding.hex(),
+        "aa_challenge": request.aa_challenge(binding).hex(),
+        "current_date": TODAY,
+    }
+
+
+def prove_request(writer, scenario, profile, name, fields, with_aa=None, binding=None):
+    """Answer the request `fields` with `profile`, alone in the document tree.
+
+    `binding` overrides the request's: the proof is then valid, but for another request.
+    """
+    circuit_id, inputs = scenario.request(
+        profile,
+        [scenario.leaf(profile)],
+        int(fields["scope_id"], 16),
+        binding or bytes.fromhex(fields["binding"]),
+        fields["current_date"],
+        fields["mask"],
+        fields["min_age"],
+        with_aa,
+    )
+    entry = writer.prove(circuit_id, inputs, "%s/%s" % (profile, name))
+    proved = public_inputs.parse(circuit_id, (FIXTURES / entry["public_inputs"]).read_bytes())
+    entry.update({"name": name, "request": fields, "outputs": {key: hex_word(value) for key, value in proved.items()}})
+    return entry
+
+
+def profile_fixtures(writer, scenario, profile):
+    registration = [
+        writer.prove(circuit_id, inputs, "%s/%s" % (profile, circuit_id))
+        for circuit_id, inputs in scenario.registration(profile)
+    ]
+    has_aa = scenario.passports[profile].aa_key is not None
+    everything = request.MASK_NATIONALITY | request.MASK_AGE | request.MASK_NOT_EXPIRED
+    first = request_fields(1, "fixtures/members", everything | (request.MASK_AA_FRESH if has_aa else 0), 18)
+    second = request_fields(2, "fixtures/visitors", 0, 0)
+    requests = [
+        prove_request(writer, scenario, profile, "request_1", first),
+        # the same document in another scope, without Active Authentication
+        prove_request(writer, scenario, profile, "request_2", second, with_aa=False),
+    ]
+
+    # Proofs that verify but must not be accepted for request 1, and a proof that does not verify at all.
+    other_binding = hashlib.sha256(b"ipp fixtures/another request").digest()
+    wrong_binding = prove_request(writer, scenario, profile, "wrong_binding", first, binding=other_binding)
+    wrong_binding["why"] = "The proof is valid, but its binding public inputs are not the request's binding."
+    tampered = bytearray((FIXTURES / requests[0]["public_inputs"]).read_bytes())
+    tampered[8 * 32 + 31] ^= 1  # the last byte of `nationality`
+    (FIXTURES / profile / "tampered.public_inputs").write_bytes(tampered)
+    rejected = [
+        wrong_binding,
+        {
+            "name": "tampered_public_input",
+            "circuit_id": requests[0]["circuit_id"],
+            "proof": requests[0]["proof"],
+            "public_inputs": profile + "/tampered.public_inputs",
+            "why": "The proof of request_1 with a changed nationality: the verifier rejects it.",
+        },
+    ]
+    return {
+        "csca_proposal": "csca_proposal.json",
+        "csca_root": hex_word(csca.csca_root(scenario.csca_leaves)),
+        "registration": registration,
+        "leaf": hex_word(scenario.leaf(profile)),
+        "tree_root": hex_word(merkle.root([scenario.leaf(profile)], merkle.DOCUMENT_TREE_DEPTH)),
+        "requests": requests,
+        "rejected": rejected,
+    }
+
+
+def main():
+    scenario = Scenario()
+    writer = Writer()
+    FIXTURES.mkdir(exist_ok=True)
+    (FIXTURES / "csca_proposal.json").write_text(scenario.csca_proposal())
+    manifests = {profile: profile_fixtures(writer, scenario, profile) for profile in scenario.passports}
+    for profile, manifest in manifests.items():
+        circuits = {entry["circuit_id"] for kind in ("registration", "requests") for entry in manifest[kind]}
+        manifest["vks"] = {circuit_id: writer.keys[circuit_id] for circuit_id in sorted(circuits)}
+        (FIXTURES / (profile + ".json")).write_text(json.dumps(manifest, indent=1) + "\n")
+        print("wrote the fixtures of", profile)
+
+
+if __name__ == "__main__":
+    main()

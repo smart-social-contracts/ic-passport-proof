@@ -1,0 +1,84 @@
+#!/usr/bin/env python3
+"""Check the committed fixtures with the verifier crate the canister uses.
+
+    circuits/scripts/check-fixtures        (needs cargo; builds circuits/verifier-check on first use)
+
+For every profile: each registration and request proof verifies, the three registration proofs chain to the
+manifest's leaf under its trust-anchor root, each request proof carries its request's values, and the
+`rejected` entries fail the way their `why` says.
+"""
+import json
+import pathlib
+import subprocess
+import sys
+
+CIRCUITS = pathlib.Path(__file__).resolve().parents[1]
+FIXTURES = CIRCUITS / "fixtures"
+sys.path.insert(0, str(CIRCUITS.parent / "crypto-py"))
+
+from ipp_crypto import public_inputs, request  # noqa: E402
+
+
+def verifies(manifest, entry):
+    """Whether the verifier crate accepts the proof of `entry` with its public inputs."""
+    files = [manifest["vks"][entry["circuit_id"]], entry["proof"], entry["public_inputs"]]
+    command = ["cargo", "run", "--quiet", "--release", "--locked", "--manifest-path"]
+    command += [str(CIRCUITS / "verifier-check" / "Cargo.toml"), "--"] + [str(FIXTURES / name) for name in files]
+    done = subprocess.run(command, capture_output=True, text=True)
+    if done.returncode not in (0, 1):
+        sys.exit("verifier-check failed to run:\n" + done.stderr)
+    return done.returncode == 0
+
+
+def values(entry):
+    return public_inputs.parse(entry["circuit_id"], (FIXTURES / entry["public_inputs"]).read_bytes())
+
+
+def require(condition, message):
+    if not condition:
+        sys.exit("check-fixtures: " + message)
+
+
+def check_request(manifest, entry):
+    """The proof's public inputs are the ones a registry derives from `entry["request"]`."""
+    asked, proved = entry["request"], values(entry)
+    binding_hi, binding_lo = request.binding_words(bytes.fromhex(asked["binding"]))
+    expected = {
+        "tree_root": int(manifest["tree_root"], 16),
+        "scope_id": int(asked["scope_id"], 16),
+        "binding_hi": binding_hi,
+        "binding_lo": binding_lo,
+        "current_date": asked["current_date"],
+        "mask": asked["mask"],
+        "min_age": asked["min_age"],
+    }
+    return all(proved[name] == value for name, value in expected.items())
+
+
+def check_profile(profile):
+    manifest = json.loads((FIXTURES / (profile + ".json")).read_text())
+    for entry in manifest["registration"] + manifest["requests"]:
+        require(verifies(manifest, entry), "%s does not verify" % entry["proof"])
+
+    dsc, sod, dg = (values(entry) for entry in manifest["registration"])
+    require(dsc["csca_root"] == int(manifest["csca_root"], 16), "%s: another trust-anchor root" % profile)
+    require(dsc["comm_1"] == sod["comm_1"] and sod["comm_2"] == dg["comm_2"], "%s: the proofs do not chain" % profile)
+    require(dg["leaf"] == int(manifest["leaf"], 16), "%s: another leaf" % profile)
+
+    for entry in manifest["requests"]:
+        require(check_request(manifest, entry), "%s is not for its request" % entry["proof"])
+    nullifiers = {values(entry)["nullifier"] for entry in manifest["requests"]}
+    require(len(nullifiers) == len(manifest["requests"]), "%s: one nullifier in two scopes" % profile)
+
+    rejected = {entry["name"]: entry for entry in manifest["rejected"]}
+    require(not verifies(manifest, rejected["tampered_public_input"]), "a tampered public input verifies")
+    wrong_binding = rejected["wrong_binding"]
+    require(verifies(manifest, wrong_binding), "%s does not verify" % wrong_binding["proof"])
+    require(not check_request(manifest, wrong_binding), "wrong_binding carries the request's binding")
+    print("%s: %d proofs verify, 2 rejections hold" % (profile, len(manifest["registration"]) + len(manifest["requests"]) + 1))
+
+
+if __name__ == "__main__":
+    for manifest_file in sorted(FIXTURES.glob("*.json")):
+        if manifest_file.name != "csca_proposal.json":
+            check_profile(manifest_file.stem)

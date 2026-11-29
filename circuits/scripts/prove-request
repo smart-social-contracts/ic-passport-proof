@@ -1,0 +1,88 @@
+#!/usr/bin/env python3
+"""Answer a registry request with a synthetic passport: the phone's part of the protocol, for tests.
+
+    circuits/scripts/prove-request <profile> [noaa]  < request.json  > proof.json
+
+`profile` is rsa_aa or ecdsa_noaa (tools/synthetic-passport). The request, as the registry holds it, is JSON:
+
+    {"request_id": 1, "registry": "<hex>", "requester": "<hex>", "scope": "...", "mask": 7, "min_age": 18,
+     "expires_at_ns": 0, "nonce": "<hex>", "scope_id": "<hex>", "binding": "<hex>", "aa_challenge": "<hex>",
+     "tree_root": "<hex>", "now_ns": 0, "leaves": ["<hex>", ...]}
+
+`leaves` are all leaves of the document tree in index order; the passport must have been registered with the
+proofs of circuits/fixtures. The answer is {"circuit_id", "proof", "public_inputs"} with the two blobs in hex.
+
+A document with an Active Authentication key answers with request_aa_rsa, signing the request's challenge as
+its chip would; `noaa` makes it answer with request_noaa instead (chip_auth aa_skipped).
+
+Needs the pinned nargo and bb on PATH. Exits with 1 and a message if the request does not match what
+ipp_crypto computes from its fields, or if the circuit refuses it.
+"""
+import datetime
+import json
+import sys
+import tempfile
+
+import noir
+from scenario import Scenario
+
+from ipp_crypto import request as protocol
+
+
+def check(what, ours, theirs):
+    if ours != theirs:
+        sys.exit("prove-request: %s differs: the request says %s, ipp_crypto computes %s" % (what, theirs, ours))
+
+
+def main(arguments):
+    if not 1 <= len(arguments) <= 2 or arguments[1:] not in ([], ["noaa"]):
+        sys.exit(__doc__)
+    profile = arguments[0]
+    asked = json.load(sys.stdin)
+
+    registry, requester = bytes.fromhex(asked["registry"]), bytes.fromhex(asked["requester"])
+    scope_id = protocol.scope_id(registry, requester, asked["scope"])
+    binding = protocol.binding(
+        registry,
+        asked["request_id"],
+        bytes.fromhex(asked["nonce"]),
+        scope_id,
+        requester,
+        asked["expires_at_ns"],
+        protocol.query_hash(asked["mask"], asked["min_age"]),
+    )
+    check("scope_id", "%064x" % scope_id, asked["scope_id"])
+    check("binding", binding.hex(), asked["binding"])
+    check("aa_challenge", protocol.aa_challenge(binding).hex(), asked["aa_challenge"])
+
+    scenario = Scenario()
+    if profile not in scenario.passports:
+        sys.exit("prove-request: unknown profile %s" % profile)
+    leaves = [int(leaf, 16) for leaf in asked["leaves"]]
+    if scenario.leaf(profile) not in leaves:
+        sys.exit("prove-request: the document tree does not hold the leaf of %s" % profile)
+
+    now = datetime.datetime.fromtimestamp(asked["now_ns"] // 10**9, tz=datetime.timezone.utc)
+    circuit_id, inputs = scenario.request(
+        profile,
+        leaves,
+        scope_id,
+        binding,
+        int(now.strftime("%Y%m%d")),
+        asked["mask"],
+        asked["min_age"],
+        with_aa=False if arguments[1:] else None,
+    )
+    check("tree_root", "%064x" % inputs["tree_root"], asked["tree_root"])
+
+    try:
+        noir.execute(circuit_id, inputs, witness="prove_request")
+    except noir.CircuitRejected as refusal:
+        sys.exit("prove-request: the circuit refuses this request:\n%s" % refusal)
+    with tempfile.TemporaryDirectory() as directory:
+        proof = noir.prove(circuit_id, directory, witness="prove_request")
+    json.dump({"circuit_id": circuit_id, "proof": proof.proof.hex(), "public_inputs": proof.public_inputs.hex()}, sys.stdout)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

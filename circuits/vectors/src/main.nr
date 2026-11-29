@@ -51,6 +51,8 @@ fn main(
 ) {
     let permutation = poseidon2_permutation([fields[0], fields[1], fields[2], fields[3]]);
     println(f"permutation={permutation}");
+    let permutation_of_largest = poseidon2_permutation([-1; 4]);
+    println(f"permutation_of_largest={permutation_of_largest}");
 
     // Poseidon2::hash of the first `length` elements, for every length the sponge treats differently
     let mut hashes: [Field; 11] = [0; 11];
