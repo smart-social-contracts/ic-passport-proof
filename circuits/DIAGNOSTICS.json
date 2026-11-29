@@ -10,11 +10,65 @@
  },
  {
   "diagnostic": "bug: Brillig function call isn't properly covered by a manual constraint",
+  "at": "bin/reg_dg_sha1_sa_sha256/src/main.nr:29:18",
+  "code": "unsafe { utils::unsafe_get_asn1_element_length(signed_attributes) };",
+  "verdict": "False positive (the code of reg_dg_sha1's entry above, checked again for the circuits of two hashes on 29 Nov 2026). The length is not established here: comm_2, a public input, commits to the signed attributes together with this length as reg_sod_* signed them, and commit_to_leaf asserts that commitment.",
+  "circuits": [
+   "reg_dg_sha1_sa_sha256"
+  ]
+ },
+ {
+  "diagnostic": "bug: Brillig function call isn't properly covered by a manual constraint",
+  "at": "bin/reg_dg_sha1_sa_sha384/src/main.nr:29:18",
+  "code": "unsafe { utils::unsafe_get_asn1_element_length(signed_attributes) };",
+  "verdict": "False positive (the code of reg_dg_sha1's entry above, checked again for the circuits of two hashes on 29 Nov 2026). The length is not established here: comm_2, a public input, commits to the signed attributes together with this length as reg_sod_* signed them, and commit_to_leaf asserts that commitment.",
+  "circuits": [
+   "reg_dg_sha1_sa_sha384"
+  ]
+ },
+ {
+  "diagnostic": "bug: Brillig function call isn't properly covered by a manual constraint",
+  "at": "bin/reg_dg_sha1_sa_sha512/src/main.nr:29:18",
+  "code": "unsafe { utils::unsafe_get_asn1_element_length(signed_attributes) };",
+  "verdict": "False positive (the code of reg_dg_sha1's entry above, checked again for the circuits of two hashes on 29 Nov 2026). The length is not established here: comm_2, a public input, commits to the signed attributes together with this length as reg_sod_* signed them, and commit_to_leaf asserts that commitment.",
+  "circuits": [
+   "reg_dg_sha1_sa_sha512"
+  ]
+ },
+ {
+  "diagnostic": "bug: Brillig function call isn't properly covered by a manual constraint",
   "at": "bin/reg_dg_sha256/src/main.nr:28:18",
   "code": "unsafe { utils::unsafe_get_asn1_element_length(signed_attributes) };",
   "verdict": "False positive (circuit review of 29 Nov 2026). The length is not established here: comm_2, a public input, commits to the signed attributes together with this length as reg_sod_* signed them, and commit_to_leaf asserts that commitment.",
   "circuits": [
    "reg_dg_sha256"
+  ]
+ },
+ {
+  "diagnostic": "bug: Brillig function call isn't properly covered by a manual constraint",
+  "at": "bin/reg_dg_sha256_sa_sha1/src/main.nr:29:18",
+  "code": "unsafe { utils::unsafe_get_asn1_element_length(signed_attributes) };",
+  "verdict": "False positive (the code of reg_dg_sha1's entry above, checked again for the circuits of two hashes on 29 Nov 2026). The length is not established here: comm_2, a public input, commits to the signed attributes together with this length as reg_sod_* signed them, and commit_to_leaf asserts that commitment.",
+  "circuits": [
+   "reg_dg_sha256_sa_sha1"
+  ]
+ },
+ {
+  "diagnostic": "bug: Brillig function call isn't properly covered by a manual constraint",
+  "at": "bin/reg_dg_sha256_sa_sha384/src/main.nr:29:18",
+  "code": "unsafe { utils::unsafe_get_asn1_element_length(signed_attributes) };",
+  "verdict": "False positive (the code of reg_dg_sha1's entry above, checked again for the circuits of two hashes on 29 Nov 2026). The length is not established here: comm_2, a public input, commits to the signed attributes together with this length as reg_sod_* signed them, and commit_to_leaf asserts that commitment.",
+  "circuits": [
+   "reg_dg_sha256_sa_sha384"
+  ]
+ },
+ {
+  "diagnostic": "bug: Brillig function call isn't properly covered by a manual constraint",
+  "at": "bin/reg_dg_sha256_sa_sha512/src/main.nr:29:18",
+  "code": "unsafe { utils::unsafe_get_asn1_element_length(signed_attributes) };",
+  "verdict": "False positive (the code of reg_dg_sha1's entry above, checked again for the circuits of two hashes on 29 Nov 2026). The length is not established here: comm_2, a public input, commits to the signed attributes together with this length as reg_sod_* signed them, and commit_to_leaf asserts that commitment.",
+  "circuits": [
+   "reg_dg_sha256_sa_sha512"
   ]
  },
  {
@@ -28,11 +82,65 @@
  },
  {
   "diagnostic": "bug: Brillig function call isn't properly covered by a manual constraint",
+  "at": "bin/reg_dg_sha384_sa_sha1/src/main.nr:29:18",
+  "code": "unsafe { utils::unsafe_get_asn1_element_length(signed_attributes) };",
+  "verdict": "False positive (the code of reg_dg_sha1's entry above, checked again for the circuits of two hashes on 29 Nov 2026). The length is not established here: comm_2, a public input, commits to the signed attributes together with this length as reg_sod_* signed them, and commit_to_leaf asserts that commitment.",
+  "circuits": [
+   "reg_dg_sha384_sa_sha1"
+  ]
+ },
+ {
+  "diagnostic": "bug: Brillig function call isn't properly covered by a manual constraint",
+  "at": "bin/reg_dg_sha384_sa_sha256/src/main.nr:29:18",
+  "code": "unsafe { utils::unsafe_get_asn1_element_length(signed_attributes) };",
+  "verdict": "False positive (the code of reg_dg_sha1's entry above, checked again for the circuits of two hashes on 29 Nov 2026). The length is not established here: comm_2, a public input, commits to the signed attributes together with this length as reg_sod_* signed them, and commit_to_leaf asserts that commitment.",
+  "circuits": [
+   "reg_dg_sha384_sa_sha256"
+  ]
+ },
+ {
+  "diagnostic": "bug: Brillig function call isn't properly covered by a manual constraint",
+  "at": "bin/reg_dg_sha384_sa_sha512/src/main.nr:29:18",
+  "code": "unsafe { utils::unsafe_get_asn1_element_length(signed_attributes) };",
+  "verdict": "False positive (the code of reg_dg_sha1's entry above, checked again for the circuits of two hashes on 29 Nov 2026). The length is not established here: comm_2, a public input, commits to the signed attributes together with this length as reg_sod_* signed them, and commit_to_leaf asserts that commitment.",
+  "circuits": [
+   "reg_dg_sha384_sa_sha512"
+  ]
+ },
+ {
+  "diagnostic": "bug: Brillig function call isn't properly covered by a manual constraint",
   "at": "bin/reg_dg_sha512/src/main.nr:28:18",
   "code": "unsafe { utils::unsafe_get_asn1_element_length(signed_attributes) };",
   "verdict": "False positive (circuit review of 29 Nov 2026). The length is not established here: comm_2, a public input, commits to the signed attributes together with this length as reg_sod_* signed them, and commit_to_leaf asserts that commitment.",
   "circuits": [
    "reg_dg_sha512"
+  ]
+ },
+ {
+  "diagnostic": "bug: Brillig function call isn't properly covered by a manual constraint",
+  "at": "bin/reg_dg_sha512_sa_sha1/src/main.nr:29:18",
+  "code": "unsafe { utils::unsafe_get_asn1_element_length(signed_attributes) };",
+  "verdict": "False positive (the code of reg_dg_sha1's entry above, checked again for the circuits of two hashes on 29 Nov 2026). The length is not established here: comm_2, a public input, commits to the signed attributes together with this length as reg_sod_* signed them, and commit_to_leaf asserts that commitment.",
+  "circuits": [
+   "reg_dg_sha512_sa_sha1"
+  ]
+ },
+ {
+  "diagnostic": "bug: Brillig function call isn't properly covered by a manual constraint",
+  "at": "bin/reg_dg_sha512_sa_sha256/src/main.nr:29:18",
+  "code": "unsafe { utils::unsafe_get_asn1_element_length(signed_attributes) };",
+  "verdict": "False positive (the code of reg_dg_sha1's entry above, checked again for the circuits of two hashes on 29 Nov 2026). The length is not established here: comm_2, a public input, commits to the signed attributes together with this length as reg_sod_* signed them, and commit_to_leaf asserts that commitment.",
+  "circuits": [
+   "reg_dg_sha512_sa_sha256"
+  ]
+ },
+ {
+  "diagnostic": "bug: Brillig function call isn't properly covered by a manual constraint",
+  "at": "bin/reg_dg_sha512_sa_sha384/src/main.nr:29:18",
+  "code": "unsafe { utils::unsafe_get_asn1_element_length(signed_attributes) };",
+  "verdict": "False positive (the code of reg_dg_sha1's entry above, checked again for the circuits of two hashes on 29 Nov 2026). The length is not established here: comm_2, a public input, commits to the signed attributes together with this length as reg_sod_* signed them, and commit_to_leaf asserts that commitment.",
+  "circuits": [
+   "reg_dg_sha512_sa_sha384"
   ]
  },
  {
@@ -67,6 +175,12 @@
   "verdict": "False positive (circuit review of 29 Nov 2026). The slices are asserted to add up to the input, and each one indexes a table of 1024 entries, which bounds it to 10 bits.",
   "circuits": [
    "reg_dg_sha1",
+   "reg_dg_sha1_sa_sha256",
+   "reg_dg_sha1_sa_sha384",
+   "reg_dg_sha1_sa_sha512",
+   "reg_dg_sha256_sa_sha1",
+   "reg_dg_sha384_sa_sha1",
+   "reg_dg_sha512_sa_sha1",
    "reg_dsc_rsa4096_e3_sha1",
    "reg_dsc_rsa4096_sha1",
    "reg_sod_rsa2048_sha1",
@@ -82,6 +196,12 @@
   "verdict": "False positive (circuit review of 29 Nov 2026). The slices are asserted to add up to the input, and each one indexes a table of 1024 entries, which bounds it to 10 bits.",
   "circuits": [
    "reg_dg_sha1",
+   "reg_dg_sha1_sa_sha256",
+   "reg_dg_sha1_sa_sha384",
+   "reg_dg_sha1_sa_sha512",
+   "reg_dg_sha256_sa_sha1",
+   "reg_dg_sha384_sa_sha1",
+   "reg_dg_sha512_sa_sha1",
    "reg_dsc_rsa4096_e3_sha1",
    "reg_dsc_rsa4096_sha1",
    "reg_sod_rsa2048_sha1",
@@ -97,6 +217,12 @@
   "verdict": "False positive (circuit review of 29 Nov 2026). The slices are asserted to add up to the input, and each one indexes a table of 1024 entries, which bounds it to 10 bits.",
   "circuits": [
    "reg_dg_sha1",
+   "reg_dg_sha1_sa_sha256",
+   "reg_dg_sha1_sa_sha384",
+   "reg_dg_sha1_sa_sha512",
+   "reg_dg_sha256_sa_sha1",
+   "reg_dg_sha384_sa_sha1",
+   "reg_dg_sha512_sa_sha1",
    "reg_dsc_rsa4096_e3_sha1",
    "reg_dsc_rsa4096_sha1",
    "reg_sod_rsa2048_sha1",
@@ -112,6 +238,12 @@
   "verdict": "False positive (circuit review of 29 Nov 2026). The slices are asserted to add up to the input, and each one indexes a table of 1024 entries, which bounds it to 10 bits.",
   "circuits": [
    "reg_dg_sha1",
+   "reg_dg_sha1_sa_sha256",
+   "reg_dg_sha1_sa_sha384",
+   "reg_dg_sha1_sa_sha512",
+   "reg_dg_sha256_sa_sha1",
+   "reg_dg_sha384_sa_sha1",
+   "reg_dg_sha512_sa_sha1",
    "reg_dsc_rsa4096_e3_sha1",
    "reg_dsc_rsa4096_sha1",
    "reg_sod_rsa2048_sha1",
@@ -127,6 +259,12 @@
   "verdict": "False positive (circuit review of 29 Nov 2026). The four chunks are asserted to add up to the input, and each one indexes a table of 256 entries, which bounds it to 8 bits.",
   "circuits": [
    "reg_dg_sha1",
+   "reg_dg_sha1_sa_sha256",
+   "reg_dg_sha1_sa_sha384",
+   "reg_dg_sha1_sa_sha512",
+   "reg_dg_sha256_sa_sha1",
+   "reg_dg_sha384_sa_sha1",
+   "reg_dg_sha512_sa_sha1",
    "reg_dsc_rsa4096_e3_sha1",
    "reg_dsc_rsa4096_sha1",
    "reg_sod_rsa2048_sha1",
@@ -139,8 +277,18 @@
   "code": "let s: [u32; 12] = unsafe { __decompose_witness(w) };",
   "verdict": "False positive (checked for the variants task, 29 Nov 2026). The twelve slices (1, 5, 1, 1, 8, 3, 8, 8, 8, 9, 9, 3 bits) are asserted to add up to the input with the matching weights, and each one indexes a table of exactly 2^bits entries.",
   "circuits": [
+   "reg_dg_sha1_sa_sha384",
+   "reg_dg_sha1_sa_sha512",
+   "reg_dg_sha256_sa_sha384",
+   "reg_dg_sha256_sa_sha512",
    "reg_dg_sha384",
+   "reg_dg_sha384_sa_sha1",
+   "reg_dg_sha384_sa_sha256",
+   "reg_dg_sha384_sa_sha512",
    "reg_dg_sha512",
+   "reg_dg_sha512_sa_sha1",
+   "reg_dg_sha512_sa_sha256",
+   "reg_dg_sha512_sa_sha384",
    "reg_dsc_brainpoolp384r1_sha384",
    "reg_dsc_brainpoolp512r1_sha512",
    "reg_dsc_p384_sha384",
@@ -157,8 +305,18 @@
   "code": "let s = unsafe { __decompose_e(e) };",
   "verdict": "False positive (checked for the variants task, 29 Nov 2026). The nine slices (8, 6, 4, 6, 8, 9, 7, 8, 8 bits) are asserted to add up to the input with the matching weights, and each one indexes a table of exactly 2^bits entries.",
   "circuits": [
+   "reg_dg_sha1_sa_sha384",
+   "reg_dg_sha1_sa_sha512",
+   "reg_dg_sha256_sa_sha384",
+   "reg_dg_sha256_sa_sha512",
    "reg_dg_sha384",
+   "reg_dg_sha384_sa_sha1",
+   "reg_dg_sha384_sa_sha256",
+   "reg_dg_sha384_sa_sha512",
    "reg_dg_sha512",
+   "reg_dg_sha512_sa_sha1",
+   "reg_dg_sha512_sa_sha256",
+   "reg_dg_sha512_sa_sha384",
    "reg_dsc_brainpoolp384r1_sha384",
    "reg_dsc_brainpoolp512r1_sha512",
    "reg_dsc_p384_sha384",
@@ -175,8 +333,18 @@
   "code": "let s = unsafe { __decompose_a(a) };",
   "verdict": "False positive (checked for the variants task, 29 Nov 2026). The nine slices (8, 8, 8, 4, 6, 5, 9, 8, 8 bits) are asserted to add up to the input with the matching weights, and each one indexes a table of exactly 2^bits entries.",
   "circuits": [
+   "reg_dg_sha1_sa_sha384",
+   "reg_dg_sha1_sa_sha512",
+   "reg_dg_sha256_sa_sha384",
+   "reg_dg_sha256_sa_sha512",
    "reg_dg_sha384",
+   "reg_dg_sha384_sa_sha1",
+   "reg_dg_sha384_sa_sha256",
+   "reg_dg_sha384_sa_sha512",
    "reg_dg_sha512",
+   "reg_dg_sha512_sa_sha1",
+   "reg_dg_sha512_sa_sha256",
+   "reg_dg_sha512_sa_sha384",
    "reg_dsc_brainpoolp384r1_sha384",
    "reg_dsc_brainpoolp512r1_sha512",
    "reg_dsc_p384_sha384",
@@ -193,8 +361,18 @@
   "code": "let slices = unsafe { __split_into_base4_5bit_slices(encoded) };",
   "verdict": "False positive (checked for the variants task, 29 Nov 2026). The slices are asserted to add up to the input, and each one indexes a table of 1024 entries, which bounds it to 10 bits. Thirteen such slices are 130 bits, less than the field, so the sum cannot wrap.",
   "circuits": [
+   "reg_dg_sha1_sa_sha384",
+   "reg_dg_sha1_sa_sha512",
+   "reg_dg_sha256_sa_sha384",
+   "reg_dg_sha256_sa_sha512",
    "reg_dg_sha384",
+   "reg_dg_sha384_sa_sha1",
+   "reg_dg_sha384_sa_sha256",
+   "reg_dg_sha384_sa_sha512",
    "reg_dg_sha512",
+   "reg_dg_sha512_sa_sha1",
+   "reg_dg_sha512_sa_sha256",
+   "reg_dg_sha512_sa_sha384",
    "reg_dsc_brainpoolp384r1_sha384",
    "reg_dsc_brainpoolp512r1_sha512",
    "reg_dsc_p384_sha384",
@@ -211,8 +389,18 @@
   "code": "let lhs_slices = unsafe { __split_into_base4_5bit_slices(two_e_plus_g) };",
   "verdict": "False positive (checked for the variants task, 29 Nov 2026). The slices are asserted to add up to the input, and each one indexes a table of 1024 entries, which bounds it to 10 bits. Thirteen such slices are 130 bits, less than the field, so the sum cannot wrap.",
   "circuits": [
+   "reg_dg_sha1_sa_sha384",
+   "reg_dg_sha1_sa_sha512",
+   "reg_dg_sha256_sa_sha384",
+   "reg_dg_sha256_sa_sha512",
    "reg_dg_sha384",
+   "reg_dg_sha384_sa_sha1",
+   "reg_dg_sha384_sa_sha256",
+   "reg_dg_sha384_sa_sha512",
    "reg_dg_sha512",
+   "reg_dg_sha512_sa_sha1",
+   "reg_dg_sha512_sa_sha256",
+   "reg_dg_sha512_sa_sha384",
    "reg_dsc_brainpoolp384r1_sha384",
    "reg_dsc_brainpoolp512r1_sha512",
    "reg_dsc_p384_sha384",
@@ -229,8 +417,18 @@
   "code": "let rhs_slices = unsafe { __split_into_base4_5bit_slices(e_plus_f) };",
   "verdict": "False positive (checked for the variants task, 29 Nov 2026). The slices are asserted to add up to the input, and each one indexes a table of 1024 entries, which bounds it to 10 bits. Thirteen such slices are 130 bits, less than the field, so the sum cannot wrap.",
   "circuits": [
+   "reg_dg_sha1_sa_sha384",
+   "reg_dg_sha1_sa_sha512",
+   "reg_dg_sha256_sa_sha384",
+   "reg_dg_sha256_sa_sha512",
    "reg_dg_sha384",
+   "reg_dg_sha384_sa_sha1",
+   "reg_dg_sha384_sa_sha256",
+   "reg_dg_sha384_sa_sha512",
    "reg_dg_sha512",
+   "reg_dg_sha512_sa_sha1",
+   "reg_dg_sha512_sa_sha256",
+   "reg_dg_sha512_sa_sha384",
    "reg_dsc_brainpoolp384r1_sha384",
    "reg_dsc_brainpoolp512r1_sha512",
    "reg_dsc_p384_sha384",
@@ -247,8 +445,18 @@
   "code": "let slices = unsafe { __split_into_base4_5bit_slices(encoded) };",
   "verdict": "False positive (checked for the variants task, 29 Nov 2026). The slices are asserted to add up to the input, and each one indexes a table of 1024 entries, which bounds it to 10 bits. Thirteen such slices are 130 bits, less than the field, so the sum cannot wrap.",
   "circuits": [
+   "reg_dg_sha1_sa_sha384",
+   "reg_dg_sha1_sa_sha512",
+   "reg_dg_sha256_sa_sha384",
+   "reg_dg_sha256_sa_sha512",
    "reg_dg_sha384",
+   "reg_dg_sha384_sa_sha1",
+   "reg_dg_sha384_sa_sha256",
+   "reg_dg_sha384_sa_sha512",
    "reg_dg_sha512",
+   "reg_dg_sha512_sa_sha1",
+   "reg_dg_sha512_sa_sha256",
+   "reg_dg_sha512_sa_sha384",
    "reg_dsc_brainpoolp384r1_sha384",
    "reg_dsc_brainpoolp512r1_sha512",
    "reg_dsc_p384_sha384",
@@ -266,7 +474,13 @@
   "verdict": "False positive (checked for the variants task, 29 Nov 2026). The u64 is asserted equal to the input as a field element, and the input is bounded to 64 bits.",
   "circuits": [
    "reg_dg_sha384",
-   "reg_dg_sha512"
+   "reg_dg_sha384_sa_sha1",
+   "reg_dg_sha384_sa_sha256",
+   "reg_dg_sha384_sa_sha512",
+   "reg_dg_sha512",
+   "reg_dg_sha512_sa_sha1",
+   "reg_dg_sha512_sa_sha256",
+   "reg_dg_sha512_sa_sha384"
   ]
  },
  {

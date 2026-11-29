@@ -13,8 +13,9 @@ from synthetic_passport import circuit_inputs
 VARIANTS = sorted(set(PROFILES) - set(FIXTURE_PROFILES))
 
 # Proven end to end, one document per family: PSS; SHA-1 throughout; a CSCA with exponent 3; brainpool with
-# explicit curve parameters; a 521-bit curve with SHA-512.
-PROVEN = ["rsa_pss", "rsa_sha1", "rsa3072_e3_pss", "brainpool_aa", "p521"]
+# explicit curve parameters; a 521-bit curve with SHA-512; SHA-1 data groups under a SHA-256 SOD, the document that a
+# phone once refused.
+PROVEN = ["rsa_pss", "rsa_sha1", "rsa3072_e3_pss", "brainpool_aa", "p521", "dg_sha1_sa_sha256"]
 
 
 @functools.lru_cache(maxsize=None)
@@ -132,3 +133,59 @@ def test_the_circuit_of_another_hash_refuses_the_document(profile):
     assert circuit_id != "reg_dg_sha256"
     with pytest.raises(noir.CircuitRejected):
         noir.execute("reg_dg_sha256", inputs)
+
+
+# Documents that hash their data groups and their signed attributes differently
+
+SIGNED_ATTRIBUTES = "The signed attributes do not sign this eContent"
+OTHER_ALGORITHM = "The data groups are hashed with another algorithm"
+OTHER_OID = "Malformed hash algorithm"  # the OID has another length: SHA-1 against the three others
+
+
+def reg_dg_circuits():
+    return [circuit_id for circuit_id in noir.circuit_ids() if circuit_id.startswith("reg_dg_")]
+
+
+def test_a_circuit_exists_for_every_pair_of_hashes():
+    hashes = ["sha1", "sha256", "sha384", "sha512"]
+    same = ["reg_dg_" + name for name in hashes]
+    pairs = [(data_group, e_content) for data_group in hashes for e_content in hashes if data_group != e_content]
+    different = ["reg_dg_%s_sa_%s" % pair for pair in pairs]
+    assert reg_dg_circuits() == sorted(same + different)
+
+
+def test_only_the_circuit_of_both_hashes_takes_a_document_with_two():
+    # SHA-1 data groups under a SHA-256 SOD: no other circuit registers it, not even the one of either hash
+    mixed = "dg_sha1_sa_sha256"
+    dg_id, inputs = registration(mixed)[2]
+    assert dg_id == "reg_dg_sha1_sa_sha256"
+    assert noir.execute(dg_id, inputs) == [registry(mixed).leaf(mixed)]
+    for circuit_id in set(reg_dg_circuits()) - {dg_id}:
+        with pytest.raises(noir.CircuitRejected, match="|".join([SIGNED_ATTRIBUTES, OTHER_ALGORITHM, OTHER_OID])):
+            noir.execute(circuit_id, inputs)
+
+
+@pytest.mark.parametrize(
+    "profile, circuit_id, refusal",
+    [
+        # the eContent is digested with a hash that is not the SignerInfo's
+        ("dg_sha1_sa_sha256", "reg_dg_sha1", SIGNED_ATTRIBUTES),
+        ("dg_sha1_sa_sha256", "reg_dg_sha1_sa_sha512", SIGNED_ATTRIBUTES),
+        ("dg_sha1_sa_sha256", "reg_dg_sha256_sa_sha1", SIGNED_ATTRIBUTES),  # the two hashes swapped
+        ("dg_sha256_sa_sha1", "reg_dg_sha256", SIGNED_ATTRIBUTES),
+        # the eContent is digested right, and the OID of the data groups is not the one of the LDS Security Object
+        ("dg_sha1_sa_sha256", "reg_dg_sha256", OTHER_OID),
+        ("dg_sha256_sa_sha1", "reg_dg_sha1", OTHER_OID),
+        ("dg_sha256_sa_sha1", "reg_dg_sha384_sa_sha1", OTHER_ALGORITHM),
+        ("dg_sha256_sa_sha1", "reg_dg_sha512_sa_sha1", OTHER_ALGORITHM),
+        # a circuit of two hashes against a document with one
+        ("rsa_sha1", "reg_dg_sha1_sa_sha256", SIGNED_ATTRIBUTES),
+        ("rsa_sha1", "reg_dg_sha256_sa_sha1", OTHER_OID),
+        ("p384", "reg_dg_sha384_sa_sha512", SIGNED_ATTRIBUTES),
+        ("p384", "reg_dg_sha512_sa_sha384", OTHER_ALGORITHM),
+    ],
+)
+def test_a_circuit_of_other_hashes_names_what_differs(profile, circuit_id, refusal):
+    _, inputs = registration(profile)[2]
+    with pytest.raises(noir.CircuitRejected, match=refusal):
+        noir.execute(circuit_id, inputs)

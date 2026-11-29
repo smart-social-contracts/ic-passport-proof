@@ -1,0 +1,13 @@
+[package]
+name = "reg_dg_sha384_sa_sha1"
+type = "bin"
+authors = ["ic-passport-proof contributors"]
+compiler_version = ">=1.0.0"
+
+[dependencies]
+data_check_integrity = { path = "../../vendor/zkpassport/lib/data-check/integrity" }
+ipp = { path = "../../lib/ipp" }
+registration = { path = "../../lib/registration" }
+sha1 = { tag = "v0.11", git = "https://github.com/zac-williamson/sha1" }
+sha512 = { tag = "v0.2.0", git = "https://github.com/zkpassport/sha512" }
+utils = { path = "../../vendor/zkpassport/lib/utils" }

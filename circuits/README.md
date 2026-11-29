@@ -7,27 +7,33 @@ Noir circuits for [protocol v1](../docs/design/protocol.md), proven with Barrete
 |---|---|
 | `reg_dsc_<key>_<hash>` | A CSCA under the trust-anchor root signed the DSC certificate, with `<key>` and `<hash>` |
 | `reg_sod_<key>_<hash>` | That DSC signed the document's signed attributes; derives the private nullifier |
-| `reg_dg_<hash>` | DG1 and DG15 are the files the SOD lists (or it lists no DG15); outputs the document leaf |
+| `reg_dg_<hash>` | DG1 and DG15 are the files the SOD lists (or it lists no DG15); outputs the document leaf. The data groups and the eContent are hashed with `<hash>` |
+| `reg_dg_<data groups>_sa_<eContent>` | The same for a SOD whose data groups use another hash than the SignerInfo's digest of the eContent |
 | `request_noaa` | A leaf of the document tree answers the query; `chip_auth` is `none_unsupported` or `aa_skipped` |
 | `request_aa_rsa` | The same, and the chip signed this request's challenge: `chip_auth` is `aa_fresh`. RSA-1024, 1536 or 2048, e = 3 or 65537, SHA-1 or SHA-256 |
 | `request_aa_ecdsa_<curve>` | The same for a chip with an ECDSA key on `p256` or `brainpoolp256r1`, SHA-1 or SHA-256 |
 
 Registration takes one `reg_dsc_*`, one `reg_sod_*` and one `reg_dg_*` proof, chained by the commitments `comm_1`
 and `comm_2`. There is one circuit per algorithm that real documents use
-([coverage](../docs/phase0/coverage.md)), 36 in all:
+([coverage](../docs/phase0/coverage.md)), 48 in all:
 
 | Step | `<key>`: `<hash>` |
 |---|---|
 | `reg_dsc` | `rsa3072`: sha256 · `rsa3072_pss`: sha256 · `rsa3072_e3_pss`: sha256 · `rsa4096`: sha1, sha256 · `rsa4096_pss`: sha256 · `rsa4096_e3`: sha1 · `rsa4096_e3_pss`: sha256 · `p256`: sha256 · `p384`: sha256, sha384 · `p521`: sha512 · `brainpoolp256r1`: sha256 · `brainpoolp384r1`: sha384 · `brainpoolp512r1`: sha512 |
 | `reg_sod` | `rsa2048`: sha1, sha256 · `rsa2048_pss`: sha256 · `rsa3072`: sha256 · `rsa3072_pss`: sha256 · `rsa4096`: sha256 · `rsa4096_pss`: sha256 · `p256`: sha256 · `p384`: sha384 · `p521`: sha512 · `brainpoolp256r1`: sha256 · `brainpoolp384r1`: sha384 · `brainpoolp512r1`: sha512 |
-| `reg_dg` | sha1, sha256, sha384, sha512 |
+| `reg_dg` | one hash: sha1, sha256, sha384, sha512 · two hashes (`<data groups>_sa_<eContent>`): each of the 12 pairs of different ones |
 
 - `rsa<bits>` signs with PKCS#1 v1.5 and `rsa<bits>_pss` with RSASSA-PSS (MGF1 with the same hash, a salt of up
   to 64 bytes). The trust-anchor leaf does not hold a CSCA's public exponent, so a `reg_dsc_rsa*` circuit computes
   with one: 65537, or 3 where the key says `_e3` (China and Korea with PSS, the Holy See with SHA-1). A
   `reg_sod_rsa*` circuit reads the exponent from the DSC certificate; Ireland's is 3.
 - An ECDSA key may name its curve or spell it out; the circuits read neither and verify on their own curve.
-- One hash serves the data groups and the eContent in `reg_dg_<hash>`.
+- `reg_dg_<hash>` hashes the data groups and the eContent with one hash. A SOD may name one hash for its data groups
+  (the LDS Security Object's `hashAlgorithm`) and digest the eContent with another (the SignerInfo's
+  `digestAlgorithm`, which the signed attributes hold): SHA-1 data groups under SHA-256, for example. Each of the 12
+  pairs has `reg_dg_<data groups>_sa_<eContent>`, `sa` standing for the signed attributes, as in ZKPassport's
+  `data_check_integrity_sa_<x>_dg_<y>`. The circuit reads the LDS Security Object for the OID of the first hash only,
+  and looks for the digest under the second in the signed attributes. A circuit refuses a document of any other pair.
 - The DSC certificate (TBS) may be up to 1200 bytes, the eContent 700, the signed attributes 256 and DG15 640.
 - Four circuits have more than 2^19 gates and need a 2^20 SRS: `reg_dsc` and `reg_sod` for `p521` and
   `brainpoolp512r1`. Every other one fits 2^19.

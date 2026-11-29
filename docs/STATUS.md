@@ -13,10 +13,11 @@ mainnet, the name).
 [document coverage](phase0/coverage.md), [chip authentication](phase0/aa-ca.md), [app stack](phase0/app-stack.md).
 
 **Phase 1: canisters and circuits.**
-- **Circuits:** 36 Noir circuits ([circuits/](../circuits/README.md), [PUBLIC_INPUTS](../circuits/PUBLIC_INPUTS.md),
+- **Circuits:** 48 Noir circuits ([circuits/](../circuits/README.md), [PUBLIC_INPUTS](../circuits/PUBLIC_INPUTS.md),
   [BENCHMARKS](../circuits/BENCHMARKS.md)):
-  - registration: 15 CSCA→DSC, 13 DSC→SOD, 4 data-group hash circuits, covering RSA 2048–4096 (PKCS#1 v1.5, PSS,
-    e = 65537 and 3), NIST P-256/384/521, brainpool P-256/384/512, and SHA-1/256/384/512;
+  - registration: 15 CSCA→DSC, 13 DSC→SOD, 16 data-group hash circuits (one for every pair of hashes of the data
+    groups and of the eContent), covering RSA 2048–4096 (PKCS#1 v1.5, PSS, e = 65537 and 3), NIST P-256/384/521,
+    brainpool P-256/384/512, and SHA-1/256/384/512;
   - requests: without AA, with RSA AA (1024–2048 bits), and with ECDSA AA (P-256, brainpoolP256r1).
 - **Proving cost:** requests take 0.7 s without AA and about 2.3–3.8 s with RSA AA on a laptop. Registration takes
   9–15 s on a CI runner. The largest circuit needs 2^20 gates and about 1 GB of RAM.
@@ -40,12 +41,13 @@ mainnet, the name).
   The MRZ comes from the camera (Tesseract built from source) or manual entry.
 - **IC client:** our own, with certified calls and a BLS check.
 - **Proof flow:** a plain-words consent screen; circuit selection from the document's algorithms, with a named
-  refusal when none fits; witness inputs for all 36 circuits, equal byte for byte to the Python reference for 18
+  refusal when none fits; witness inputs for all 48 circuits, equal byte for byte to the Python reference for 30
   synthetic profiles; an optional, Keystore-encrypted opening store.
 - **Prover:** built from source with the NDK, and reproducible ([app/prover-native](../app/prover-native/README.md)).
 - **Policy tests** enforce R2 (hosts), R3 (no Google), R7 (permissions) and R12 (only native libraries we built).
 - **Size:** the APK is 156.8 MiB: the 2^20 SRS 64.0 MiB, 36 circuits 53.4 MiB (compressed), the prover 18.8 MiB, MRZ
-  OCR 17.9 MiB, the rest 2.8 MiB ([RELEASING](RELEASING.md)).
+  OCR 17.9 MiB, the rest 2.8 MiB ([RELEASING](RELEASING.md)). That is the draft release below, before the 12
+  circuits for data groups and eContent under two hashes: they add 30.9 MiB of programs, about 21 MiB compressed.
 
 **Phase 3: the reproducible pipeline** ([REBUILDING](REBUILDING.md), [RELEASING](RELEASING.md)).
 - A Debian build container pinned by digest, with every toolchain pinned by sha256.
