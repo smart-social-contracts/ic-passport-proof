@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildDeepLink, parseDeepLink } from "../../src/link.js";
+import { buildDeepLink, canisterText, parseDeepLink } from "../../src/link.js";
 import { REGISTRY } from "../helpers.js";
 
 test("a link has the form of protocol section 9", () => {
@@ -23,6 +23,17 @@ test("a canister id that is not one is refused", () => {
   for (const id of ["", "nonsense", "RYJL3-TYAAA-AAAAA-AAABA-CAI", "ryjl3-tyaaa-aaaaa-aaaba-caj"]) {
     assert.throws(() => buildDeepLink(id, 1n), Error, id);
   }
+});
+
+// Principal.fromText also reads {"__principal__": "<id>"}; a link or a configuration has no business with that.
+const JSON_FORM = `{"__principal__":"${REGISTRY}"}`;
+
+test("a canister id in the JSON form of Principal.fromText is refused, in a link and when building one", () => {
+  assert.throws(() => buildDeepLink(JSON_FORM, 1n), RangeError);
+  assert.equal(parseDeepLink(`ipp://request?c=${JSON_FORM}&r=1`), undefined);
+  assert.equal(parseDeepLink(`ipp://request?c=${encodeURIComponent(JSON_FORM)}&r=1`), undefined);
+  assert.throws(() => canisterText(JSON_FORM), RangeError);
+  assert.equal(canisterText(REGISTRY), REGISTRY);
 });
 
 // The phone's own cases (app/core/.../protocol/ProtocolTest.kt): the same links are valid, the same are not.

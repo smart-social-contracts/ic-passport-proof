@@ -3,13 +3,14 @@
 //
 //   <script type="module" src="/passport-proof-request.js"></script>
 //   <passport-proof-request link="ipp://request?c=<registry>&r=<id>" expires-at="2026-11-29T12:00:00Z"
-//                           status-url="/api/passport-status?r=<id>"></passport-proof-request>
+//                           status-url="/api/passport-status"></passport-proof-request>
 //
 // Attributes and properties (the property names are camelCase):
 //   link        the request link, ipp://request?c=<registry canister id>&r=<request id>
 //   expires-at  when the request closes: epoch milliseconds or an ISO 8601 date. Shows a countdown.
 //   status      waiting (default), verified, failed or expired. Set it yourself, or let a status source do it.
 //   status-url  a URL your own backend serves: GET it, it answers JSON {"status": "...", "message": "optional text"}.
+//               The backend finds the request from the signed-in user, not from an id in this URL (INTEGRATING.md).
 //   source      instead of a URL, an async function ({signal}) => "verified" or {status, message}.
 //   poll-ms     how often to ask the source, default 3000.
 //   theme       light or dark; by default it follows the page's colour scheme.

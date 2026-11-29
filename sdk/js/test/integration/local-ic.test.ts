@@ -53,6 +53,10 @@ test("a request is created, read back, left open, and refused as 'not verified' 
   assert.equal(info.binding.length, 32);
   assert.equal(info.aaChallenge.length, 8);
 
+  const { link, expiresAtNs, ...held } = issued;
+  assert.deepEqual(await client.expectedRequest(issued.requestId), held, "what the registry holds is what was asked");
+  assert.ok(Math.abs(Number(expiresAtNs / 1_000_000n) - Date.now() - 120_000) < 10_000, "the expiry is two minutes from the network's now");
+
   const result = await client.result(issued.requestId);
   assert.deepEqual(result, { requestId: issued.requestId, status: "Open", environment: "test" });
 
@@ -69,6 +73,7 @@ test("only the requester reads the result; anyone reads what the phone reads", {
   const issued = await client.createRequest({ scope: "sdk-integration-privacy", expiresInSeconds: 60 });
   const stranger = newClient(generateIdentity());
   assert.equal(await stranger.result(issued.requestId), undefined);
+  assert.equal(await stranger.expectedRequest(issued.requestId), undefined, "not the stranger's request");
   assert.equal((await stranger.requestInfo(issued.requestId))?.requester, client.requester);
 });
 

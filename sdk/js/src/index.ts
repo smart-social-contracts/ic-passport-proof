@@ -1,7 +1,7 @@
 export { RegistryClient, RegistryRefused, MAINNET_HOST } from "./client.js";
 export type { ClientOptions, IssuedRequest, NewRequest, WaitOptions } from "./client.js";
-export { checkResult, MemoryNullifierStore } from "./check.js";
-export type { AcceptedFacts, ExpectedRequest, NullifierStore, Rejection, ResultPolicy, Verdict } from "./check.js";
+export { checkResult, isTakeover, MemoryNullifierStore } from "./check.js";
+export type { AcceptedFacts, CountedIn, ExpectedRequest, NullifierStore, Rejection, ResultPolicy, Verdict } from "./check.js";
 export { buildDeepLink, parseDeepLink } from "./link.js";
 export type { RequestRef } from "./link.js";
 export { qrSvg } from "./qr.js";

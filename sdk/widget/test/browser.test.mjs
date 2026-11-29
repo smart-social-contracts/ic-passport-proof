@@ -61,7 +61,7 @@ test("the widget in headless Chrome", { skip: chrome === undefined ? "no Chrome 
     assert.ok(match && match[1] !== "running", `the page gave no results: ${stdout.slice(0, 1500)} ${stderr.slice(-1500)}`);
     const results = JSON.parse(match[1].replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&"));
     assert.deepEqual(results.failed, []);
-    assert.ok(results.passed.length >= 15, `only ${results.passed.length} widget tests ran`);
+    assert.ok(results.passed.length >= 17, `only ${results.passed.length} widget tests ran`);
   } finally {
     server.close();
     rmSync(profile, { recursive: true, force: true });

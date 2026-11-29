@@ -15,7 +15,8 @@ import {
   type RawRequestResult,
   type RawStatus,
 } from "./candid.js";
-import { buildDeepLink } from "./link.js";
+import type { ExpectedRequest } from "./check.js";
+import { buildDeepLink, canisterText } from "./link.js";
 import { checkScope, MAX_EXPIRY_SECONDS, queryToMask } from "./query.js";
 import type { Query, RegistryStatus, RequestInfo, RequestResult } from "./types.js";
 
@@ -83,10 +84,11 @@ export class RegistryClient {
   private readonly canister: Principal;
   private readonly agent: HttpAgent;
   private readonly identity: Identity;
+  private timeSynced?: Promise<void>;
 
   constructor(options: ClientOptions) {
-    this.canister = Principal.fromText(options.registry);
-    this.registry = this.canister.toText();
+    this.registry = canisterText(options.registry);
+    this.canister = Principal.fromText(this.registry);
     this.identity = options.identity;
     if (options.identity.getPrincipal().isAnonymous()) throw new Error("a requester needs an identity of its own, not the anonymous one");
     const rootKey = typeof options.rootKey === "string" ? fromHex(options.rootKey) : options.rootKey;
@@ -111,7 +113,9 @@ export class RegistryClient {
       throw new RangeError(`expiresInSeconds must be more than 0 and at most ${MAX_EXPIRY_SECONDS}`);
     }
     const { mask, minAge } = queryToMask(query);
-    const expiresAtNs = BigInt(Date.now()) * 1_000_000n + BigInt(Math.round(expiresInSeconds * 1000)) * 1_000_000n;
+    await this.syncTime();
+    const networkNowMs = Date.now() + this.agent.getTimeDiffMsecs(); // the registry judges the expiry by the network's clock
+    const expiresAtNs = BigInt(networkNowMs) * 1_000_000n + BigInt(Math.round(expiresInSeconds * 1000)) * 1_000_000n;
     const spec = { scope, mask, min_age: minAge, expires_at_ns: expiresAtNs };
     const answer = (await this.call("create_request", [RequestSpecIdl], [spec], CreateRequestResultIdl)) as { Ok?: bigint; Err?: string };
     if (answer.Err !== undefined || answer.Ok === undefined) throw new RegistryRefused(answer.Err ?? "no request id");
@@ -122,6 +126,17 @@ export class RegistryClient {
   async requestInfo(requestId: bigint): Promise<RequestInfo | undefined> {
     const answer = (await this.call("request_info", [IDL.Nat64], [requestId], IDL.Opt(RequestInfoIdl))) as [] | [RawRequestInfo];
     return answer.length ? toRequestInfo(answer[0]) : undefined;
+  }
+
+  /**
+   * What the registry holds about your request, in the form `checkResult` expects: use it when you keep no record of
+   * your requests, or to make sure that your record agrees with the registry's. Undefined if there is no such request
+   * or it was made by another requester.
+   */
+  async expectedRequest(requestId: bigint): Promise<ExpectedRequest | undefined> {
+    const info = await this.requestInfo(requestId);
+    if (info === undefined || info.requestId !== requestId || info.requester !== this.requester || info.registry !== this.registry) return undefined;
+    return { registry: info.registry, requestId, scope: info.scope, query: info.query };
   }
 
   /**
@@ -149,7 +164,25 @@ export class RegistryClient {
     }
   }
 
+  /**
+   * Learns the network's time from a certified read, once. The agent refuses certificates that are more than 5 minutes
+   * old by that time. If it has not learnt it when it meets one that looks old, it tries to learn it then, and when that
+   * gets it nothing (a node that serves old certificates and fails the reads) it tries again for ever. So learn it
+   * first, and fail with a plain error when it cannot be learnt.
+   */
+  private syncTime(): Promise<void> {
+    this.timeSynced ??= (async () => {
+      await this.agent.syncTime({ canisterId: this.canister });
+      if (!this.agent.hasSyncedTime()) throw new Error("the network gave no certified time: is the host a node of the network?");
+    })().catch((error: unknown) => {
+      this.timeSynced = undefined;
+      throw error;
+    });
+    return this.timeSynced;
+  }
+
   private async call(method: string, argTypes: IDL.Type[], args: unknown[], resultType: IDL.Type): Promise<unknown> {
+    await this.syncTime();
     const { reply } = await this.agent.update(this.canister, { methodName: method, arg: IDL.encode(argTypes, args) });
     if (reply === undefined) throw new Error(`the registry's ${method} sent no reply`);
     return IDL.decode([resultType], reply)[0];

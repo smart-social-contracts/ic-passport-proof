@@ -9,7 +9,7 @@ no build step, and it does not need the [SDK](../js): it takes a link and a plac
 <passport-proof-request
   link="ipp://request?c=ryjl3-tyaaa-aaaaa-aaaba-cai&r=4611686018427387904"
   expires-at="2026-11-29T12:00:00Z"
-  status-url="/passport/status?r=4611686018427387904"></passport-proof-request>
+  status-url="/passport/status"></passport-proof-request>
 ```
 
 Serve `passport-proof-request.js` and `qr.js` from one place (the first imports the second). `demo.html` shows all four
@@ -32,7 +32,9 @@ ends it asks once more before it says expired, so an answer that arrived at the 
 cannot be reached, the status stays and a note says so; the next question may get through. Removing the element stops it.
 
 The status is for the holder's eyes. What your app does with a verified proof (grant access, count the passport) is
-decided on your backend, from the registry's own answer ([INTEGRATING.md](../../docs/INTEGRATING.md)).
+decided on your backend, from the registry's own answer ([INTEGRATING.md](../../docs/INTEGRATING.md)). Your status URL
+should find the request from the signed-in user's session, not from an id in the URL or the query: the browser can send
+any id, and the check says "verified" for a request every time it is asked. A `message` is shown as text, never as markup.
 
 ## Events and style
 

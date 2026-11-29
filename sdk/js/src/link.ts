@@ -9,6 +9,15 @@ export interface RequestRef {
   requestId: bigint;
 }
 
+/**
+ * A canister id from its text form, canonical. `Principal.fromText` also reads a JSON object `{"__principal__": "..."}`,
+ * which no link or configuration has any business containing, so only the plain form is let through to it.
+ */
+export function canisterText(text: string): string {
+  if (!/^[a-z0-9-]+$/.test(text)) throw new RangeError("not a canister id");
+  return Principal.fromText(text).toText();
+}
+
 function toRequestId(value: bigint | number | string): bigint {
   const text = typeof value === "string" ? value : value.toString();
   if (!/^[0-9]{1,19}$/.test(text)) throw new RangeError("a request id is a whole number from 1 to 2^63 - 1");
@@ -19,8 +28,7 @@ function toRequestId(value: bigint | number | string): bigint {
 
 /** The link the holder's app opens (protocol section 9): `ipp://request?c=<registry>&r=<request id>`. */
 export function buildDeepLink(registry: string, requestId: bigint | number | string): string {
-  const canister = Principal.fromText(registry).toText();
-  return `ipp://request?c=${canister}&r=${toRequestId(requestId)}`;
+  return `ipp://request?c=${canisterText(registry)}&r=${toRequestId(requestId)}`;
 }
 
 /**
@@ -37,8 +45,7 @@ export function parseDeepLink(link: string): RequestRef | undefined {
     if (i >= 0) params.set(pair.slice(0, i), pair.slice(i + 1));
   }
   try {
-    const registry = Principal.fromText(params.get("c") ?? "").toText();
-    return { registry, requestId: toRequestId(params.get("r") ?? "") };
+    return { registry: canisterText(params.get("c") ?? ""), requestId: toRequestId(params.get("r") ?? "") };
   } catch {
     return undefined;
   }

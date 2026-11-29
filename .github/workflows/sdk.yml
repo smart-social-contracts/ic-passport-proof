@@ -10,6 +10,8 @@ on:
     paths:
       - "sdk/**"
       - "canisters/registry/registry.did"
+      - "app/core/**/DeepLink.kt" # the link tests copy the phone's cases
+      - "app/core/**/ProtocolTest.kt"
       - "docs/INTEGRATING.md"
       - ".github/workflows/sdk.yml"
 

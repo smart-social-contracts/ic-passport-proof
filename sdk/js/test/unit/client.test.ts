@@ -3,7 +3,8 @@ import { mock, test } from "node:test";
 import type { HttpAgent } from "@icp-sdk/core/agent";
 import { AnonymousIdentity } from "@icp-sdk/core/agent";
 import { IDL } from "@icp-sdk/core/candid";
-import { CreateRequestResultIdl, RequestResultIdl, RequestSpecIdl, StatusIdl } from "../../src/candid.js";
+import { Principal } from "@icp-sdk/core/principal";
+import { CreateRequestResultIdl, RequestInfoIdl, RequestResultIdl, RequestSpecIdl, StatusIdl } from "../../src/candid.js";
 import { RegistryClient, RegistryRefused } from "../../src/client.js";
 import { generateIdentity } from "../../src/identity.js";
 import type { RequestResult } from "../../src/types.js";
@@ -11,16 +12,21 @@ import { REGISTRY } from "../helpers.js";
 
 type UpdateFields = { methodName: string; arg: Uint8Array };
 
-/** A client whose calls never leave the process: `answer` gets each call and returns the reply the registry would. */
+/**
+ * A client whose calls never leave the process: `answer` gets each call and returns the reply the registry would, and the
+ * network's time is learnt without asking. (test/unit/certified-calls.test.ts has the client talk to a node.)
+ */
 function clientWith(answer: (call: UpdateFields) => Uint8Array) {
   const client = new RegistryClient({ registry: REGISTRY, identity: generateIdentity() });
   const calls: UpdateFields[] = [];
   const agent = (client as unknown as { agent: HttpAgent }).agent;
+  mock.method(agent, "syncTime", async () => {});
+  mock.method(agent, "hasSyncedTime", () => true);
   mock.method(agent, "update", async (_canister: unknown, fields: UpdateFields) => {
     calls.push(fields);
     return { reply: answer(fields) };
   });
-  return { client, calls };
+  return { client, calls, agent };
 }
 
 const NOW_MS = 1_700_000_000_000;
@@ -44,6 +50,24 @@ test("createRequest sends the query as a mask and an age, with the expiry from n
   });
 });
 
+test("createRequest counts the expiry from the network's clock, not the machine's", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: NOW_MS });
+  const { client, agent } = clientWith(() => IDL.encode([CreateRequestResultIdl], [{ Ok: 1n }]));
+  mock.method(agent, "getTimeDiffMsecs", () => 7000); // the machine's clock is 7 seconds behind
+  const request = await client.createRequest({ scope: "club", expiresInSeconds: 60 });
+  assert.equal(request.expiresAtNs, BigInt(NOW_MS + 7000 + 60_000) * 1_000_000n);
+});
+
+test("a network that gives no certified time is a plain error, and the next call asks again", async () => {
+  const { client, agent } = clientWith(() => IDL.encode([IDL.Opt(RequestResultIdl)], [[]]));
+  let synced = false;
+  mock.method(agent, "hasSyncedTime", () => synced);
+  await assert.rejects(client.result(1n), /certified time/);
+  await assert.rejects(client.createRequest({ scope: "club" }), /certified time/);
+  synced = true;
+  assert.equal(await client.result(1n), undefined);
+});
+
 test("createRequest expires after 15 minutes unless told otherwise", async (t) => {
   t.mock.timers.enable({ apis: ["Date"], now: NOW_MS });
   const { client } = clientWith(() => IDL.encode([CreateRequestResultIdl], [{ Ok: 1n }]));
@@ -65,6 +89,10 @@ test("createRequest refuses, before any call, what the registry would refuse", a
   await assert.rejects(client.createRequest({ scope: "club", expiresInSeconds: 86401 }), RangeError);
   await assert.rejects(client.createRequest({ scope: "club", expiresInSeconds: NaN }), RangeError);
   assert.equal(calls.length, 0);
+});
+
+test("a registry given in the JSON form of Principal.fromText is refused", () => {
+  assert.throws(() => new RegistryClient({ registry: `{"__principal__":"${REGISTRY}"}`, identity: generateIdentity() }), RangeError);
 });
 
 test("a client needs an identity of its own", () => {
@@ -137,4 +165,54 @@ test("waitForResult stops when it is aborted", async () => {
   setTimeout(() => controller.abort(new Error("stop")), 20);
   await assert.rejects(waiting, /stop/);
   await assert.rejects(client.waitForResult(5n, { signal: AbortSignal.abort(new Error("already")) }), /already/);
+});
+
+function infoReply(changes: Record<string, unknown>) {
+  const info = {
+    request_id: 5n,
+    registry: Principal.fromText(REGISTRY),
+    requester: Principal.fromText("aaaaa-aa"),
+    scope: "club",
+    scope_id: new Uint8Array(32),
+    mask: 1 | 2,
+    min_age: 18,
+    expires_at_ns: 2n,
+    created_at_ns: 1n,
+    nonce: new Uint8Array(32),
+    query_hash: new Uint8Array(32),
+    binding: new Uint8Array(32),
+    aa_challenge: new Uint8Array(8),
+    status: { Open: null },
+    attempts: 0,
+    max_attempts: 5,
+    environment: "production",
+    ...changes,
+  };
+  return IDL.encode([IDL.Opt(RequestInfoIdl)], [[info]]);
+}
+
+test("expectedRequest is what the registry holds, for a request that is yours", async () => {
+  const identity = generateIdentity();
+  const client = new RegistryClient({ registry: REGISTRY, identity });
+  const agent = (client as unknown as { agent: HttpAgent }).agent;
+  mock.method(agent, "syncTime", async () => {});
+  mock.method(agent, "hasSyncedTime", () => true);
+  mock.method(agent, "update", async () => ({ reply: infoReply({ requester: identity.getPrincipal() }) }));
+  assert.deepEqual(await client.expectedRequest(5n), { registry: REGISTRY, requestId: 5n, scope: "club", query: { nationality: true, minAge: 18 } });
+});
+
+test("expectedRequest is undefined for another requester's request, another request, or none", async () => {
+  const identity = generateIdentity();
+  const client = new RegistryClient({ registry: REGISTRY, identity });
+  const agent = (client as unknown as { agent: HttpAgent }).agent;
+  const answers: Uint8Array[] = [
+    infoReply({}), // made by aaaaa-aa
+    infoReply({ requester: identity.getPrincipal(), request_id: 6n }),
+    infoReply({ requester: identity.getPrincipal(), registry: Principal.fromText("aaaaa-aa") }),
+    IDL.encode([IDL.Opt(RequestInfoIdl)], [[]]),
+  ];
+  mock.method(agent, "syncTime", async () => {});
+  mock.method(agent, "hasSyncedTime", () => true);
+  mock.method(agent, "update", async () => ({ reply: answers.shift() }));
+  for (let i = 0; i < 4; i++) assert.equal(await client.expectedRequest(5n), undefined, `case ${i}`);
 });

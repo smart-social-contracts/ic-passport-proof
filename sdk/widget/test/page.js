@@ -140,6 +140,17 @@ await test("a source function is asked until the answer is final", async () => {
   equal(source.calls, 3, "and not asked again");
 });
 
+await test("a message from the source is shown as text, never as markup", async () => {
+  const markup = '<img src=x onerror="window.pwned = 1"><b>bold</b>';
+  const el = widget({ "poll-ms": "500" });
+  el.source = sequence({ status: "failed", message: markup });
+  await until(() => el.status === "failed");
+  await wait(300); // an image that failed to load would have run its handler by now
+  equal(part(el, ".note").textContent, markup, "shown as written");
+  equal(part(el, ".note").children.length, 0, "no element in it");
+  equal(window.pwned, undefined, "nothing ran");
+});
+
 await test("a source that fails leaves the status and says so, then recovers", async () => {
   const source = sequence(new Error("down"), new Error("down"), "waiting", "failed");
   const el = widget({ "poll-ms": "500" });

@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkResult, MemoryNullifierStore, type ExpectedRequest, type ResultPolicy, type Verdict } from "../../src/check.js";
+import { checkResult, isTakeover, MemoryNullifierStore, type ExpectedRequest, type ResultPolicy, type Verdict } from "../../src/check.js";
 import { toHex } from "../../src/bytes.js";
-import { verified, verifiedResult } from "../helpers.js";
+import { REGISTRY, verified, verifiedResult } from "../helpers.js";
 
-const REQUEST: ExpectedRequest = { requestId: 42n, scope: "club", query: { nationality: true, minAge: 18, notExpired: true, requireFreshAa: true } };
+const REQUEST: ExpectedRequest = { registry: REGISTRY, requestId: 42n, scope: "club", query: { nationality: true, minAge: 18, notExpired: true, requireFreshAa: true } };
 const PRODUCTION: ResultPolicy = { environment: "production", chipAuth: "aa_fresh" };
 
 function rejected(verdict: Verdict) {
@@ -127,10 +127,60 @@ test("an age above the one asked is fine, and facts that were not asked are not 
   assert.equal((await checkResult(result, request, PRODUCTION, new MemoryNullifierStore())).ok, true);
 });
 
-test("the in-memory store keeps scopes and identifiers apart", async () => {
+test("the in-memory store keeps registries, scopes and identifiers apart", async () => {
   const store = new MemoryNullifierStore();
-  assert.equal(await store.claim('a","b', "c", 1n), 1n);
-  assert.equal(await store.claim("a", 'b","c', 2n), 2n, 'scope and nullifier cannot be mixed up through a separator');
-  assert.equal(await store.claim("a", "c", 3n), 3n);
-  assert.equal(await store.claim("a", "c", 4n), 3n);
+  const key = { registry: "r", scope: "s", nullifier: "n" };
+  assert.equal(await store.claim(key, 1n), 1n);
+  assert.equal(await store.claim(key, 2n), 1n, "another request, same passport");
+  assert.equal(await store.claim(key, 1n), 1n, "the same request again");
+  assert.equal(await store.claim({ ...key, registry: "other" }, 3n), 3n, "another registry");
+  assert.equal(await store.claim({ ...key, scope: "other" }, 4n), 4n, "another scope");
+  assert.equal(await store.claim({ ...key, nullifier: "other" }, 5n), 5n, "another passport");
+  assert.equal(await store.claim({ registry: "a", scope: 'b","c', nullifier: "d" }, 6n), 6n);
+  assert.equal(await store.claim({ registry: 'a","b', scope: "c", nullifier: "d" }, 7n), 7n, "a separator inside a field mixes nothing up");
+});
+
+test("a passport counted in one registry is not counted in another: the identifiers differ there, and so does the key", async () => {
+  const store = new MemoryNullifierStore();
+  assert.equal((await checkResult(verifiedResult(), REQUEST, PRODUCTION, store)).ok, true);
+  const elsewhere: ExpectedRequest = { ...REQUEST, registry: "aaaaa-aa", requestId: 43n };
+  assert.equal((await checkResult(verifiedResult({ requestId: 43n }, { requestId: 43n }), elsewhere, PRODUCTION, store)).ok, true);
+});
+
+test("a policy that is not exactly one of the allowed values is refused, whatever the result", async () => {
+  const results = [verifiedResult(), verifiedResult({ chipAuth: "aa_skipped" }), undefined];
+  for (const result of results) {
+    for (const chipAuth of ["aa-fresh", "fresh", "AA_FRESH", "", undefined, null, true, "aa_fresh "]) {
+      const policy = { environment: "production", chipAuth } as unknown as ResultPolicy;
+      await assert.rejects(checkResult(result, REQUEST, policy, new MemoryNullifierStore()), TypeError, `chipAuth ${String(chipAuth)}`);
+    }
+    for (const environment of ["prod", "Production", "", undefined, null, "production "]) {
+      const policy = { environment, chipAuth: "aa_fresh" } as unknown as ResultPolicy;
+      await assert.rejects(checkResult(result, REQUEST, policy, new MemoryNullifierStore()), TypeError, `environment ${String(environment)}`);
+    }
+  }
+  await assert.rejects(checkResult(verifiedResult(), REQUEST, {} as ResultPolicy, new MemoryNullifierStore()), TypeError);
+});
+
+test("a policy that is refused does not count the passport", async () => {
+  const store = new MemoryNullifierStore();
+  const policy = { environment: "production", chipAuth: "aa-fresh" } as unknown as ResultPolicy;
+  await assert.rejects(checkResult(verifiedResult({ chipAuth: "aa_skipped" }), { ...REQUEST, query: {} }, policy, store), TypeError);
+  assert.equal(await store.claim({ registry: REGISTRY, scope: "club", nullifier: toHex(verified().nullifier) }, 99n), 99n);
+});
+
+test("a Verified result that also says it was superseded is refused", async () => {
+  const verdict = rejected(await checkResult(verifiedResult({}, { supersededBy: 50n }), REQUEST, PRODUCTION, new MemoryNullifierStore()));
+  assert.equal(verdict.reason, "superseded");
+  assert.equal(verdict.supersededBy, 50n);
+});
+
+test("a takeover is what the older result says it is: Superseded, by this request", () => {
+  const older = verifiedResult({ requestId: 41n }, { requestId: 41n, status: "Superseded", supersededBy: 42n });
+  assert.equal(isTakeover(older, 41n, 42n), true);
+  assert.equal(isTakeover(older, 41n, 43n), false, "taken over by another request");
+  assert.equal(isTakeover(older, 40n, 42n), false, "the result is of another request");
+  assert.equal(isTakeover(undefined, 41n, 42n), false, "no result");
+  assert.equal(isTakeover(verifiedResult({ requestId: 41n }, { requestId: 41n }), 41n, 42n), false, "not superseded");
+  assert.equal(isTakeover(verifiedResult({ requestId: 41n }, { requestId: 41n, status: "Open", supersededBy: 42n }), 41n, 42n), false, "not Superseded");
 });
