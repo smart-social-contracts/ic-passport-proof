@@ -118,13 +118,15 @@ class DocumentsTest {
 
     @Test
     fun aRenamedDocumentKeepsEverythingElse() {
-        val document = documents.remember(DocumentOpening.from(first), "Mine", showName = true)
+        val document = documents.remember(DocumentOpening.from(first), "Mine", showName = true, readWith = firstPassport.key)
         val renamed = documents.rename(document, "Work passport")
         val stored = documents.all().single()
         assertEquals("Work passport", stored.nickname)
         assertEquals(document.id, renamed.id)
         assertEquals(document.name, stored.name)
         assertEquals(document.opening(first).leaf, stored.opening(first).leaf)
+        assertEquals("renaming does not lose the key", firstPassport.key, stored.chipKey)
+        assertEquals("nor does turning the name off", firstPassport.key, documents.showName(stored, false).chipKey)
     }
 
     // The key that opens the chip.
