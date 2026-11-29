@@ -1,6 +1,6 @@
-"""The part of CBOR (RFC 8949) the IC's HTTP interface uses: unsigned integers, byte and text strings, arrays, maps,
-tags (skipped) and the simple values false, true and null. No floats, no indefinite lengths. Bounded, so a hostile
-answer cannot make the decoder run away."""
+"""The part of CBOR (RFC 8949) the IC's HTTP interface uses: unsigned integers, byte and text strings, arrays and maps
+(also of indefinite length, which replicas use), tags (skipped) and the simple values false, true and null. No floats,
+no indefinite-length strings. Bounded, so a hostile answer cannot make the decoder run away."""
 
 MAX_DEPTH = 64
 
@@ -51,6 +51,21 @@ def _decode(data: bytes, i: int, depth: int):
         raise CborError("truncated")
     major, info = data[i] >> 5, data[i] & 31
     i += 1
+    if info == 31 and major in (4, 5):  # indefinite length: items up to the break byte 0xFF
+        items = []
+        while True:
+            if i >= len(data):
+                raise CborError("truncated")
+            if data[i] == 0xFF:
+                i += 1
+                break
+            item, i = _decode(data, i, depth + 1)
+            items.append(item)
+        if major == 4:
+            return items, i
+        if len(items) % 2 or not all(isinstance(k, (str, int, bytes)) for k in items[::2]):
+            raise CborError("bad indefinite-length map")
+        return dict(zip(items[::2], items[1::2])), i
     if info < 24:
         n = info
     elif info <= 27:
@@ -60,7 +75,7 @@ def _decode(data: bytes, i: int, depth: int):
         n = int.from_bytes(data[i : i + size], "big")
         i += size
     else:
-        raise CborError("indefinite lengths and reserved values are not supported")
+        raise CborError("indefinite-length strings, stray breaks and reserved values are not supported")
     if major == 0:
         return n, i
     if major in (2, 3):

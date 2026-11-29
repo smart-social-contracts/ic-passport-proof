@@ -56,7 +56,8 @@ class Codecs(unittest.TestCase):
         value = {"content": {"a": [1, 2, 255, 65536, 2**40], "b": b"\x00" * 30, "c": "text"}}
         self.assertEqual(cbor.decode(cbor.encode(value)), value)
         self.assertEqual(cbor.decode(bytes.fromhex("d9d9f7a0")), {}, "the self-describe tag is skipped")
-        for bad in (b"\x5b\xff\xff\xff\xff\xff\xff\xff\xff", b"\x9f", b"\x82\x01", b"\xa1\x80\x01"):
+        self.assertEqual(cbor.decode(bytes.fromhex("bf61619f0102ffff")), {"a": [1, 2]}, "indefinite lengths, as replicas send")
+        for bad in (b"\x5b\xff\xff\xff\xff\xff\xff\xff\xff", b"\x9f", b"\x82\x01", b"\xa1\x80\x01", b"\xff", b"\xbf\x61\x61\xff", b"\x5f\xff"):
             with self.assertRaises(cbor.CborError):
                 cbor.decode(bad)
 
