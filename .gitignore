@@ -12,3 +12,6 @@ build/
 .pytest_cache/
 .kotlin/
 app/circuit-assets/
+app/third_party/
+app/android/src/main/assets/tessdata/
+.cxx/

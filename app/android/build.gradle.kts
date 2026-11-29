@@ -140,6 +140,7 @@ kotlin {
 
 dependencies {
     implementation(project(":core"))
+    implementation(project(":tesseract"))
     // The IsoDep adapter for scuba's CardService, so JMRTD can talk to the chip. An AAR with one class.
     implementation(libs.scuba.smartcards)
     implementation(libs.scuba.sc.android)
