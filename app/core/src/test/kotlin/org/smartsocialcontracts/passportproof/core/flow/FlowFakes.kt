@@ -27,6 +27,8 @@ class FakeRegistry(override val canister: Principal = Principal.fromText("ryjl3-
     val leaves = mutableListOf<BigInteger>()
     var staleRoots = false
     val registered = mutableListOf<List<ProofData>>()
+    /** Runs while a registration is being handled: other people register at the same time. */
+    var duringRegistration: () -> Unit = {}
     val submitted = mutableListOf<Pair<Long, ProofData>>()
 
     override fun requestInfo(requestId: Long): RequestInfo? = null
@@ -44,6 +46,7 @@ class FakeRegistry(override val canister: Principal = Principal.fromText("ryjl3-
     override fun registerDocument(proofs: List<ProofData>): LeafInfo {
         registered.add(proofs)
         leaves.add(PublicInputs.parse(proofs.last().circuitId, proofs.last().publicInputs).getValue("leaf"))
+        duringRegistration()
         return LeafInfo(leaves.size - 1L, ByteArray(32))
     }
 
