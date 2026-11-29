@@ -24,7 +24,7 @@ private class ScriptedCard(private val answer: (CommandAPDU) -> ResponseAPDU, pr
 }
 
 class NfcChipReaderTest {
-    private val passport = SyntheticPassport()
+    private val passport = ToolPassport.rsaAa()
     private val noEvents: (ChipEvent) -> Unit = {}
 
     private fun okData() = ReplayChipReader(passport).read(passport.key, null, noEvents)

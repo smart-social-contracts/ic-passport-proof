@@ -16,6 +16,8 @@ class Consent(
     val neverShared: String,
     val expiresAtMs: Long,
     val blockedReason: String?,
+    /** The registry is in test mode: nothing it records is a real verification. Shown prominently. */
+    val testRegistry: Boolean,
 ) {
     companion object {
         fun of(info: RequestInfo, nowMs: Long): Consent {
@@ -38,6 +40,7 @@ class Consent(
                 neverShared = "Never shared: your name, document number, photo, date of birth, expiry date or any other chip data.",
                 expiresAtMs = info.expiresAtNs / 1_000_000L,
                 blockedReason = blockedReason(info, nowMs),
+                testRegistry = info.isTestRegistry,
             )
         }
 
@@ -45,7 +48,7 @@ class Consent(
             info.query.unknownBits != 0 ->
                 "This request asks for something this version of the app does not know. Update the app before answering it."
             info.expiresAtNs / 1_000_000L <= nowMs -> "This request has expired. Ask the requester for a new one."
-            info.status in setOf("Verifying", "Verified", "Expired", "Failed", "Closed") -> "This request has already been answered or closed."
+            info.status != "Open" -> "This request has already been answered or closed."
             else -> null
         }
     }

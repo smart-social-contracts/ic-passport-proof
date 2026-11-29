@@ -48,6 +48,8 @@ import java.text.DateFormat
 import java.util.Date
 import java.util.concurrent.Executors
 
+private const val TEST_REGISTRY_WARNING = "Test registry: not a real verification. Nothing that happens with this registry counts as proof of anything."
+
 /** One activity, one screen at a time. State lives in memory only: nothing about the passport is stored (R1). */
 class MainActivity : Activity() {
     private val ui by lazy { Ui(this) }
@@ -166,7 +168,9 @@ class MainActivity : Activity() {
 
     private fun showConsent(info: RequestInfo) {
         val consent = Consent.of(info, System.currentTimeMillis())
-        val children = mutableListOf<View>(
+        val children = mutableListOf<View>()
+        if (consent.testRegistry) children.add(ui.banner(TEST_REGISTRY_WARNING))
+        children.addAll(listOf(
             ui.title("A service asks for a proof"),
             ui.heading("Who asks"),
             ui.body("Requester"),
@@ -175,7 +179,7 @@ class MainActivity : Activity() {
             ui.identifier(consent.registry.toText()),
             ui.note("The requester chose this label: “${consent.scope}”"),
             ui.heading("What it asks"),
-        )
+        ))
         if (consent.asks.isEmpty()) children.add(ui.body("Nothing about you. Only that this passport counts once for the requester."))
         consent.asks.forEach { children.add(ui.body("• $it")) }
         children.add(ui.heading("What is always shared"))
@@ -355,21 +359,36 @@ class MainActivity : Activity() {
 
     private fun runFlow(info: RequestInfo, chip: ChipData, remember: Boolean) {
         val status = ui.body("Starting…")
+        var lastEvent: FlowEvent? = null
         show(ui.screen(ui.title("Proving"), ui.spinner(""), status, ui.note("Keep the app open. Nothing leaves the phone except the proof.")), back = null)
         worker.execute {
             val result = try {
                 val agent = IcAgent(config.baseUrl, IcHttpTransport(config.allowLocal), CertificateVerifier(config.rootKey))
                 val flow = ProofFlow(RegistryClient(agent, info.registry), UnavailableProver, AssetCircuitSource(this), PendingWitnessBuilder, openingStore)
-                Result.success(flow.run(info, chip, remember) { event -> runOnUiThread { (status as TextView).text = describe(event) } })
+                Result.success(flow.run(info, chip, remember) { event -> lastEvent = event; runOnUiThread { (status as TextView).text = describe(event) } })
             } catch (e: Exception) {
                 Result.failure(e)
             }
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
-                result.fold(onSuccess = { showResult(info, it) }, onFailure = { showFailure(info, chip, describe(it)) })
+                result.fold(
+                    onSuccess = { showResult(info, it) },
+                    onFailure = { showFailure(info, chip, describe(it) + afterSubmit(lastEvent, it)) },
+                )
             }
         }
     }
+
+    /**
+     * The registry answers a proof once, and only the requester can read the result. If the answer was lost on the
+     * way back, the proof may have been recorded: say so, and do not suggest sending it again.
+     */
+    private fun afterSubmit(last: FlowEvent?, e: Throwable): String =
+        if (last == FlowEvent.Submitting && (e is IOException || e is IcProtocolException || e is CertificateException)) {
+            " The registry may have received the proof. Ask the requester whether it arrived before trying again."
+        } else {
+            ""
+        }
 
     private fun describe(event: FlowEvent): String = when (event) {
         FlowEvent.CheckingProver -> "Checking the prover…"
@@ -399,9 +418,11 @@ class MainActivity : Activity() {
                 ChipAuth.NONE_UNSUPPORTED -> "The chip's presence cannot be proven: this document does not support it"
             },
         )
+        val banner = if (verified.isTestResult) listOf(ui.banner(TEST_REGISTRY_WARNING)) else emptyList()
         show(
             ui.screen(
-                ui.title("Proof accepted"),
+                *banner.toTypedArray(),
+                ui.title(if (verified.isTestResult) "Proof accepted by a test registry" else "Proof accepted"),
                 ui.body("The registry verified the proof. The requester can now see:"),
                 *lines.map { ui.body("• $it") }.toTypedArray(),
                 ui.note("Your identifier for this requester: ${verified.nullifier.take(8).joinToString("") { "%02x".format(it) }}… It is the same each time you answer this requester."),
