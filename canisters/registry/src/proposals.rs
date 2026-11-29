@@ -368,7 +368,7 @@ mod tests {
             ("synthetic-remove-1.json", true, 0, 1),
             ("csca-bootstrap-part1.json", false, 150, 0),
         ] {
-            let p = parse(&fixture(name), test_mode, today).unwrap_or_else(|e| panic!("{name}: {e}"));
+            let p = parse(&fixture(name), test_mode, today).expect(name);
             assert_eq!((p.add.len(), p.remove.len()), (adds, removes), "{name}");
         }
         assert!(parse(&fixture("synthetic-anchor-1.json"), false, today).unwrap_err().contains("synthetic"));
