@@ -70,6 +70,13 @@ class Protocol(unittest.TestCase):
         for bad in ("", "Request", "a-b", "a" * 65, 7):
             self.assertFalse(P.valid_circuit_id(bad))
 
+    def test_principal_text(self):
+        # the management canister, the anonymous principal, and two NNS canisters
+        for raw, text in ((b"", "aaaaa-aa"), (b"\x04", "2vxsx-fae"),
+                          (bytes.fromhex("00000000000000010101"), "rrkah-fqaaa-aaaaa-aaaaq-cai"),
+                          (bytes.fromhex("00000000000000020101"), "ryjl3-tyaaa-aaaaa-aaaba-cai")):
+            self.assertEqual(P.principal_text(raw), text)
+
 
 class Dates(unittest.TestCase):
     def test_round_trip(self):
@@ -160,6 +167,21 @@ class Candid(unittest.TestCase):
     def test_hash(self):
         self.assertEqual(candid_raw.idl_hash("Ok"), 17724)
         self.assertEqual(candid_raw.idl_hash("Err"), 3456837)
+
+    def test_first_nat64_argument(self):
+        # (nat64, vec Proof) as the Rust candid crate lays it out: vec nat8, the record (fields by hash), vec record
+        fields = sorted((candid_raw.idl_hash(n), t) for n, t in
+                        (("circuit_id", b"\x71"), ("proof", b"\x00"), ("public_inputs", b"\x00")))
+        record = b"\x6c\x03" + b"".join(candid_raw.leb(h) + t for h, t in fields)
+        header = b"DIDL" + b"\x03\x6d\x7b" + record + b"\x6d\x01" + b"\x02\x78\x02"
+        data = header + (1234567).to_bytes(8, "little") + b"\x00"  # no proofs
+        self.assertEqual(candid_raw.first_nat64_arg(data), 1234567)
+        self.assertEqual(candid_raw.first_nat64_arg(b"DIDL\x00\x01\x78" + (5).to_bytes(8, "little")), 5)
+
+    def test_first_argument_that_is_not_a_nat64_is_not_read(self):
+        for data in (b"", b"DIDL", b"DIDL\x00\x00", b"DIDL\x00\x01\x71\x01a", b"DIDL\x00\x01\x78" + b"\x01" * 7,
+                     b"DIDL\x01\x7f\x01\x00", b"XIDL\x00\x01\x78" + b"\x00" * 8):
+            self.assertIsNone(candid_raw.first_nat64_arg(data), data)
 
 
 class Proposals(unittest.TestCase):

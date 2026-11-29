@@ -66,7 +66,7 @@ class RegistryDidTest {
         client.documentTree()
         client.leaves(5, 10)
         client.cscaEntries(3, 20)
-        client.registerDocument(listOf(proof))
+        client.registerDocument(7, listOf(proof))
         client.submitProof(7, proof)
         assertEquals(expectedKind.keys, registry.calls.map { it.second }.toSet())
         for ((kind, name, _) in registry.calls) assertEquals("how $name is called", expectedKind.getValue(name), kind)
@@ -91,7 +91,7 @@ class RegistryDidTest {
         client.documentTree()
         client.leaves(5, 10)
         client.cscaEntries(3, 20)
-        client.registerDocument(listOf(proof, proof))
+        client.registerDocument(7, listOf(proof, proof))
         client.submitProof(7, proof)
         val sent = registry.calls.associate { (_, name, arg) -> name to arg }
         fun expected(name: String, vararg values: CandidValue) = codec.encode(method(name).args, values.toList()).toHex()
@@ -99,7 +99,7 @@ class RegistryDidTest {
         assertEquals(expected("document_tree"), sent.getValue("document_tree").toHex())
         assertEquals(expected("leaves", CandidValue.nat(5), CandidValue.nat(10)), sent.getValue("leaves").toHex())
         assertEquals(expected("csca_entries", CandidValue.nat(3), CandidValue.nat(20)), sent.getValue("csca_entries").toHex())
-        assertEquals(expected("register_document", CandidValue.Vec(listOf(proofValue, proofValue))), sent.getValue("register_document").toHex())
+        assertEquals(expected("register_document", CandidValue.nat(7), CandidValue.Vec(listOf(proofValue, proofValue))), sent.getValue("register_document").toHex())
         assertEquals(expected("submit_proof", CandidValue.nat(7), proofValue), sent.getValue("submit_proof").toHex())
     }
 
@@ -167,7 +167,7 @@ class RegistryDidTest {
     @Test
     fun aRefusalCarriesTheCanistersText() {
         val err = CandidValue.Variant(Candid.idHash("Err"), CandidValue.Text("request already answered"))
-        for (call in listOf<(RegistryClient) -> Unit>({ it.submitProof(7, proof) }, { it.registerDocument(listOf(proof)) })) {
+        for (call in listOf<(RegistryClient) -> Unit>({ it.submitProof(7, proof) }, { it.registerDocument(7, listOf(proof)) })) {
             val registry = Scripted { n, _ -> reply(n, value = err) }
             assertEquals("request already answered", assertThrows(RegistryRefusedException::class.java) { call(RegistryClient(registry, canister)) }.message)
         }
@@ -188,7 +188,7 @@ class RegistryDidTest {
         assertEquals(7L, entries[0].index)
         assertEquals(32, entries[0].leaf.size)
 
-        val leaf = RegistryClient(Scripted { n, _ -> reply(n, case = mapOf("" to "Ok")) }, canister).registerDocument(listOf(proof))
+        val leaf = RegistryClient(Scripted { n, _ -> reply(n, case = mapOf("" to "Ok")) }, canister).registerDocument(7, listOf(proof))
         assertEquals(7L, leaf.index)
         assertEquals(32, leaf.root.size)
     }

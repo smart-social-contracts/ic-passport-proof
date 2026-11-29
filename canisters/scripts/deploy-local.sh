@@ -5,6 +5,9 @@
 #   - the trust anchors of $IPP_CSCA_PROPOSAL applied: by default the synthetic ones of
 #     circuits/fixtures/csca_proposal.json; a directory applies all of tools/csca-update's parts (proposal-*.json)
 #     in name order, e.g. the real CSCAs for a test with a real passport.
+#   - the requesters in $IPP_REQUESTERS (principals, separated by commas or spaces) are allowed to create requests.
+#     The registry takes requests from nobody else, so with none set it cannot be asked anything until its controller
+#     calls add_requester.
 # Prints (and writes to $IPP_BUILD/deploy-local/canisters.json) the gateway URL, the canister ids, the controller
 # and the instance's root key, then keeps running until Ctrl-C.
 #
@@ -34,4 +37,5 @@ exec "$CARGO_TARGET_DIR/debug/deploy_local" \
   "${IPP_VK_DIR:-$R/circuits/fixtures/vk}" \
   "${IPP_CSCA_PROPOSAL:-$R/circuits/fixtures/csca_proposal.json}" \
   "$D/identity.der" \
-  "$D/canisters.json"
+  "$D/canisters.json" \
+  "${IPP_REQUESTERS:-}"

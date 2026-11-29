@@ -1,10 +1,10 @@
 # Status
 
-_Updated 29 Nov 2026, 07:00 UTC._
+_Updated 29 Nov 2026, 18:30 UTC._
 
 **In one line:** every part of v0.1.0 is built and tested in CI with synthetic passports, end to end on one machine
-and reproducibly. What's missing is everything that needs a phone, a real passport, or the maintainer (signing,
-mainnet, the name).
+and reproducibly, and a first real passport was verified from a real phone against a local test IC. What's missing:
+more phones and documents, and what needs the maintainer (signing, mainnet, the name).
 
 ## Done
 
@@ -22,14 +22,19 @@ mainnet, the name).
 - **Proving cost:** requests take 0.7 s without AA and about 2.3–3.8 s with RSA AA on a laptop. Registration takes
   9–15 s on a CI runner. The largest circuit needs 2^20 gates and about 1 GB of RAM.
 - **Toolchain:** nargo 1.0.0 + bb 5.2.1, pinned and checked against the verifier in CI.
-- **Two independent soundness reviews** ([first](reviews/circuits-2026-11-29.md),
-  [second](reviews/circuits-2026-11-29-b.md)), backed by executed probes. The first found one medium issue, a
-  prover-chosen CSCA exponent, now fixed. The second approved with no soundness defect.
+- **Three independent soundness reviews** ([first](reviews/circuits-2026-11-29.md),
+  [second](reviews/circuits-2026-11-29-b.md), [third](reviews/circuits-2026-11-29-c.md)), backed by executed probes.
+  The first found one medium issue, a prover-chosen CSCA exponent, now fixed. The second and third (the mixed-hash
+  `reg_dg` circuits) approved with no soundness defect.
 - **Canisters** ([canisters/](../canisters/README.md)):
   - the Basilisk registry: requests, the document tree, nullifiers, trust anchors, and a change log for governed
     updates;
   - the Rust verifier.
-  - **Tests:** 84 host tests (property tests included) and 19 PocketIC tests, including **end to end with real
+  - **Who may use a registry:** requests only from a list of requesters that the controllers keep (a fresh install
+    lists none), registrations only for an open request of a listed requester (3 per request), calls that would be
+    refused dropped before they run (`inspect_message`, which Basilisk 0.17.0 supports), every change in the change
+    log. The app answers only the registry ids committed in its source, so another project can run its own copy.
+  - **Tests:** 102 host tests (property tests included) and 27 PocketIC tests, including **end to end with real
     proofs**.
   - **Costs:** a registration is about 1.0–1.15B cycles (~$0.0015), a request about 0.3B (~$0.0004).
 - **Trust anchors:** `tools/csca-update` builds proposals from four free official master lists (DE, NL, IT, SE),
@@ -68,11 +73,27 @@ mainnet, the name).
 
 It found one real app bug (CBOR in query replies), fixed in #41.
 
+**First test on a phone with a real passport** (29 Nov 2026):
+- One Android phone (Pixel 9a) running a debug build, against a local IC on a laptop (`deploy-local.sh`, test mode)
+  loaded with the 697 real CSCAs of the four master lists and all verification keys.
+- The whole flow worked: request link, consent, MRZ by camera (and typed), NFC read of the chip, the three
+  registration proofs and the request proof **on the phone**, verification on the canisters, and the requester reading
+  a `Verified` result with the asked facts (nationality, age at least 18, not expired).
+- It found five bugs, all fixed:
+  - the camera preview was turned by 90° (#51);
+  - the top bar hid the first line of each screen under Android 15's edge-to-edge drawing (#51);
+  - debug builds were signed with a new key each time, so updating meant uninstalling (#51);
+  - `deploy-local.sh` ignored `IPP_CSCA_PROPOSAL`, and a local IC shut down when idle or after the laptop slept
+    (#48, #49, #50);
+  - documents whose data-group hash differs from their eContent hash had no circuit (#52, reviewed in
+    [reviews/circuits-2026-11-29-c.md](reviews/circuits-2026-11-29-c.md)).
+- Not measured yet: proving times on the phone.
+
 ## Not done
 
-- **Nothing has run on a phone or a real passport.** That covers NFC, camera and OCR, PACE on real chips, extended
-  APDUs, the Keystore store, the prover on arm64, and the R8 timing. The first real-passport test is the
-  maintainer's (BRIEF section 7, phase 2).
+- **Only one phone and one passport so far.** Not yet tried on a real chip: Active Authentication, ID cards (CAN),
+  other phones and Android versions, the Keystore store across app updates, and the proving times (R8). Nothing has
+  run against mainnet.
 - **Fuzzing** of the ASN.1, SOD, DG and proof parsers (phase 4), and a scope document for an external audit.
 - **CSCA revocation (T9b):** removing a trust anchor doesn't yet invalidate documents already registered under it.
   Fix planned for v2: the leaf commits to its CSCA and requests prove it is still in the tree.
@@ -82,6 +103,10 @@ It found one real app bug (CBOR in query replies), fixed in #41.
   bytes, and a few CSCA families outside the target set (see circuits/README.md). AA with SHA-224/384/512 can only
   answer `aa_skipped`.
 - **Hardening:** check-diagnostics should key on the call stack (second review, finding 1).
+- **No registry id in the app.** `KnownRegistries.kt` is empty until the registry is deployed to the IC, so a release
+  build answers no request; and the requester list of that registry is the maintainer's to fill (canisters/README.md,
+  "What a deployer needs"). `inspect_message` drops refused calls to `create_request` and `register_document` only;
+  `submit_proof` is checked by the method.
 - **Size:** downloading circuits on demand (e.g. from an IC asset canister) would cut the APK size.
 
 ## Open questions for the maintainer

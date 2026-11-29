@@ -5,7 +5,11 @@ import android.content.pm.ApplicationInfo
 import org.smartsocialcontracts.passportproof.core.ic.RootKey
 import org.smartsocialcontracts.passportproof.core.ic.hexToBytes
 
-/** Where the app talks to: IC mainnet, unless a debug build is told to use a local replica. */
+/**
+ * Where the app talks to: IC mainnet, unless a debug build is told to use a local replica. [allowLocal] is true only
+ * then, and it also lets a request link name any registry: on a local replica the registry's id is made on the spot,
+ * so it cannot be in the committed list ([org.smartsocialcontracts.passportproof.core.KnownRegistries]).
+ */
 class AppConfig(val baseUrl: String, val rootKey: ByteArray, val allowLocal: Boolean) {
     companion object {
         const val MAINNET_URL = "https://icp-api.io"

@@ -68,11 +68,22 @@ delegation, and on every bit-flipped variant of it.
   screen (`Consent`) shows the requester principal and the canister id, the label the requester chose (marked as
   theirs), one plain sentence per mask bit, the expiry, and Approve or Decline. A request with a mask bit the app does
   not know, an expired request, or one that is no longer open cannot be approved.
+- **Only known registries.** A link names the registry canister it is for, and the app would prove a passport fact to
+  whichever canister that is, so `RegistryPolicy` checks it before anything is asked: the canister id must be in
+  `core/.../KnownRegistries.kt`, a committed list (so every build of a tag is the same). The list is empty until a
+  registry is deployed to the IC, and the app then says "No registry is configured in this version of the app"; for a
+  registry that is not in a non-empty list it says which one it refused. The consent screen still shows the canister
+  id. The check runs on the app's side only; the registry has its own rules for who may ask (canisters/README.md).
+- The proof flow registers a document **for the request it is answering** (`register_document(request_id, proofs)`),
+  because the registry takes a registration only for an open request of an allowed requester, and 3 per request.
 - `mrz/` validates the document number, dates and optional check digits typed by hand, and parses typed MRZ lines of
   passports, two-line and three-line cards with every check digit (`MrzParser`). OCR will produce the same text lines.
   The CAN is for ID cards.
 - Debug builds only: `adb shell am start -a android.intent.action.VIEW -d 'ipp://request?c=...&r=...' --es ic_host http://localhost:4943 --es ic_root_key <hex DER root key>`
-  points the app at a local replica. Release builds ignore both extras.
+  points the app at a local replica. Release builds ignore both extras. With the extras a debug build accepts the
+  registry named in the link whatever the list says, because a local replica's canister ids are made on the spot.
+  Without them a debug build is pinned like a release build. The registry must allow the requester that made the link
+  (`IPP_REQUESTERS` of `canisters/scripts/deploy-local.sh`).
 
 ## Reading the chip (`core/.../chip`, `android/.../nfc`)
 
@@ -177,7 +188,7 @@ synthetic profile and against `circuits/bin`, so a new circuit fails the test un
 |---|---|---|
 | CSCA signed the DSC certificate (`reg_dsc_*`) | the certificate's signature algorithm and hash, and the CSCA's key size, curve and exponent as found in the registry | RSA-3072: PKCS#1 v1.5 or PSS with SHA-256 (exponent 65537), PSS with exponent 3. RSA-4096: PKCS#1 v1.5 with SHA-1 or SHA-256, PSS with SHA-256 (65537); with exponent 3, PKCS#1 v1.5 with SHA-1 and PSS with SHA-256. ECDSA: P-256 with SHA-256, P-384 with SHA-256 or SHA-384, P-521 with SHA-512, brainpoolP256r1 with SHA-256, brainpoolP384r1 with SHA-384, brainpoolP512r1 with SHA-512 |
 | DSC signed the SOD (`reg_sod_*`) | the SignerInfo's signature algorithm and hash, and the DSC key | RSA-2048: PKCS#1 v1.5 with SHA-1 or SHA-256, PSS with SHA-256. RSA-3072 and RSA-4096: PKCS#1 v1.5 or PSS with SHA-256. Any exponent (read from the certificate). ECDSA: P-256 with SHA-256, P-384 with SHA-384, P-521 with SHA-512, brainpoolP256r1 with SHA-256, brainpoolP384r1 with SHA-384, brainpoolP512r1 with SHA-512 |
-| Data groups (`reg_dg_*`) | the hash of the LDS Security Object, and the SignerInfo's digest algorithm, the hash of the signed attributes | SHA-1, SHA-256, SHA-384 or SHA-512 for each: all 16 pairs, `reg_dg_<hash>` when the two are the same and `reg_dg_<data groups>_sa_<signed attributes>` when not |
+| Data groups (`reg_dg_*`) | the hash of the LDS Security Object (for the data groups), and the SignerInfo's digest algorithm (for the eContent, whose digest the signed attributes carry) | SHA-1, SHA-256, SHA-384 or SHA-512 for each: all 16 pairs, `reg_dg_<hash>` when the two are the same and `reg_dg_<data groups>_sa_<signed attributes>` when not |
 | Request (`request_*`) | the DG15 key and, for ECDSA, the chip's answer | no DG15, or no chip proof asked: `request_noaa`. RSA key of 1024, 1536 or 2048 bits, exponent 65537 or 3: `request_aa_rsa`. ECDSA key on P-256 or brainpoolP256r1, an answer that verifies under SHA-1 or SHA-256: `request_aa_ecdsa_p256`, `request_aa_ecdsa_brainpoolp256r1` |
 
 A curve may be named in the key or spelled out (most CSCAs and some document signers do): the app compares the field, the
@@ -273,6 +284,27 @@ They run with the unit tests and in `tools/check-apk.sh`, and fail the build on:
   AndroidX library;
 - JitPack, `mavenLocal`, dynamic versions, or a missing `verification-metadata.xml`;
 - a native library that is not in `tools/native-allowlist.txt`.
+
+## Your own registry (a fork)
+
+Another project can run its own registry and verifier, paid with its own cycles (canisters/README.md, "What a
+deployer needs"), and its own build of this app. Three things in this directory are the fork's to change, and nothing
+else names this project's canisters:
+
+1. **The registry list**: put the id of your registry canister in `core/src/main/kotlin/.../core/KnownRegistries.kt`,
+   the one file that holds it. A build with the list empty answers no request.
+2. **The `applicationId`** in `android/build.gradle.kts` (`org.smartsocialcontracts.passportproof.dev` here), e.g.
+   `org.example.passportproof`. Two apps with one id replace each other, and Android installs an update only if it is
+   signed with the same key as the installed app, so choose the id once. The Kotlin package and `namespace` can stay.
+3. **Your own signing key.** The build makes an unsigned APK on purpose; you sign it with your key (docs/RELEASING.md
+   describes how this project does it, with a hardware key). Never reuse this project's key or its test key, and keep
+   the certificate's SHA-256 fingerprint where users can read it. Your key signs your APK only: users who installed
+   this project's app cannot update to yours.
+
+Things a fork can trip over: the app opens `ipp://request?...` links, and the manifest names that scheme, so a phone
+with both apps asks which one should open a link; a fork that wants its own links changes the scheme in
+`android/src/main/AndroidManifest.xml` and `RequestRef` together. The release workflow and `build/rebuild.sh` build
+the repository they run in (`IPP_REPO` names the one to rebuild).
 
 ## Reproducibility
 

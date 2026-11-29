@@ -349,6 +349,9 @@ class Registration(unittest.TestCase):
         self.ver = H.MockVerifier()
         self.croot = H.with_anchor(self.reg)
 
+    def new_request(self):
+        return H.create(self.reg, caller=H.REGISTRAR)
+
     def reg_doc(self, leaf, **kw):
         return H.register(self.reg, self.ver, H.registration_proofs(kw.pop("root", self.croot), leaf, **kw))
 
@@ -387,9 +390,9 @@ class Registration(unittest.TestCase):
 
     def test_duplicate_and_pending_leaf(self):
         leaf = H.word_seed("dup")
-        t = self.reg.begin_register(H.registration_proofs(self.croot, leaf))
+        t = self.reg.begin_register(self.new_request(), H.registration_proofs(self.croot, leaf))
         with self.assertRaisesRegex(ApiError, "being registered"):
-            self.reg.begin_register(H.registration_proofs(self.croot, leaf))
+            self.reg.begin_register(self.new_request(), H.registration_proofs(self.croot, leaf))
         self.reg.finish_register(t, None)
         r = self.reg_doc(leaf)
         self.assertIn("already in the document tree", r[1])
@@ -429,16 +432,16 @@ class Registration(unittest.TestCase):
         self.assertAlmostEqual(self.reg.registration_tokens(), core.REG_BUCKET)
 
     def test_in_flight_registrations_count(self):
-        ts = [self.reg.begin_register(H.registration_proofs(self.croot, H.word_seed("f%d" % i)))
+        ts = [self.reg.begin_register(self.new_request(), H.registration_proofs(self.croot, H.word_seed("f%d" % i)))
               for i in range(core.REG_BUCKET)]
         with self.assertRaisesRegex(ApiError, "rate-limited"):
-            self.reg.begin_register(H.registration_proofs(self.croot, H.word_seed("one more")))
+            self.reg.begin_register(self.new_request(), H.registration_proofs(self.croot, H.word_seed("one more")))
         for t in ts:
             self.reg.finish_register(t, None)
-        self.reg.begin_register(H.registration_proofs(self.croot, H.word_seed("one more")))
+        self.reg.begin_register(self.new_request(), H.registration_proofs(self.croot, H.word_seed("one more")))
 
     def test_anchor_removed_during_verification(self):
-        t = self.reg.begin_register(H.registration_proofs(self.croot, H.word_seed("x")))
+        t = self.reg.begin_register(self.new_request(), H.registration_proofs(self.croot, H.word_seed("x")))
         sha = self.reg.trust_anchors(0, 10)[0]["cert_sha256"].hex()
         pid = self.reg.propose_update(H.CONTROLLER, H.proposal_text(
             add=[(H.synthetic_cert("UT", 9), "UT", "synthetic")], remove=[(sha, "revoked")]))
@@ -448,9 +451,196 @@ class Registration(unittest.TestCase):
         self.assertEqual(self.reg.document_tree()["size"], 0)
 
 
+class Allowlist(unittest.TestCase):
+    """Who may create requests (protocol section 8)."""
+
+    def kinds(self, reg):
+        return [e["kind"] for e in reg.change_log(0, 100)]
+
+    def test_a_registry_installed_without_requesters_is_closed(self):
+        reg, env = H.new_registry(requesters=())
+        self.assertEqual(reg.requesters(), [])
+        with self.assertRaisesRegex(ApiError, "not an allowed requester"):
+            H.create(reg)
+        self.assertEqual(reg.m.rates.len(), 0, "a refused call changes nothing")
+        H.allow(reg, H.REQUESTER)
+        H.create(reg)
+
+    def test_the_installers_list_is_allowed_and_logged(self):
+        reg, env = H.new_registry(requesters=(H.OTHER, H.REQUESTER))
+        self.assertEqual(sorted(reg.requesters()), [H.REQUESTER, H.OTHER])
+        log = reg.change_log(0, 100)
+        self.assertEqual([e["kind"] for e in log], ["init", "requester_add", "requester_add"])
+        self.assertEqual([e["by"] for e in log], [H.CONTROLLER] * 3)
+        self.assertEqual(log[1]["summary"], "requester %s added" % P.principal_text(H.OTHER))
+        self.assertIn("2 requesters", log[0]["summary"])
+        for who in (H.REQUESTER, H.OTHER):
+            H.create(reg, caller=who)
+
+    def test_a_requester_that_is_not_listed_is_refused(self):
+        reg, env = H.new_registry()
+        with self.assertRaisesRegex(ApiError, P.principal_text(H.STRANGER)):
+            H.create(reg, caller=H.STRANGER)
+        with self.assertRaisesRegex(ApiError, "anonymous"):
+            H.create(reg, caller=core.ANONYMOUS)
+
+    def test_add_and_remove_are_controller_only_and_logged(self):
+        reg, env = H.new_registry(requesters=())
+        for who in (H.STRANGER, H.REQUESTER):
+            with self.assertRaisesRegex(ApiError, "not authorised"):
+                reg.add_requester(who, H.STRANGER)
+        self.assertEqual(reg.requesters(), [])
+        env.t += 5 * H.SEC
+        added = reg.add_requester(H.CONTROLLER, H.STRANGER)
+        self.assertEqual((added["kind"], added["by"], added["at"]), ("requester_add", H.CONTROLLER, env.now()))
+        self.assertEqual(added["summary"], "requester %s added" % P.principal_text(H.STRANGER))
+        self.assertEqual(reg.requesters(), [H.STRANGER])
+        H.create(reg, caller=H.STRANGER)
+        with self.assertRaisesRegex(ApiError, "not authorised"):
+            reg.remove_requester(H.STRANGER, H.STRANGER)
+        removed = reg.remove_requester(H.CONTROLLER, H.STRANGER)
+        self.assertEqual((removed["kind"], removed["by"]), ("requester_remove", H.CONTROLLER))
+        self.assertEqual(reg.requesters(), [])
+        with self.assertRaisesRegex(ApiError, "not an allowed requester"):
+            H.create(reg, caller=H.STRANGER)
+        self.assertEqual(self.kinds(reg), ["init", "requester_add", "requester_remove"])
+        self.assertEqual(reg.change_log(1, 2), [added, removed])
+
+    def test_changes_that_change_nothing_are_refused_and_not_logged(self):
+        reg, env = H.new_registry(requesters=(H.REQUESTER,))
+        with self.assertRaisesRegex(ApiError, "already an allowed"):
+            reg.add_requester(H.CONTROLLER, H.REQUESTER)
+        with self.assertRaisesRegex(ApiError, "is not an allowed"):
+            reg.remove_requester(H.CONTROLLER, H.STRANGER)
+        for bad in (core.ANONYMOUS, b""):
+            with self.assertRaisesRegex(ApiError, "anonymous"):
+                reg.add_requester(H.CONTROLLER, bad)
+        self.assertEqual(self.kinds(reg), ["init", "requester_add"])
+
+    def test_the_list_is_bounded(self):
+        many = [i.to_bytes(4, "big") + b"\x07" * 25 for i in range(core.MAX_REQUESTERS)]
+        reg, env = H.new_registry(requesters=many)
+        self.assertEqual(len(reg.requesters()), core.MAX_REQUESTERS)
+        with self.assertRaisesRegex(ApiError, "at most"):
+            reg.add_requester(H.CONTROLLER, H.STRANGER)
+        with self.assertRaisesRegex(ApiError, "at most"):
+            H.new_registry(requesters=many + [H.STRANGER])
+
+    def test_an_upgrade_keeps_the_list(self):
+        reg, env = H.new_registry()
+        reg.on_upgrade(H.CONTROLLER)
+        self.assertEqual(sorted(reg.requesters()), sorted([H.REQUESTER, H.OTHER, H.REGISTRAR]))
+        self.assertIn("3 requesters kept", reg.change_log(0, 100)[-1]["summary"])
+
+
+class RequestGate(Base):
+    """register_document and submit_proof need an open request of an allowed requester."""
+
+    def register(self, rid, leaf="gate-leaf"):
+        ps = H.registration_proofs(int.from_bytes(self.reg.csca_root(), "big"), H.word_seed(leaf))
+        return H.register(self.reg, self.ver, ps, rid=rid)
+
+    def test_registration_names_an_open_request(self):
+        self.assertErr(self.register(12345), "unknown request")
+        self.assertErr(self.register(0), "unknown request")
+        rid = H.create(self.reg)
+        self.assertEqual(self.register(rid)[0], "Ok")
+        self.assertEqual(self.reg.request_info(rid)["status"], "Open", "registering does not touch the request")
+
+    def test_an_expired_answered_or_failed_request_takes_no_registration(self):
+        expired = H.create(self.reg, ttl=60 * H.SEC)
+        answered = H.create(self.reg, scope="answered")
+        self.assertEqual(self.submit(answered, self.proof_for(answered))[0], "Ok")
+        failed = H.create(self.reg, scope="failed")
+        bad = self.proof_for(failed)
+        bad["proof"] = b"garbage"
+        for _ in range(core.MAX_ATTEMPTS):
+            self.submit(failed, bad)
+        self.env.t += 61 * H.SEC
+        self.ver.calls = 0
+        self.assertErr(self.register(expired), "Expired")
+        self.assertErr(self.register(answered), "Verified")
+        self.assertErr(self.register(failed), "Failed")
+        self.assertEqual(self.ver.calls, 0)
+        self.assertEqual(self.reg.registration_tokens(), core.REG_BUCKET)
+
+    def test_a_registration_in_flight_counts(self):
+        rid = H.create(self.reg)
+        proofs = H.registration_proofs(int.from_bytes(self.reg.csca_root(), "big"), H.word_seed("gate-leaf"))
+        t = self.reg.begin_register(rid, proofs)
+        self.assertEqual(self.reg.m.requests.get(rid)["registrations"], 1)
+        self.reg.finish_register(t, None)
+
+    def test_a_request_takes_three_registrations_and_a_failed_one_counts(self):
+        self.assertEqual(core.MAX_REGISTRATIONS_PER_REQUEST, 3)
+        rid = H.create(self.reg)
+        bad = H.registration_proofs(int.from_bytes(self.reg.csca_root(), "big"), H.word_seed("bad"))
+        bad[0]["proof"] = b"garbage"
+        self.assertErr(H.register(self.reg, self.ver, bad, rid=rid), "rejected by the verifier")
+        self.assertEqual(self.register(rid, "first")[0], "Ok")
+        self.assertEqual(self.register(rid, "second")[0], "Ok")
+        calls = self.ver.calls
+        tokens = self.reg.registration_tokens()
+        self.assertErr(self.register(rid, "fourth"), "3 registrations")
+        self.assertEqual(self.ver.calls, calls, "refused before the verifier ran")
+        self.assertEqual(self.reg.registration_tokens(), tokens)
+        self.assertEqual(self.reg.document_tree()["size"], 3, "the setup's document and two more")
+        # another request has its own three
+        self.assertEqual(self.register(H.create(self.reg, scope="another"), "fourth")[0], "Ok")
+
+    def test_a_refusal_before_the_verifier_does_not_count(self):
+        rid = H.create(self.reg)
+        root = int.from_bytes(self.reg.csca_root(), "big")
+        short = H.registration_proofs(root, H.word_seed("short"))[:2]
+        for _ in range(5):
+            self.assertErr(H.register(self.reg, self.ver, short, rid=rid), "takes 3 proofs")
+        in_tree = H.registration_proofs(root, H.word_seed("leaf-0"))
+        self.assertErr(H.register(self.reg, self.ver, in_tree, rid=rid), "already in the document tree")
+        self.assertNotIn("registrations", self.reg.m.requests.get(rid))
+        for i in range(3):
+            self.assertEqual(self.register(rid, "doc%d" % i)[0], "Ok")
+
+    def test_a_request_stored_before_the_count_existed_has_all_three(self):
+        rid = H.create(self.reg)
+        req = self.reg.m.requests.get(rid)
+        req.pop("registrations", None)
+        self.reg.m.requests.insert(rid, req)
+        for i in range(3):
+            self.assertEqual(self.register(rid, "old%d" % i)[0], "Ok")
+
+    def test_removing_the_requester_stops_its_open_requests(self):
+        rid = H.create(self.reg)
+        other = H.create(self.reg, caller=H.OTHER, scope="theirs")
+        done = H.create(self.reg, scope="done")
+        self.assertEqual(self.submit(done, self.proof_for(done))[0], "Ok")
+        self.reg.remove_requester(H.CONTROLLER, H.REQUESTER)
+        self.ver.calls = 0
+        self.assertErr(self.register(rid), "no longer allowed")
+        self.assertErr(self.submit(rid, self.proof_for(rid)), "no longer allowed")
+        self.assertEqual(self.ver.calls, 0, "no cycles are spent on it")
+        self.assertEqual(self.reg.request_info(rid)["attempts"], 0)
+        # others are not affected, and what was already answered stays readable by its requester
+        self.assertEqual(self.register(other)[0], "Ok")
+        self.assertEqual(self.reg.result(H.REQUESTER, done)["status"], "Verified")
+        self.assertEqual(self.reg.request_info(rid)["status"], "Open")
+        # adding the requester again brings the open request back to life
+        self.reg.add_requester(H.CONTROLLER, H.REQUESTER)
+        self.assertEqual(self.register(rid, "after re-adding")[0], "Ok")
+        self.assertEqual(self.submit(rid, self.proof_for(rid))[0], "Ok")
+
+    def test_the_cheap_check_inspect_message_uses(self):
+        rid = H.create(self.reg)
+        self.assertEqual(self.reg.check_registration_request(rid)["id"], rid)
+        self.reg.remove_requester(H.CONTROLLER, H.REQUESTER)
+        with self.assertRaisesRegex(ApiError, "no longer allowed"):
+            self.reg.check_registration_request(rid)
+        with self.assertRaisesRegex(ApiError, "unknown"):
+            self.reg.check_registration_request(1 << 63)
+
+
 class Governance(unittest.TestCase):
     def setUp(self):
-        self.reg, self.env = H.new_registry()
+        self.reg, self.env = H.new_registry(requesters=())  # the log starts with "init" alone
 
     def kinds(self):
         return [e["kind"] for e in self.reg.change_log(0, 100)]

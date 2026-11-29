@@ -38,5 +38,6 @@ exec bwrap \
   ${IPP_LOCAL_FOREVER:+--setenv IPP_LOCAL_FOREVER "$IPP_LOCAL_FOREVER"} \
   ${IPP_CSCA_PROPOSAL:+--setenv IPP_CSCA_PROPOSAL "$IPP_CSCA_PROPOSAL"} \
   ${IPP_VK_DIR:+--setenv IPP_VK_DIR "$IPP_VK_DIR"} \
+  ${IPP_REQUESTERS:+--setenv IPP_REQUESTERS "$IPP_REQUESTERS"} \
   --chdir "$S" \
   "$@"

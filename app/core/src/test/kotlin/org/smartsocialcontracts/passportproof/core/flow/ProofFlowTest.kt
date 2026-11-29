@@ -40,6 +40,7 @@ class ProofFlowTest {
         assertEquals(7L, verified.requestId)
         assertEquals(listOf("reg_dsc_rsa2048_sha256", "reg_sod_rsa2048_sha256", "reg_dg_sha256", "request_aa_rsa"), prover.proved)
         assertEquals(1, registry.registered.size)
+        assertEquals("the registry takes a registration only for a request", listOf(7L), registry.registeredFor)
         val (id, proof) = registry.submitted.single()
         assertEquals(7L, id)
         assertEquals("request_aa_rsa", proof.circuitId)
