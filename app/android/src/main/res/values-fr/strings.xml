@@ -63,7 +63,7 @@
 
     <!-- The details that open the chip -->
     <string name="mrz_title">Votre passeport</string>
-    <string name="mrz_lead">Ces informations ouvrent la puce. Elles restent sur ce téléphone et ne sont pas conservées.</string>
+    <string name="mrz_lead">Ces informations ouvrent la puce. Elles restent sur ce téléphone et ne sont pas conservées. Si vous mémorisez le document, un code formé à partir d\'elles est conservé.</string>
     <string name="mrz_camera">Les lire avec l\'appareil photo</string>
     <string name="mrz_number">Numéro de document</string>
     <string name="mrz_birth">Date de naissance</string>

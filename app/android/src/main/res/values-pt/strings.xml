@@ -63,7 +63,7 @@
 
     <!-- The details that open the chip -->
     <string name="mrz_title">Seu passaporte</string>
-    <string name="mrz_lead">Estes dados abrem o chip. Ficam neste telefone e não são guardados.</string>
+    <string name="mrz_lead">Estes dados abrem o chip. Ficam neste telefone e não são guardados. Se você lembrar o documento, um código feito com eles é guardado.</string>
     <string name="mrz_camera">Ler com a câmera</string>
     <string name="mrz_number">Número do documento</string>
     <string name="mrz_birth">Data de nascimento</string>

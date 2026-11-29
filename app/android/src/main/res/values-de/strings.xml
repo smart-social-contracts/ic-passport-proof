@@ -63,7 +63,7 @@
 
     <!-- The details that open the chip -->
     <string name="mrz_title">Ihr Reisepass</string>
-    <string name="mrz_lead">Diese Angaben öffnen den Chip. Sie bleiben auf diesem Smartphone und werden nicht gespeichert.</string>
+    <string name="mrz_lead">Diese Angaben öffnen den Chip. Sie bleiben auf diesem Smartphone und werden nicht gespeichert. Wenn Sie das Dokument merken, wird ein daraus gebildeter Code aufbewahrt.</string>
     <string name="mrz_camera">Mit der Kamera lesen</string>
     <string name="mrz_number">Dokumentnummer</string>
     <string name="mrz_birth">Geburtsdatum</string>

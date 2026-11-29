@@ -63,7 +63,7 @@
 
     <!-- The details that open the chip -->
     <string name="mrz_title">Je paspoort</string>
-    <string name="mrz_lead">Met deze gegevens wordt de chip geopend. Ze blijven op deze telefoon en worden niet opgeslagen.</string>
+    <string name="mrz_lead">Met deze gegevens wordt de chip geopend. Ze blijven op deze telefoon en worden niet opgeslagen. Als je het document onthoudt, wordt een code die ervan is gemaakt bewaard.</string>
     <string name="mrz_camera">Lezen met de camera</string>
     <string name="mrz_number">Documentnummer</string>
     <string name="mrz_birth">Geboortedatum</string>

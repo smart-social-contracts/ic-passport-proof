@@ -133,13 +133,11 @@ class ScreenCatalogue(private val context: Context) {
         Shot("passport-details-from-camera") { mrzScreen(ui, detailsTitle, false, null, MrzKey.fromFields("X0000000A", "900101", "350101"), null, mrzActions).view },
         Shot("passport-details-problem") { mrzScreen(ui, detailsTitle, false, words.of(MrzException(MrzProblem.CHECK_DIGIT, MrzField.BIRTH_DATE)), null, null, mrzActions).view },
         Shot("passport-details-chosen-document") { mrzScreen(ui, detailsTitle, false, null, null, second, mrzActions).view },
-        Shot("passport-details-saved-code-refused") { mrzScreen(ui, detailsTitle, false, text(R.string.mrz_saved_refused), null, mine, mrzActions).view },
         Shot("passport-details-zone") { mrzScreen(ui, detailsTitle, zoneMode = true, problem = words.of(MrzException(MrzProblem.ZONE_SHAPE)), fromCamera = null, chosen = null, actions = mrzActions).view },
         Shot("camera-zone", landscape = true) { camera(FrameGuideView.ZONE, R.string.camera_zone_picture, R.string.camera_zone_hint, R.string.camera_type_instead) },
         Shot("camera-request-code", landscape = true) { camera(FrameGuideView.CODE, R.string.qr_picture, R.string.qr_hint, R.string.qr_paste_instead) },
         Shot("chip-waiting") { scanScreen(ui, ScanState.Listening, antenna = null, savedFor = null, actions = scanActions).view },
         Shot("chip-waiting-antenna-known") { scanScreen(ui, ScanState.Listening, antenna, null, scanActions).apply { status!!.text = text(R.string.scan_reading_security) }.view },
-        Shot("chip-waiting-saved-details") { scanScreen(ui, ScanState.Listening, antenna, "My passport", scanActions).view },
         Shot("chip-failed-moved") { scanScreen(ui, ScanState.Failed(text(R.string.scan_lost), wrongDetails = false), antenna, null, scanActions).view },
         Shot("chip-failed-wrong-details") { scanScreen(ui, ScanState.Failed(text(R.string.scan_denied), wrongDetails = true), null, null, scanActions).view },
         Shot("chip-nfc-off") { scanScreen(ui, ScanState.NfcOff, null, null, scanActions).view },
@@ -153,9 +151,6 @@ class ScreenCatalogue(private val context: Context) {
         Shot("proving-known-document") { proving(answering) },
         Shot("failure-network") { failureScreen(ui, words.of(IOException()), maybeSent = true, onRetry = {}, onHome = {}, onBack = {}) },
         Shot("failure-registry-refused") { failureScreen(ui, Failure(text(R.string.error_refused), "request already answered"), false, {}, {}, {}) },
-        Shot("failure-passport-already-answered") {
-            failureScreen(ui, words.of(RegistryRefusedException("this document has already answered a request in this scope (nullifier used)")), false, {}, {}, {})
-        },
         Shot("unsupported-document") {
             unsupportedScreen(ui, "This document uses the hash SHA-224, which this version of the app cannot prove yet.", technicalDetails, {}, {}, {})
         },
@@ -181,6 +176,11 @@ class ScreenCatalogue(private val context: Context) {
         Shot("documents-add-already-there") { addDocumentScreen(ui, known = "My passport", problem = null, onAdd = {}, onCancel = {}) },
         Shot("documents-choose") { documentPickerScreen(ui, words, listOf(mine, second), {}, {}) },
         Shot("documents-rename") { renameScreen(ui, mine, {}, {}) },
+        Shot("chip-waiting-saved-details") { scanScreen(ui, ScanState.Listening, antenna, "My passport", scanActions).view },
+        Shot("passport-details-saved-code-refused") { mrzScreen(ui, detailsTitle, false, text(R.string.mrz_saved_refused), null, mine, mrzActions).view },
+        Shot("failure-passport-already-answered") {
+            failureScreen(ui, words.of(RegistryRefusedException("this document has already answered a request in this scope (nullifier used)")), false, {}, {}, {})
+        },
         Shot("licences") {
             licencesScreen(ui, "ic-passport-proof is free software under the Apache License 2.0.\n\nIt contains JMRTD and SCUBA (LGPL), BouncyCastle (MIT), Tesseract and Leptonica, and ZXing (Apache 2.0).", listOf("Apache 2.0" to {}, "LGPL 3.0" to {}), {})
         },

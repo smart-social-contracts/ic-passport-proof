@@ -71,7 +71,7 @@
 
     <!-- The details that open the chip -->
     <string name="mrz_title">Your passport</string>
-    <string name="mrz_lead">These details open the chip. They stay on this phone and are not stored.</string>
+    <string name="mrz_lead">These details open the chip. They stay on this phone and are not stored. If you remember the document, a code made from them is kept.</string>
     <string name="mrz_camera">Read them with the camera</string>
     <string name="mrz_number">Document number</string>
     <string name="mrz_birth">Date of birth</string>
