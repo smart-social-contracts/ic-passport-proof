@@ -1,0 +1,123 @@
+name: prover-native
+
+# The on-device prover (app/prover-native). Host tests hold it against the pinned nargo, bb and verifier crate;
+# the arm64 library is built from source twice and compared (R10, R12). Nothing is cached, uploaded or published.
+# Compiling Barretenberg takes most of an hour on a runner, so this runs only when the prover or the pinned
+# proving toolchain changes, not on every circuit change.
+
+on:
+  pull_request:
+    paths:
+      - "app/prover-native/**"
+      - "app/android/src/main/kotlin/org/smartsocialcontracts/passportproof/prover/**"
+      - "circuits/TOOLCHAIN"
+      - ".github/workflows/prover-native.yml"
+  push:
+    branches: [main]
+    paths:
+      - "app/prover-native/**"
+      - "app/android/src/main/kotlin/org/smartsocialcontracts/passportproof/prover/**"
+      - "circuits/TOOLCHAIN"
+      - ".github/workflows/prover-native.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prover-native-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  host:
+    name: host tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned NDK, Rust, nargo and bb (sha256 checked)
+        run: |
+          app/prover-native/install-toolchain.sh "$RUNNER_TEMP/toolchain"
+          circuits/install-toolchain.sh "$RUNNER_TEMP/noir"
+          echo "$RUNNER_TEMP/toolchain/rust/bin" >> "$GITHUB_PATH"
+          echo "$RUNNER_TEMP/noir" >> "$GITHUB_PATH"
+          echo "ANDROID_NDK_HOME=$RUNNER_TEMP/toolchain/ndk" >> "$GITHUB_ENV"
+          echo "IPP_NATIVE_SOURCES=$RUNNER_TEMP/sources" >> "$GITHUB_ENV"
+      - name: Fetch the pinned C++ sources (sha256 checked)
+        run: app/prover-native/fetch-sources.sh "$IPP_NATIVE_SOURCES"
+      - name: Cargo.lock uses the crates of nargo 1.0.0
+        run: |
+          cargo fetch --locked --manifest-path app/prover-native/Cargo.toml
+          app/prover-native/check-lock.py
+      - name: Prove with the library, verify with bb and the verifier crate
+        run: app/prover-native/test-host.sh "$RUNNER_TEMP/host"
+
+  # The same commit, built twice: on two runner images, from two different paths, with a different locale, time
+  # zone and umask. The libraries must be byte for byte equal. Each job reports its hash, the last job compares.
+  arm64-a:
+    name: libippprover.so, ubuntu-24.04
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    outputs:
+      sha256: ${{ steps.build.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned NDK and Rust (sha256 checked)
+        run: |
+          app/prover-native/install-toolchain.sh "$RUNNER_TEMP/toolchain"
+          echo "$RUNNER_TEMP/toolchain/rust/bin" >> "$GITHUB_PATH"
+          echo "ANDROID_NDK_HOME=$RUNNER_TEMP/toolchain/ndk" >> "$GITHUB_ENV"
+          echo "IPP_NATIVE_SOURCES=$RUNNER_TEMP/sources" >> "$GITHUB_ENV"
+      - name: Fetch the pinned C++ sources (sha256 checked)
+        run: app/prover-native/fetch-sources.sh "$IPP_NATIVE_SOURCES"
+      - name: Build
+        id: build
+        run: |
+          app/prover-native/build.sh
+          echo "sha256=$(sha256sum app/prover-native/out/jniLibs/arm64-v8a/libippprover.so | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+  arm64-b:
+    name: libippprover.so, ubuntu-22.04
+    runs-on: ubuntu-22.04
+    timeout-minutes: 150
+    outputs:
+      sha256: ${{ steps.build.outputs.sha256 }}
+    env:
+      TZ: Pacific/Kiritimati
+      LANG: tr_TR.UTF-8
+      CARGO_HOME: ${{ github.workspace }}/another/cargo/home
+      CARGO_TARGET_DIR: ${{ github.workspace }}/another/target
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: a/much/longer/and/different/checkout/path
+      - name: Install the pinned NDK and Rust (sha256 checked)
+        run: |
+          a/much/longer/and/different/checkout/path/app/prover-native/install-toolchain.sh "$HOME/elsewhere"
+          echo "$HOME/elsewhere/rust/bin" >> "$GITHUB_PATH"
+          echo "ANDROID_NDK_HOME=$HOME/elsewhere/ndk" >> "$GITHUB_ENV"
+          echo "IPP_NATIVE_SOURCES=$HOME/elsewhere/the-sources" >> "$GITHUB_ENV"
+      - name: Fetch the pinned C++ sources (sha256 checked)
+        run: a/much/longer/and/different/checkout/path/app/prover-native/fetch-sources.sh "$IPP_NATIVE_SOURCES"
+      - name: Build
+        id: build
+        run: |
+          umask 077
+          a/much/longer/and/different/checkout/path/app/prover-native/build.sh "$RUNNER_TEMP/elsewhere"
+          echo "sha256=$(sha256sum "$RUNNER_TEMP/elsewhere/arm64-v8a/libippprover.so" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+  reproducible:
+    name: the two builds are identical
+    needs: [arm64-a, arm64-b]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Compare the hashes
+        run: |
+          echo "ubuntu-24.04: ${{ needs.arm64-a.outputs.sha256 }}"
+          echo "ubuntu-22.04: ${{ needs.arm64-b.outputs.sha256 }}"
+          [ -n "${{ needs.arm64-a.outputs.sha256 }}" ] && [ "${{ needs.arm64-a.outputs.sha256 }}" = "${{ needs.arm64-b.outputs.sha256 }}" ]

@@ -10,6 +10,9 @@ _Updated 29 Nov 2026._
   - [chip authentication](phase0/aa-ca.md);
   - [app stack](phase0/app-stack.md);
   - [proving cost](../spikes/proving/RESULTS.md).
+- The on-device prover ([app/prover-native](../app/prover-native/README.md)): `libippprover.so` for arm64 builds
+  from source with the NDK, twice to the same bytes, and the same code proves on x86-64 what `nargo` and `bb` prove.
+  It has not run on a phone.
 
 ## Next
 - Phase 1: circuits (registration + request), the verifier and registry canisters, PocketIC tests with synthetic passports.
