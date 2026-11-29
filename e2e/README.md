@@ -69,6 +69,11 @@ Builds on the laptop: `libippprover.so` for x86-64 in 11 minutes the first time 
 circuit files in 4.6 minutes, the canister wasm files in 1.5 minutes once the crates were downloaded. Built outputs are
 kept: the library is built again only when its sources change, the circuit files when the manifest does.
 
+On a GitHub `ubuntu-24.04` runner with nothing cached (the first CI run, 29 Nov 2026), `run.sh` took 14 minutes:
+`libippprover.so` 7.0 min, the circuit files 1.9, Gradle 1.3, the canister wasm files and `deploy_local` 1.7. Then
+`rsa_aa`'s whole flow took 13.1 s (proofs 3.2 / 3.0 / 3.2 s and 2.9 s for the request), `ecdsa_noaa`'s 18.8 s
+(10.2 / 4.6 / 3.2 s and 0.24 s), `register_document` 0.27–0.29 s, `submit_proof` 0.20–0.25 s, a refused replay 0.21 s.
+
 ## What it proves, and what it does not
 
 It shows that the pieces built separately work together, over the real interfaces: the requester's signed calls and
