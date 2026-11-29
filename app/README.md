@@ -46,7 +46,7 @@ Our own client, about 1,100 lines, for an anonymous caller (docs/phase0/app-stac
 
 | File | What |
 |---|---|
-| `Cbor.kt`, `Leb128.kt`, `Principal.kt` | CBOR (bounded, no floats or indefinite lengths), LEB128, principal text |
+| `Cbor.kt`, `Leb128.kt`, `Principal.kt` | CBOR (bounded; no floats; indefinite-length arrays and maps, as replicas send query replies), LEB128, principal text |
 | `RequestId.kt` | the representation-independent hash; tested with the interface spec's example |
 | `HashTree.kt`, `Certificate.kt`, `Bls.kt` | state tree, delegation and canister-range checks, BLS12-381 check with BouncyCastle |
 | `IcAgent.kt` | `call` (certified, replicated: v4 then v3, polling `read_state` after a 202) and `query` (not certified) |
