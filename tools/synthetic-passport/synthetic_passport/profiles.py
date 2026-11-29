@@ -3,10 +3,11 @@ from synthetic_passport import der, ec
 
 
 class Profile:
-    def __init__(self, name, summary, csca_key, csca_hash, dsc_key, sod_hash, aa, holder):
+    def __init__(self, name, summary, csca_key, csca_hash, dsc_key, sod_hash, aa, holder, csca_exponent=65537):
         self.name = name
         self.summary = summary
         self.csca_key = csca_key  # ("rsa", bits) or ("ec", curve)
+        self.csca_exponent = csca_exponent  # of an RSA CSCA; the circuits take 65537 only
         self.csca_hash = csca_hash  # the hash of the CSCA's signature on the DSC certificate
         self.dsc_key = dsc_key
         self.sod_hash = sod_hash  # data groups, signed attributes and the DSC's signature all use it

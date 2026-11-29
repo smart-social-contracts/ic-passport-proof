@@ -48,9 +48,8 @@ jobs:
         run: |
           circuits/vectors/generate.py
           git diff --exit-code -- crypto-py/tests/vectors
-      - name: Compile every circuit
-        working-directory: circuits
-        run: nargo compile --workspace
+      - name: Compile every circuit; the compiler reports nothing that was not reviewed
+        run: circuits/scripts/check-diagnostics
       - name: PUBLIC_INPUTS.md is what the compiled circuits declare
         run: |
           circuits/scripts/public-inputs

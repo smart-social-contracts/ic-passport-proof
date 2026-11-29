@@ -13,3 +13,6 @@ build/
 .kotlin/
 app/circuit-assets/
 app/android/src/main/assets/srs/
+app/third_party/
+app/android/src/main/assets/tessdata/
+.cxx/

@@ -16,6 +16,16 @@ BouncyCastle 1.87 (bcprov, bcutil)
 Kotlin standard library 2.2.21
   Apache License 2.0.
 
+Tesseract 5.5.1, Leptonica 1.85.0, libjpeg v9f, libpng 1.6.48 (reading the machine readable zone with the camera)
+  Built from source in this app's pipeline, from the sources of Tesseract4Android (Apache-2.0, Copyright Adaptech s.r.o.)
+  at a pinned commit. Tesseract: Apache License 2.0 (Tesseract-Apache-2.0-LICENSE.txt). Leptonica: BSD-style
+  (Leptonica.txt). libjpeg: the licence of the Independent JPEG Group (libjpeg-IJG-README.txt): this software is based in
+  part on the work of the Independent JPEG Group. libpng: the libpng licence (libpng.txt).
+
+MRZ language data (mrz.traineddata)
+  tessdata_best of DoubangoTelecom/tesseractMRZ, BSD 3-Clause (Doubango-tesseractMRZ-BSD-3-Clause.txt), Copyright (c) 2019
+  DoubangoTelecom. Pinned by commit and SHA-256; see docs/design/mrz-ocr.md in the source.
+
 Test data and ideas
   The retry and timeout policy for reading the chip follows ideas of the Apache-2.0 licensed Android NFC module of
   the zkpassport/mobile-app project. No code was copied.

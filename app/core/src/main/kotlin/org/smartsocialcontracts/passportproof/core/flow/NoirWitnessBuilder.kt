@@ -34,7 +34,7 @@ class NoirWitnessBuilder(private val newSalt: () -> BigInteger) : WitnessBuilder
         val match = findCsca(trustAnchors, dsc)
         val anchor = match.entry
         val cscaKey = match.key
-        val dscId = "reg_dsc_${algorithmOf(cscaKey)}_${dsc.signatureHash}"
+        val dscId = "reg_dsc_${algorithmOf(match)}_${dsc.signatureHash}"
         val sodId = "reg_sod_${dsc.key.algorithm}_${sod.digestAlgorithm}"
         val dgId = "reg_dg_${sod.digestAlgorithm}"
         for (id in listOf(dscId, sodId, dgId)) requireSupported(id)
@@ -144,8 +144,12 @@ class NoirWitnessBuilder(private val newSalt: () -> BigInteger) : WitnessBuilder
         throw ProverException("The registry does not list the certificate authority of this document, so it cannot be registered yet.")
     }
 
-    private fun algorithmOf(key: CscaKey) = when (key) {
-        is CscaKey.Rsa -> "rsa${(key.modulus.bitLength() + 7) / 8 * 8}"
+    /**
+     * The CSCA key as the circuit ids name it. A circuit for an RSA key computes with one public exponent, which is not
+     * an input: 65537, or 3 for the circuits named `_e3`.
+     */
+    private fun algorithmOf(match: CscaMatch) = when (val key = match.key) {
+        is CscaKey.Rsa -> "rsa${(key.modulus.bitLength() + 7) / 8 * 8}" + if (match.rsaExponent == EXPONENT_3) "_e3" else ""
         is CscaKey.Ec -> if (key.curve == "secp256r1") "p256" else "p384"
     }
 
@@ -170,7 +174,6 @@ class NoirWitnessBuilder(private val newSalt: () -> BigInteger) : WitnessBuilder
                 val size = (key.modulus.bitLength() + 7) / 8
                 inputs.bytes("csca_pubkey", SignerKey.fixed(key.modulus, size))
                     .bytes("csca_pubkey_redc_param", redcParam(key.modulus, size))
-                    .number("exponent", checkNotNull(match.rsaExponent))
             }
             is CscaKey.Ec -> inputs.bytes("csca_pubkey_x", key.x).bytes("csca_pubkey_y", key.y)
         }
@@ -191,6 +194,7 @@ class NoirWitnessBuilder(private val newSalt: () -> BigInteger) : WitnessBuilder
         /** Width in bytes of the Active Authentication key in `request_aa_rsa`. */
         const val AA_KEY_SIZE = 256
         private const val REDC_OVERFLOW_BITS = 6
+        private val EXPONENT_3 = BigInteger.valueOf(3)
 
         val SUPPORTED = setOf(
             "reg_dsc_rsa4096_sha256", "reg_dsc_p384_sha384", "reg_sod_rsa2048_sha256", "reg_sod_p256_sha256", "reg_dg_sha256",
