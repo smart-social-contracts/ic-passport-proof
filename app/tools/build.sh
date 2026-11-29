@@ -3,4 +3,6 @@
 #   tools/build.sh assembleRelease
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# The SRS goes into the APK as an asset (not committed: 32 MiB). srs.sh checks its sha256 whether it downloads or finds it.
+prover-native/srs.sh android/src/main/assets/srs
 exec gradle --no-daemon --no-build-cache --no-configuration-cache --console=plain "$@"

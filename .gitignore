@@ -12,3 +12,4 @@ build/
 .pytest_cache/
 .kotlin/
 app/circuit-assets/
+app/android/src/main/assets/srs/

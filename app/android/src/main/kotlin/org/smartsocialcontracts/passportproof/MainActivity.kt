@@ -364,7 +364,7 @@ class MainActivity : Activity() {
         worker.execute {
             val result = try {
                 val agent = IcAgent(config.baseUrl, IcHttpTransport(config.allowLocal), CertificateVerifier(config.rootKey))
-                val flow = ProofFlow(RegistryClient(agent, info.registry), UnavailableProver, AssetCircuitSource(this), NoirWitnessBuilder(), openingStore)
+                val flow = ProofFlow(RegistryClient(agent, info.registry), NativeProverAdapter(this), AssetCircuitSource(this), NoirWitnessBuilder(), openingStore, merklePath = ::nativeMerklePath)
                 Result.success(flow.run(info, chip, remember) { event -> lastEvent = event; runOnUiThread { (status as TextView).text = describe(event) } })
             } catch (e: Exception) {
                 Result.failure(e)
