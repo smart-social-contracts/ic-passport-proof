@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- R7: these three permissions and no others. CAMERA is only for reading the MRZ. -->
+    <!-- R7: these three permissions and no others. CAMERA reads the MRZ and request QR codes, only while those screens are shown. -->
     <uses-permission android:name="android.permission.NFC" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.CAMERA" />

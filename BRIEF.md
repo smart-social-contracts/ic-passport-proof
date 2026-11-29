@@ -181,8 +181,8 @@ and a measurement.
   - Document the leaked-chip-data replay risk for documents without AA/CA.
 - **R6 Consent.** Disclose only what the request asks for and the user approves on screen. Show the requester and
   the request in plain words. The user can decline.
-- **R7 Permissions.** Only NFC, INTERNET and CAMERA, and the camera only for MRZ reading. Manual MRZ entry must work
-  without the camera.
+- **R7 Permissions.** Only NFC, INTERNET and CAMERA. The camera reads the MRZ and request QR codes, only while those
+  screens are shown (QR codes: maintainer's decision, 29 Nov 2026). Manual MRZ entry must work without the camera.
 - **R8 On-device proving only.** No cloud prover. Target: a mid-range phone with 4 GB RAM proves within about 60 s.
   Validate this in phase 0, and choose the circuits accordingly.
 - **R9 No face match or biometrics** in this version.
