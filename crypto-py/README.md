@@ -9,6 +9,7 @@ extensions. Copy or install the `ipp_crypto` package as it is.
 | `poseidon2` | `poseidon2_permutation(state)`, `poseidon2_hash(inputs, length=None)` = Noir's `Poseidon2::hash`, `FIELD_MODULUS` |
 | `merkle` | `IncrementalTree` (the document tree: `insert`, `root`, `to_bytes`/`from_bytes`), `path(leaves, index)`, `root_from_path` |
 | `csca` | `csca_leaf`, `csca_fingerprint`, `csca_root(leaves)`, `csca_path` |
+| `countries` | `issuing_state(certificate_country)`: the state code of a leaf (ISO alpha-3 plus the ICAO special cases), `state_from_mrz` |
 | `request` | `scope_id`, `query_hash`, `binding`, `binding_words`, `aa_challenge`, `nullifier`, the mask bits |
 | `public_inputs` | `pack(circuit_id, values)`, `parse(circuit_id, data)`, `layout`, the `chip_auth` values, `nationality_text` |
 | `document` | `comm_1`, `comm_2`, `private_nullifier`, `dg15_hash`, `document_leaf` (the phone's side; the registry only sees them as proof outputs) |
@@ -28,6 +29,10 @@ depth 24, the CSCA tree depth 16. The registry keeps the document tree as a fron
 leaf      = Poseidon2(0, 0, 0, int(u8(1) || country[3] || u32be(not_after)), fingerprint, *pack_be_31(public_key))
 csca_root = root of the depth-16 tree of the leaves
 ```
+
+`country` is the issuing-state code of the MRZ as the circuits compare it: `reg_dsc_*` puts the leaf's code into
+`comm_1` and `reg_sod_*` recomputes `comm_1` with the code from DG1, after turning Germany's `D<<` into `DEU`.
+`countries.issuing_state("DE") == "DEU"`, `("EU") == "EUE"`, `("UN") == "UNO"`; the module lists every special case.
 
 **Document leaf** (ours, `circuits/lib/ipp`):
 
