@@ -1,3 +1,4 @@
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["."]
+# circuit_inputs needs ipp_crypto
+pythonpath = [".", "../../crypto-py"]

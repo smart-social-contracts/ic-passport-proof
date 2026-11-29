@@ -26,7 +26,7 @@ jobs:
   circuits:
     name: Circuits with the pinned toolchain
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -48,6 +48,22 @@ jobs:
         run: |
           circuits/vectors/generate.py
           git diff --exit-code -- crypto-py/tests/vectors
+      - name: Compile every circuit
+        working-directory: circuits
+        run: nargo compile --workspace
+      - name: PUBLIC_INPUTS.md is what the compiled circuits declare
+        run: |
+          circuits/scripts/public-inputs
+          git diff --exit-code -- circuits/PUBLIC_INPUTS.md
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: The committed fixtures verify with the verifier crate
+        run: circuits/scripts/check-fixtures
+      - name: Execute the circuits on the synthetic passports; prove fresh requests end to end
+        run: |
+          pip install --require-hashes -r crypto-py/requirements-dev.txt
+          cd circuits && python -m pytest
       - name: No unpinned Noir dependency was used
         run: circuits/deps.sh verify
 

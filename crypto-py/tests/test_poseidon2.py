@@ -17,6 +17,11 @@ def test_permutation_matches_barretenberg_test_vector():
     ]
 
 
+def test_permutation_of_the_largest_elements_matches_noir(noir):
+    # the implementation reduces lazily, and its intermediate values are largest here
+    assert poseidon2_permutation([FIELD_MODULUS - 1] * 4) == noir["out"]["permutation_of_largest"]
+
+
 def test_hash_matches_noir_for_every_length(noir):
     fields = noir["in"]["fields"]
     expected = noir["out"]["hash_by_length"]

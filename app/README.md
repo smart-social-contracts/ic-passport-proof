@@ -74,6 +74,97 @@ delegation, and on every bit-flipped variant of it.
 - Debug builds only: `adb shell am start -a android.intent.action.VIEW -d 'ipp://request?c=...&r=...' --es ic_host http://localhost:4943 --es ic_root_key <hex DER root key>`
   points the app at a local replica. Release builds ignore both extras.
 
+## Reading the chip (`core/.../chip`, `android/.../nfc`)
+
+JMRTD 0.8.10, scuba 0.1.0 and BouncyCastle, unmodified, from Maven Central (LGPL notices and texts are in the app, under
+"About and licences", and in `NOTICE`).
+
+- `ChipReader` is the seam: `NfcChipReader` reads a real chip, the tests replay a synthetic one. It returns `ChipData`:
+  the raw EF.COM, EF.SOD, EF.DG1 and, if the SOD lists it, EF.DG15, plus the chip's Active Authentication answer.
+  DG2, the photo, is never read (R9).
+- One attempt (`JmrtdChipReader`): PACE with the CAN or the MRZ if EF.CardAccess offers it, else BAC (also if PACE fails
+  for a reason other than a lost link); EF.COM, EF.SOD, EF.DG1; EF.DG15 and `INTERNAL AUTHENTICATE` with the request's
+  8-byte challenge if the SOD lists DG15. A chip that has DG15 but does not answer gives `ActiveAuthOutcome.Failed`, so
+  the proof can say `aa_skipped` instead of silently dropping to `none_unsupported`.
+- Retries (`NfcChipReader`, `RetryPolicy`): failures that holding the document still can fix (lost link, timeout) repeat
+  the whole session up to three times with a longer transceive timeout (8, 12, 16 s, at most 20) and smaller reads
+  (224, 160, 112 bytes). A refused key (`ACCESS_DENIED`) is never retried. The numbers follow the field-tested policy of
+  the Apache-2.0 NFC module of the app the maintainers examined in phase 0; no code was copied (see `NOTICE`).
+- `ChipChecks` runs on the phone before any proof: the data groups must match the SOD's hashes, and the AA answer must
+  verify under the DG15 key (`ActiveAuthVerifier`: ISO 9796-2 scheme 1 for RSA, plain r||s ECDSA). The certificate
+  chain from the state's CSCA to the SOD is checked inside the proof, not here.
+- The screen tells the user where to hold the document and what is happening (unlocking, reading, authenticating, a
+  retry). Reader mode is used, with no NDEF check and a longer presence-check delay.
+- R8 keeps BouncyCastle, JMRTD and scuba whole: BouncyCastle loads its algorithms by class name, which a shrinker cannot
+  see, and this cannot be tested on the JVM. The release APK is about 2.7 MB without the prover.
+
+Tested on the JVM only: AA against BouncyCastle's independent ISO 9796-2 signer (SHA-1 and SHA-256 trailers) and ECDSA
+(NIST and Brainpool); the retry policy; the JMRTD flow against cards that refuse everything or lose the link. **Not
+tested on a real chip or phone** (none was available): PACE, BAC, extended-length reads and the NFC screen need the first
+real passport test.
+
+## Proving (`core/.../crypto`, `prover`, `flow`)
+
+- `crypto/` is a Kotlin port of the reference `crypto-py/ipp_crypto`: Poseidon2, byte packing, the Merkle trees, the
+  trust-anchor leaf, the document leaf, the private and scoped nullifiers, the chain commitments and the public input
+  layouts. `CryptoVectorsTest` compares every function with the results of `nargo execute`
+  (`crypto-py/tests/vectors/noir.json`), so the three implementations (Noir, Python, Kotlin) agree.
+- `prover/Prover.kt`: a thin interface over the native library built in `prover-native/`: `version()`, `prove(circuit,
+  inputs)` and `verificationKey(circuit)`. The native `prove` returns `u32be(proof length) || proof || public inputs`;
+  `Prover.decode` reads that. **The prover must report Barretenberg 5.2.1** (`Toolchain.BB_VERSION`, from
+  `circuits/TOOLCHAIN`): `Prover.requireExpectedVersion` refuses to start otherwise, because the canister's verifier
+  rejects proofs of other versions. The version string only has to contain `5.2.1` as a whole number.
+- `flow/ProofFlow.kt` answers one request with a document just read: `DocumentOpening` (salt, DG1, private nullifier from
+  the SOD, DG15; `SodParts` takes the SOD's content and signature in the form the circuits take them) and its leaf; the
+  registry's leaves are downloaded and the app computes its own path; if the leaf is not in the tree the three
+  registration proofs are made and sent first; then the request proof. **Every proof is checked against the request
+  before anything is sent**: its public inputs must carry the request's scope id, binding, mask, min age and the tree
+  root the app computed, and the fresh-chip-authentication value if the request demands it; a registration proof must
+  output the leaf the app computed. A request that demands the chip's proof is refused up front for a document that
+  cannot give it.
+- Storage (R1): nothing is stored unless the user ticks "Remember this document". Then the opening is encrypted with an
+  Android Keystore AES-256-GCM key in a file that is excluded from backups; "Forget it now" on the home screen deletes
+  the file and the key. One document at most.
+- The prover's native library goes to `prover-native/out/jniLibs/arm64-v8a/libippprover.so` (`sourceSets.main.jniLibs` in
+  `android/build.gradle.kts`; AGP does not strip it again). It is in `tools/native-allowlist.txt`, so `check-apk.sh`
+  accepts it and rejects any other `.so`. Circuits are read from `assets/circuits/<circuit id>.json`.
+
+**The registry's interface** is `canisters/registry/registry.did`. `RegistryDidTest` reads that file and checks the app against it: it
+builds Candid messages from the file's own types (a small `.did` parser and encoder in the tests, independent of the
+app's), feeds them to `RegistryClient`, and compares what the client sends with what the `.did` says for each method it
+calls (`request_info`, `document_tree`, `leaves`, `csca_entries`, `register_document`, `submit_proof`). Every status
+case and every `ChipAuth` case of the `.did` must be known to the app, and every field the app reads must exist. A
+rename in the canister fails CI here instead of failing on a phone. `request_info` is called as a replicated call;
+the others that change anything are update calls; the tree, the leaves and the trust anchors are queries. `result()`
+is not used: only the requester can read it, and the app shows the outcome from the reply of `submit_proof`, which is
+a certified reply. If that reply is lost on the way back, the app says the proof may have been recorded and asks
+the user to check with the requester before trying again, because a request is answered once.
+
+**Test registries.** A registry installed in test mode answers `environment = "test"`. The app treats anything other than
+`"production"` as a test: the consent screen and the result screen start with a red strip, "Test registry: not a
+real verification", and the result is titled "Proof accepted by a test registry".
+
+**What is stubbed.** The prover (`UnavailableProver`: every call says the library is not in this build) and the witness
+builder (`PendingWitnessBuilder`): the field names and array layouts of each circuit's inputs come with the circuits'
+`main` functions, and are not guessed. Until both exist the app stops at "The proof was not made", sends nothing, and
+says why. The flow, its checks and the registry calls are tested with an in-memory registry, a fake prover that echoes the
+public inputs it is given, and a fake witness builder. The registry's Candid answers (`Verified`, `TreeInfo`, `CscaEntry`)
+follow protocol section 8; the registry is not on main yet, so they are not tested against it.
+
+**Known cost.** The phone computes its Merkle path itself (protocol section 8), which hashes every leaf once. Poseidon2
+in Kotlin takes about 0.6 ms per hash on a loaded laptop, so a tree of 10^4 leaves costs about 13 s and 10^5 about two
+minutes, more on a phone. Fine for the first documents; for more, cache the tree levels between runs or call
+Barretenberg's Poseidon2 through the native library.
+
+## Test documents
+
+The tests that need a chip use the documents of `tools/synthetic-passport` (`rsa_aa` and `ecdsa_noaa`), made by an
+independent implementation, through `ToolPassport` and `ReplayChipReader`. Active Authentication answers for the RSA
+profile are computed with the tool's key by ICAO's formula, in both forms ISO 9796-2 allows (F^d, and the smaller of F^d
+and n - F^d); RSA AA with every trailer hash is also checked against BouncyCastle's ISO 9796-2 signer, and ECDSA AA
+against BouncyCastle's plain ECDSA. The tests read the repository's files through the `repo.root` property, so they
+fail if the tool's `passport.json` layout changes.
+
 ## Policy tests (R2, R3, R7, R12, R13)
 
 They run with the unit tests and in `tools/check-apk.sh`, and fail the build on:

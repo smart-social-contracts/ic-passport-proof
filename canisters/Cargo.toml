@@ -1,0 +1,34 @@
+[workspace]
+resolver = "2"
+members = ["verifier", "mock_verifier", "pocketic_tests"]
+
+[workspace.package]
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+
+[workspace.dependencies]
+candid = "0.10.41"
+ic-cdk = "0.20.3"
+ic-stable-structures = "0.7.2"
+serde = { version = "1", features = ["derive"] }
+serde_bytes = "0.11.19"
+sha2 = { version = "0.10.9", default-features = false }
+# zkVerify's port of Noir's UltraHonk Solidity verifier (Keccak transcript, bb v5.0.0), MIT/Apache-2.0.
+# Pinned to the revision measured in phase 0 (spikes/canister-verify). Moving it means moving circuits/TOOLCHAIN too.
+ultrahonk-no-std = { git = "https://github.com/zkVerify/ultrahonk_verifier", rev = "689f627c39403e09e9de08a0778cbfbda71fc412", default-features = false }
+pocket-ic = "16.1.0"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+debug = false
+panic = "abort"
+
+# The PocketIC harness is plain host code; no debug info keeps the shared build folder small.
+[profile.dev]
+debug = 0
+
+[profile.test]
+debug = 0

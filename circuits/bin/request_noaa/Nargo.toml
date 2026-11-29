@@ -1,0 +1,10 @@
+[package]
+name = "request_noaa"
+type = "bin"
+authors = ["ic-passport-proof contributors"]
+compiler_version = ">=1.0.0"
+
+[dependencies]
+ipp = { path = "../../lib/ipp" }
+request = { path = "../../lib/request" }
+utils = { path = "../../vendor/zkpassport/lib/utils" }

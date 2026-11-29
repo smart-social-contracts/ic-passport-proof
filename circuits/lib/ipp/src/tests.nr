@@ -22,9 +22,14 @@ fn dg15_hash_rejects_bytes_after_the_length() {
     let _ = dg15_hash(sample_dg15(), 164);
 }
 
-#[test(should_fail_with = "DG15 is empty")]
-fn dg15_hash_rejects_an_empty_file() {
-    let _ = dg15_hash([0; DG15_MAX_LENGTH], 0);
+#[test(should_fail_with = "DG15 is longer than a leaf can commit to")]
+fn dg15_hash_rejects_a_length_past_the_array() {
+    let _ = dg15_hash([0; DG15_MAX_LENGTH], DG15_MAX_LENGTH + 1);
+}
+
+#[test]
+fn no_dg15_commits_to_zero() {
+    assert(dg15_hash([0; DG15_MAX_LENGTH], 0) == 0);
 }
 
 #[test]

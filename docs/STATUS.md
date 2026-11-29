@@ -10,14 +10,23 @@ _Updated 29 Nov 2026._
   - [chip authentication](phase0/aa-ca.md);
   - [app stack](phase0/app-stack.md);
   - [proving cost](../spikes/proving/RESULTS.md).
-- The on-device prover ([app/prover-native](../app/prover-native/README.md)): `libippprover.so` for arm64 builds
-  from source with the NDK, twice to the same bytes, and the same code proves on x86-64 what `nargo` and `bb` prove.
-  It has not run on a phone.
+- Phase 1, in progress:
+  - toolchain pinned: nargo 1.0.0 + bb 5.2.1, checked against the verifier in CI;
+  - `crypto-py/ipp_crypto`, the reference encodings, with 84 tests against Noir;
+  - the synthetic passport generator;
+  - the verifier and registry canisters, with 79 host tests and 17 PocketIC tests. A registration costs about
+    0.95B cycles and a request about 0.27B;
+  - `tools/csca-update`: the four free master lists, signatures verified, 706 CSCAs, split proposals, a weekly CI run.
+- Phase 2, in progress: the app skeleton with policy checks, the IC client (certified calls, BLS), request intake,
+  consent, MRZ entry and NFC.
+  - The on-device prover ([app/prover-native](../app/prover-native/README.md)): `libippprover.so` for arm64 builds
+    from source with the NDK, twice to the same bytes, and the same code proves on x86-64 what `nargo` and `bb`
+    prove. It has not run on a phone.
 
 ## Next
-- Phase 1: circuits (registration + request), the verifier and registry canisters, PocketIC tests with synthetic passports.
-- Phase 2: the Android app.
-- Phase 3: the reproducible pipeline.
+- The circuits and their fixtures, then the end-to-end PocketIC test with real proofs.
+- The native prover wired into the app's build, and its first run on a phone.
+- Phase 3: the release pipeline (container image, double build, SBOM, draft release).
 
 ## Open questions for the maintainer
 1. **R5 narrowed to AA.** Chip Authentication can't be shown to a third party, so the result reports only AA.
@@ -28,3 +37,7 @@ _Updated 29 Nov 2026._
    exception wanted instead?
 4. **Product name and `applicationId`.** Working name `ic-passport-proof`, `org.smartsocialcontracts.passportproof.dev`.
 5. **No phone was available.** The R8 phone measurement needs one.
+6. **CSCA revocation (T9b).** Removing a trust anchor doesn't yet invalidate documents registered under it. Is the
+   v2 fix in the threat model acceptable as the plan?
+7. **NPKD retrieval limit.** While the CSCA tool was being built, npkd.nl was fetched about five times in an hour,
+   against its once-a-day limit. The weekly CI job is within it.

@@ -9,6 +9,15 @@ class IcRejectedException(val code: Long, message: String, val errorCode: String
 /** The boundary node's answer was not what the protocol allows, or its certificate did not verify. */
 class IcProtocolException(message: String) : Exception(message)
 
+/** The two ways to call a canister, so that the registry client can be tested without a network. */
+interface CanisterCalls {
+    /** A certified (replicated) call: the reply is the subnet's, whatever the boundary node says. */
+    fun call(canister: Principal, method: String, arg: ByteArray): ByteArray
+
+    /** An uncertified query, for data that something else pins. */
+    fun query(canister: Principal, method: String, arg: ByteArray): ByteArray
+}
+
 /**
  * A minimal IC client for anonymous callers: update calls with a verified certificate, and plain queries.
  * Update calls use the synchronous endpoint (v4, falling back to v3), then poll `read_state` if the node answers 202.
@@ -26,9 +35,9 @@ class IcAgent(
     private val pollIntervalMs: Long = 500,
     private val pollAttempts: Int = 60,
     private val sleep: (Long) -> Unit = { Thread.sleep(it) },
-) {
+) : CanisterCalls {
     /** A certified (replicated) call. Returns the reply bytes, or throws [IcRejectedException]. */
-    fun call(canister: Principal, method: String, arg: ByteArray): ByteArray {
+    override fun call(canister: Principal, method: String, arg: ByteArray): ByteArray {
         val content = content("call", canister, method, arg)
         val requestId = RequestId.of(content)
         var certificate = submitCall(canister, envelope(content))
@@ -45,7 +54,7 @@ class IcAgent(
     }
 
     /** An uncertified query. */
-    fun query(canister: Principal, method: String, arg: ByteArray): ByteArray {
+    override fun query(canister: Principal, method: String, arg: ByteArray): ByteArray {
         val body = envelope(content("query", canister, method, arg))
         val response = postWithFallback(listOf("v3", "v2").map { "$baseUrl/api/$it/canister/${canister.toText()}/query" }, body)
         val map = decodeMap(response.body)

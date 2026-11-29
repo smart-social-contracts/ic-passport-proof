@@ -40,6 +40,14 @@ writes.
 `F^d mod n` in key-size bytes, with `n` and `d` from `passport.json`. The tool derives `M1` from the challenge, so
 its answers are reproducible; a real chip draws a new `M1` each time.
 
+## Circuit inputs
+
+`synthetic_passport/circuit_inputs.py` turns a document into the inputs of each circuit in
+[`circuits/`](../../circuits): the trust-anchor path, the certificate and signature parts, the padded files, the
+commitments and the Active Authentication signature for a request's challenge. It needs
+[`ipp_crypto`](../../crypto-py) on the Python path. `circuits/scripts` uses it for the tests, the fixtures and
+`prove-request`.
+
 ## Tests
 
 ```
@@ -53,7 +61,6 @@ checked against the RFC 6979 test vector.
 
 ## Not covered yet
 
-- Circuit inputs (`Prover.toml`) for these documents: they arrive with the circuits.
 - ECDSA Active Authentication (needs DG14 with `ActiveAuthenticationInfo`), other hash algorithms, RSA-PSS,
   explicit curve parameters, TD1 cards.
 - The chip's access protocols (BAC, PACE, secure messaging). A replay has to supply those itself from the key data

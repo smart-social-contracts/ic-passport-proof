@@ -8,22 +8,35 @@ This product includes or adapts third-party work. Each item keeps its own licenc
   registration circuits adapted from them in circuits/.
 - Poseidon2 round constants for BN254 in crypto-py/ipp_crypto/_poseidon2_constants.py: the values of the Poseidon2
   reference instance, taken from TaceoLabs/noir-poseidon (https://github.com/TaceoLabs/noir-poseidon), MIT,
-  Copyright (c) 2023 TaceoLabs.
+  Copyright (c) 2023 TaceoLabs. The same constants are in the Android app's Kotlin port
+  (app/core/src/main/kotlin/org/smartsocialcontracts/passportproof/core/crypto/Poseidon2Constants.kt, generated from the
+  Python file).
 - py_ecc 8.0.0 (https://github.com/ethereum/py_ecc), MIT, Copyright (c) 2015 Vitalik Buterin: vendored in
   spikes/canister-verify/py/src/py_ecc for the phase-0 measurement only.
 - ultrahonk-no-std (https://github.com/zkVerify/ultrahonk_verifier), MIT/Apache-2.0, Copyright Horizen Labs and Aztec:
-  used as a dependency of the verifier canister.
+  used as a dependency of the verifier canister; its bb v5.0.0 test vectors are copied unchanged into
+  canisters/verifier/tests/fixtures/zkverify-bb5.
 - Test data for the Android app's IC client (app/core/src/test/resources/mainnet-certificate-2022.hex): a public IC
   mainnet certificate from the agent-rs and icp-js-core test suites (https://github.com/dfinity/agent-rs,
   https://github.com/dfinity/icp-js-core), Apache-2.0, Copyright DFINITY Foundation. It is used to check the client's
   certificate and BLS signature verification against the mainnet root key.
 - BouncyCastle (https://www.bouncycastle.org), MIT, Copyright (c) The Legion of the Bouncy Castle Inc.: BLS12-381
   pairing and hash-to-curve in the Android app's IC client.
+- JMRTD 0.8.10 and SCUBA 0.1.0 (https://jmrtd.org), LGPL-3.0-or-later, and cert-cvc 1.4.13 (https://sourceforge.net/projects/ejbca/),
+  LGPL-2.1: used unmodified from Maven Central in the Android app to read the passport chip. The notices and licence texts
+  are shown in the app (app/android/src/main/assets/licenses). The exact library sources are attached to each release.
+- The Android app's chip reader (app/core/.../chip) follows ideas of the retry and timeout policy of the Apache-2.0
+  Android NFC module of zkpassport/mobile-app@c52f5ef (https://github.com/zkpassport/mobile-app): escalating timeouts,
+  whole-session retries, PACE then BAC. No code was copied.
 - Dutch CSCA master list (https://www.npkd.nl/), published by the Justitiële Informatiedienst of the Dutch Ministry of
   Justice and Security under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/): the certificates taken from it
   (tools/csca-update/anchors/NL-NPKD.der and, once applied, tools/csca-update/current.json and the registry's trust
   anchors) are unaltered. Retrieved 28 Nov 2026; each later retrieval date is in the diff of its proposal.
   Not affiliated with or endorsed by Justid or the Netherlands.
+- canisters/registry/tests/fixtures/csca-bootstrap-part1.json: 150 public CSCA certificates, unaltered, from the
+  German (BSI), Italian (Ministry of the Interior), Dutch (npkd.nl, CC BY 4.0, see above) and Swedish (Police
+  Authority) master lists, as tools/csca-update merged them on 28 Nov 2026. Used only to measure and test the
+  registry; not affiliated with or endorsed by any of these publishers.
 - The on-device prover (app/prover-native) is built from these sources and contains code from them; none is
   vendored in this repository. app/prover-native/sources.lock and Cargo.lock name every one with its commit or
   checksum.

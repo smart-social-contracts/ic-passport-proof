@@ -14,10 +14,10 @@ pub global DG15_MAX_LENGTH: u32 = 640;
 global DG1_FIELDS: u32 = (DG1_LENGTH + 30) / 31;
 global DG15_FIELDS: u32 = (DG15_MAX_LENGTH + 30) / 31;
 
-/// Commitment to a DG15 file (the Active Authentication public key, as read from the chip).
-/// A leaf carries 0 instead when the SOD lists no DG15, so a real file must never hash from a zero length.
+/// Commitment to a DG15 file (the Active Authentication public key, as read from the chip), and 0 for no file
+/// (`dg15_len` 0): the value a leaf carries when the SOD lists no DG15.
 pub fn dg15_hash(dg15: [u8; DG15_MAX_LENGTH], dg15_len: u32) -> Field {
-    assert(dg15_len != 0, "DG15 is empty");
+    assert(dg15_len <= DG15_MAX_LENGTH, "DG15 is longer than a leaf can commit to");
     check_zero_padding(dg15, dg15_len);
     let packed: [Field; DG15_FIELDS] = pack_be_bytes_into_fields::<DG15_MAX_LENGTH, _, 31>(dg15);
     let mut inputs: [Field; 1 + DG15_FIELDS] = [0; 1 + DG15_FIELDS];
@@ -25,7 +25,13 @@ pub fn dg15_hash(dg15: [u8; DG15_MAX_LENGTH], dg15_len: u32) -> Field {
     for i in 0..DG15_FIELDS {
         inputs[1 + i] = packed[i];
     }
-    Poseidon2::hash(inputs, 1 + DG15_FIELDS)
+    // Hashed in any case and then dropped for an empty file: a hash inside a branch costs far more gates.
+    let hash = Poseidon2::hash(inputs, 1 + DG15_FIELDS);
+    if dg15_len == 0 {
+        0
+    } else {
+        hash
+    }
 }
 
 /// The document leaf: what registration appends to the document tree and a request proof opens.

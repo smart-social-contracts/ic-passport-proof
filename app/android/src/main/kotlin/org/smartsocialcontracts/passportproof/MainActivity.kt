@@ -2,10 +2,25 @@ package org.smartsocialcontracts.passportproof
 
 import android.app.Activity
 import android.content.Intent
+import android.provider.Settings
+import android.widget.CheckBox
+import android.widget.TextView
 import android.os.Bundle
 import android.text.InputType
 import android.view.View
 import android.view.WindowManager
+import org.smartsocialcontracts.passportproof.core.chip.ActiveAuthOutcome
+import org.smartsocialcontracts.passportproof.core.chip.ChipChecks
+import org.smartsocialcontracts.passportproof.core.chip.ChipData
+import org.smartsocialcontracts.passportproof.core.chip.ChipEvent
+import org.smartsocialcontracts.passportproof.core.chip.ChipException
+import org.smartsocialcontracts.passportproof.core.chip.ChipFailure
+import org.smartsocialcontracts.passportproof.core.chip.ReadStep
+import org.smartsocialcontracts.passportproof.core.flow.FlowEvent
+import org.smartsocialcontracts.passportproof.core.flow.FlowException
+import org.smartsocialcontracts.passportproof.core.flow.PendingWitnessBuilder
+import org.smartsocialcontracts.passportproof.core.flow.ProofFlow
+import org.smartsocialcontracts.passportproof.core.flow.SodException
 import org.smartsocialcontracts.passportproof.core.ic.CertificateException
 import org.smartsocialcontracts.passportproof.core.ic.CertificateVerifier
 import org.smartsocialcontracts.passportproof.core.ic.IcAgent
@@ -17,21 +32,32 @@ import org.smartsocialcontracts.passportproof.core.mrz.MrzException
 import org.smartsocialcontracts.passportproof.core.mrz.MrzKey
 import org.smartsocialcontracts.passportproof.core.mrz.MrzParser
 import org.smartsocialcontracts.passportproof.core.protocol.Consent
+import org.smartsocialcontracts.passportproof.core.protocol.ChipAuth
 import org.smartsocialcontracts.passportproof.core.protocol.RegistryClient
+import org.smartsocialcontracts.passportproof.core.protocol.RegistryRefusedException
+import org.smartsocialcontracts.passportproof.core.protocol.Verified
+import org.smartsocialcontracts.passportproof.core.prover.ProverException
 import org.smartsocialcontracts.passportproof.core.protocol.RequestException
 import org.smartsocialcontracts.passportproof.core.protocol.RequestInfo
 import org.smartsocialcontracts.passportproof.core.protocol.RequestRef
+import org.smartsocialcontracts.passportproof.nfc.NfcScan
+import org.smartsocialcontracts.passportproof.nfc.NfcState
 import org.smartsocialcontracts.passportproof.ui.Ui
 import java.io.IOException
 import java.text.DateFormat
 import java.util.Date
 import java.util.concurrent.Executors
 
+private const val TEST_REGISTRY_WARNING = "Test registry: not a real verification. Nothing that happens with this registry counts as proof of anything."
+
 /** One activity, one screen at a time. State lives in memory only: nothing about the passport is stored (R1). */
 class MainActivity : Activity() {
     private val ui by lazy { Ui(this) }
     private val worker = Executors.newSingleThreadExecutor()
     private lateinit var config: AppConfig
+    private val scan by lazy { NfcScan(this, worker) }
+    private var scanning = false
+    private val openingStore by lazy { KeystoreOpeningStore(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -61,8 +87,24 @@ class MainActivity : Activity() {
     private var onBack: (() -> Unit)? = null
 
     private fun show(view: View, back: (() -> Unit)? = null) {
+        stopScan()
         onBack = back
         setContentView(view)
+    }
+
+    private fun stopScan() {
+        if (scanning) scan.stop()
+        scanning = false
+    }
+
+    override fun onPause() {
+        stopScan()
+        super.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        resumeScan?.invoke()
     }
 
     private fun showHome(message: String? = null, typed: String = "") {
@@ -83,7 +125,26 @@ class MainActivity : Activity() {
             },
         )
         children.add(ui.note("Nothing you enter or read from your passport leaves this phone, except the proof you approve. There are no accounts and no analytics."))
+        if (openingStore.exists()) {
+            children.add(ui.heading("Remembered document"))
+            children.add(ui.body("One document is remembered on this phone, encrypted, so that registering it again is skipped."))
+            children.add(ui.button("Forget it now") { openingStore.delete(); showHome("The remembered document was deleted.") })
+        }
+        children.add(ui.button("About and licences") { showLicences() })
         show(ui.screen(*children.toTypedArray()))
+    }
+
+    /** The notices the licences of JMRTD and SCUBA (LGPL) and the others require, and their full texts. */
+    private fun showLicences(file: String = "THIRD_PARTY_LICENSES.md") {
+        val text = assets.open("licenses/$file").bufferedReader().use { it.readText() }
+        val children = mutableListOf<View>(ui.title("About and licences"), ui.body(text))
+        if (file == "THIRD_PARTY_LICENSES.md") {
+            listOf("Apache-2.0.txt", "LGPL-3.0.txt", "GPL-3.0.txt", "LGPL-2.1.txt").forEach { name ->
+                children.add(ui.button(name.removeSuffix(".txt").replace('-', ' ')) { showLicences(name) })
+            }
+        }
+        children.add(ui.button("Back") { if (file == "THIRD_PARTY_LICENSES.md") showHome() else showLicences() })
+        show(ui.screen(*children.toTypedArray()), back = { if (file == "THIRD_PARTY_LICENSES.md") showHome() else showLicences() })
     }
 
     private fun fetch(ref: RequestRef) {
@@ -107,7 +168,9 @@ class MainActivity : Activity() {
 
     private fun showConsent(info: RequestInfo) {
         val consent = Consent.of(info, System.currentTimeMillis())
-        val children = mutableListOf<View>(
+        val children = mutableListOf<View>()
+        if (consent.testRegistry) children.add(ui.banner(TEST_REGISTRY_WARNING))
+        children.addAll(listOf(
             ui.title("A service asks for a proof"),
             ui.heading("Who asks"),
             ui.body("Requester"),
@@ -116,7 +179,7 @@ class MainActivity : Activity() {
             ui.identifier(consent.registry.toText()),
             ui.note("The requester chose this label: “${consent.scope}”"),
             ui.heading("What it asks"),
-        )
+        ))
         if (consent.asks.isEmpty()) children.add(ui.body("Nothing about you. Only that this passport counts once for the requester."))
         consent.asks.forEach { children.add(ui.body("• $it")) }
         children.add(ui.heading("What is always shared"))
@@ -176,7 +239,8 @@ class MainActivity : Activity() {
         children.add(
             ui.button("Continue") {
                 try {
-                    showReadChip(info, build())
+                    val key = build()
+                    showScan(info, key)
                 } catch (e: MrzException) {
                     showMrz(info, zoneMode, e.message)
                 }
@@ -187,16 +251,193 @@ class MainActivity : Activity() {
         show(ui.screen(*children.toTypedArray()), back = { showConsent(info) })
     }
 
-    /** Placeholder until the NFC reader is added. */
-    @Suppress("UNUSED_PARAMETER")
-    private fun showReadChip(info: RequestInfo, key: MrzKey) {
-        show(ui.screen(ui.title("Read the chip"), ui.body("Reading the chip is not built into this version yet."), ui.button("Back") { showHome() }), back = { showMrz(info) })
+    /** Set while the scan screen is up, so that coming back to the app starts listening again. */
+    private var resumeScan: (() -> Unit)? = null
+
+    /** Waits for the document, reads the chip, and goes on only if what it gave hangs together. */
+    private fun showScan(info: RequestInfo, key: MrzKey, message: String? = null, status: String? = null) {
+        resumeScan = null
+        val state = scan.state()
+        val statusView = ui.body(status ?: "Waiting for the document…")
+        val children = mutableListOf<View>(
+            ui.title("Read the chip"),
+            ui.body("Hold the document against the back of your phone, with the page that has your photo touching it. Keep still until the next screen appears. This can take up to half a minute."),
+            ui.note("If nothing happens, move the document slowly along the back of the phone: the NFC antenna sits in a different place on every phone. Thick or metal covers can block the signal."),
+        )
+        if (message != null) children.add(ui.error(message))
+        when (state) {
+            NfcState.ABSENT -> children.add(ui.error("This phone has no NFC, so it cannot read a passport."))
+            NfcState.DISABLED -> {
+                children.add(ui.error("NFC is switched off."))
+                children.add(ui.button("Open NFC settings") { startActivity(Intent(Settings.ACTION_NFC_SETTINGS)) })
+            }
+            NfcState.READY -> {
+                children.add(ui.spinner(""))
+                children.add(statusView)
+            }
+        }
+        children.add(ui.button("Change the document details") { showMrz(info) })
+        children.add(ui.button("Cancel") { showHome() })
+        show(ui.screen(*children.toTypedArray()), back = { showMrz(info) })
+        if (state != NfcState.READY) return
+
+        val start = {
+            scanning = true
+            scan.start(key, info.aaChallenge, object : NfcScan.Listener {
+                override fun onEvent(event: ChipEvent) {
+                    runOnUiThread { (statusView as TextView).text = describe(event) }
+                }
+
+                override fun onResult(result: Result<ChipData>) {
+                    runOnUiThread { if (!isDestroyed) onChipResult(info, key, result) }
+                }
+            })
+        }
+        resumeScan = { if (!scanning) start() }
+        start()
+    }
+
+    private fun describe(event: ChipEvent): String = when (event) {
+        is ChipEvent.Retrying -> "The connection was lost. Hold the document still (try ${event.attempt + 1} of ${event.maxAttempts})."
+        is ChipEvent.Step -> when (event.step) {
+            ReadStep.CONNECTING -> "Document found. Hold still."
+            ReadStep.UNLOCKING -> "Unlocking the chip…"
+            ReadStep.READING_COM -> "Reading the chip's file list…"
+            ReadStep.READING_SOD -> "Reading the chip's security file…"
+            ReadStep.READING_DG1 -> "Reading the document data…"
+            ReadStep.READING_DG15 -> "Reading the chip's authentication key…"
+            ReadStep.ACTIVE_AUTHENTICATION -> "Asking the chip to prove it is genuine…"
+            ReadStep.DONE -> "Done."
+        }
+    }
+
+    private fun onChipResult(info: RequestInfo, key: MrzKey, result: Result<ChipData>) {
+        result.fold(
+            onSuccess = { data ->
+                val problems = ChipChecks.problems(data)
+                if (problems.isNotEmpty()) showScan(info, key, problems.joinToString(" ") + " Try again.")
+                else showProve(info, data)
+            },
+            onFailure = { e ->
+                val failure = (e as? ChipException)?.failure
+                val text = when (failure) {
+                    ChipFailure.ACCESS_DENIED -> "The chip did not accept the document details. Check the number and the dates, then try again."
+                    ChipFailure.UNSUPPORTED -> e.message ?: "This document is not supported."
+                    ChipFailure.CONNECTION_LOST, ChipFailure.TIMEOUT -> "The connection to the chip kept breaking. Hold the document still against the phone and try again."
+                    else -> "Reading the chip failed. Try again."
+                }
+                showScan(info, key, text)
+            },
+        )
+    }
+
+    /** The document is read and hangs together: ask whether to remember it, then register and prove. */
+    private fun showProve(info: RequestInfo, chip: ChipData) {
+        val aa = when (val outcome = chip.activeAuth) {
+            is ActiveAuthOutcome.Done -> "The chip answered the authentication challenge."
+            is ActiveAuthOutcome.NotSupported -> "This document cannot prove that its chip is present."
+            is ActiveAuthOutcome.Skipped -> "Chip authentication was not requested."
+            is ActiveAuthOutcome.Failed -> outcome.reason
+        }
+        val remember = CheckBox(this).apply {
+            text = "Remember this document on this phone"
+            textSize = 16f
+        }
+        show(
+            ui.screen(
+                ui.title("Make the proof"),
+                ui.body("The document was read and its data hangs together. $aa"),
+                ui.body("The proof is made on this phone. The first time, the document is also registered, which takes longer."),
+                remember,
+                ui.note("If you remember it, the data that links this phone to its registration is kept encrypted on this phone, so that next time registering is skipped. You can delete it from the home screen with one tap. If not, nothing is stored."),
+                ui.button("Start") { runFlow(info, chip, remember.isChecked) },
+                ui.button("Cancel") { showHome() },
+            ),
+            back = { showMrz(info) },
+        )
+    }
+
+    private fun runFlow(info: RequestInfo, chip: ChipData, remember: Boolean) {
+        val status = ui.body("Starting…")
+        var lastEvent: FlowEvent? = null
+        show(ui.screen(ui.title("Proving"), ui.spinner(""), status, ui.note("Keep the app open. Nothing leaves the phone except the proof.")), back = null)
+        worker.execute {
+            val result = try {
+                val agent = IcAgent(config.baseUrl, IcHttpTransport(config.allowLocal), CertificateVerifier(config.rootKey))
+                val flow = ProofFlow(RegistryClient(agent, info.registry), UnavailableProver, AssetCircuitSource(this), PendingWitnessBuilder, openingStore)
+                Result.success(flow.run(info, chip, remember) { event -> lastEvent = event; runOnUiThread { (status as TextView).text = describe(event) } })
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                result.fold(
+                    onSuccess = { showResult(info, it) },
+                    onFailure = { showFailure(info, chip, describe(it) + afterSubmit(lastEvent, it)) },
+                )
+            }
+        }
+    }
+
+    /**
+     * The registry answers a proof once, and only the requester can read the result. If the answer was lost on the
+     * way back, the proof may have been recorded: say so, and do not suggest sending it again.
+     */
+    private fun afterSubmit(last: FlowEvent?, e: Throwable): String =
+        if (last == FlowEvent.Submitting && (e is IOException || e is IcProtocolException || e is CertificateException)) {
+            " The registry may have received the proof. Ask the requester whether it arrived before trying again."
+        } else {
+            ""
+        }
+
+    private fun describe(event: FlowEvent): String = when (event) {
+        FlowEvent.CheckingProver -> "Checking the prover…"
+        FlowEvent.ReadingTree -> "Reading the registry's document tree…"
+        is FlowEvent.Registering -> "Registering the document (step ${event.step} of ${event.of})…"
+        FlowEvent.Proving -> "Making the proof…"
+        FlowEvent.Submitting -> "Sending the proof…"
+    }
+
+    private fun showFailure(info: RequestInfo, chip: ChipData, message: String) {
+        show(
+            ui.screen(ui.title("The proof was not made"), ui.error(message), ui.note("Nothing was sent."), ui.button("Try again") { showProve(info, chip) }, ui.button("Home") { showHome() }),
+            back = { showProve(info, chip) },
+        )
+    }
+
+    /** What the registry recorded, in plain words. */
+    private fun showResult(info: RequestInfo, verified: Verified) {
+        val lines = mutableListOf<String>()
+        verified.nationality?.let { lines.add("Nationality: $it") }
+        verified.ageOver?.let { lines.add("At least $it years old") }
+        if (info.query.notExpired) lines.add(if (verified.expiryChecked) "The passport has not expired" else "Expiry was not checked")
+        lines.add(
+            when (verified.chipAuth) {
+                ChipAuth.AA_FRESH -> "The chip proved it was present for this request"
+                ChipAuth.AA_SKIPPED -> "The chip's presence was not proven (the document can do it, but this proof did not)"
+                ChipAuth.NONE_UNSUPPORTED -> "The chip's presence cannot be proven: this document does not support it"
+            },
+        )
+        val banner = if (verified.isTestResult) listOf(ui.banner(TEST_REGISTRY_WARNING)) else emptyList()
+        show(
+            ui.screen(
+                *banner.toTypedArray(),
+                ui.title(if (verified.isTestResult) "Proof accepted by a test registry" else "Proof accepted"),
+                ui.body("The registry verified the proof. The requester can now see:"),
+                *lines.map { ui.body("• $it") }.toTypedArray(),
+                ui.note("Your identifier for this requester: ${verified.nullifier.take(8).joinToString("") { "%02x".format(it) }}… It is the same each time you answer this requester."),
+                ui.button("Done") { showHome() },
+            ),
+            back = { showHome() },
+        )
     }
 
     private fun describe(e: Throwable): String = when (e) {
         is RequestException -> "${e.message}. The request was ignored."
         is CertificateException -> "The answer could not be verified against the network's root key, so it was ignored."
         is IcRejectedException -> "The service refused the request: ${e.message}"
+        is RegistryRefusedException -> "The registry refused: ${e.message}"
+        is FlowException, is ProverException, is SodException -> e.message ?: "The proof could not be made."
         is IcProtocolException, is CandidException -> "The network's answer was not in the expected format."
         is IOException -> "The network could not be reached. Check the connection and try again."
         is IllegalArgumentException -> "This request cannot be used: ${e.message}"

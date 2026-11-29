@@ -112,7 +112,18 @@ The leaf therefore commits to whether the SOD contains DG15 and, if so, to the D
 | SOD→DGs (`reg_dg_<hash>`) | `comm_2`, `leaf` | `comm_2` equals the previous proof's; `leaf` not already in the tree |
 
 The exact input lists (some circuits also take `current_date`) are fixed in `circuits/PUBLIC_INPUTS.md`, generated
-from the compiled circuits. That file and `ipp_crypto` are the source of truth for the registry.
+from the compiled circuits. That file and `ipp_crypto` are the source of truth for the registry. The encodings
+(document leaf, trust-anchor leaf, trees, frontier bytes) are defined in [crypto-py/README.md](../../crypto-py/README.md):
+
+- **Document leaf:** `Poseidon2(salt, pack_be_31(DG1)…, private_nullifier, dg15_hash)`. `dg15_hash` is 0 when the SOD
+  lists no DG15. Registration therefore doesn't depend on the AA algorithm; each `request_aa_*` circuit parses its
+  key type from DG15.
+- **Trust-anchor leaf:** ZKPassport's leaf v1. The tree has depth 16 and holds at most 2^16 - 1 leaves; the document
+  tree has depth 24. `country` is the MRZ issuing-state code, mapped from the certificate's `C` by
+  `ipp_crypto.countries.issuing_state`. Germany is the one exception: its MRZs say `D<<`, the circuits convert that
+  before comparing, and so its leaves say `DEU`.
+- **Circuit ids:** `reg_dsc_<alg>_<hash>`, `reg_sod_<alg>_<hash>`, `reg_dg_<hash>`, `request_noaa`, `request_aa_rsa`,
+  `request_aa_ecdsa_<curve>`.
 
 ## 7. Trust anchors (R16)
 
@@ -128,24 +139,32 @@ from the compiled circuits. That file and `ipp_crypto` are the source of truth f
 
 ```
 create_request : (RequestSpec { scope : text; mask : nat8; min_age : nat8; expires_at_ns : nat64 }) -> (Result<nat64, text>)
-request_info   : (nat64) -> (opt RequestInfo) query          // includes nonce, binding, scope_id, aa_challenge, status
+request_info   : (nat64) -> (opt RequestInfo) query          // the app calls it as a replicated call (certified)
 register_document : (vec Proof) -> (Result<LeafInfo { index : nat64; root : blob }, text>)
 submit_proof   : (nat64, Proof) -> (Result<Verified, text>)
 result         : (nat64) -> (opt RequestResult) query
 document_tree  : () -> (TreeInfo { size : nat64; root : blob; recent_roots : vec blob }) query
 leaves         : (nat64, nat32) -> (vec blob) query            // leaves[from .. from+limit], for the phone's own path
 csca_root      : () -> (blob) query
+csca_entries   : (nat64, nat32) -> (vec CscaEntry) query     // all trust-anchor leaves, so the phone builds its own path
 change_log     : (nat64, nat32) -> (vec LogEntry) query
 propose_update / apply_update                                   // controllers only
 Proof    = record { circuit_id : text; proof : blob; public_inputs : blob }   // public_inputs: 32-byte big-endian words
+RequestInfo = record { requester : principal; scope : text; mask : nat8; min_age : nat8; expires_at_ns : nat64;
+                       nonce : blob; scope_id : blob; binding : blob; aa_challenge : blob;
+                       status : variant { Open; Verifying; Verified; Expired; Failed; Closed } }
+CscaEntry = record { index : nat64; leaf : blob; country : text; not_after : nat64; fingerprint : blob; public_key : blob }
+Result<T, E> = variant { Ok : T; Err : E }
 Verified = record { request_id : nat64; nullifier : blob; nationality : opt text; age_over : opt nat8;
-                    not_expired : bool; chip_auth : ChipAuth; verified_at_ns : nat64 }
+                    expiry_checked : bool; chip_auth : ChipAuth; verified_at_ns : nat64 }
 ```
 
 - `create_request` rejects the anonymous principal. `submit_proof` and `register_document` accept it: the app calls as
   anonymous (section 6 of the brief).
 - `submit_proof` marks the request `Verifying` before calling the verifier and restores it if the call fails, so two
   racing submissions can't both pass. A request is answered once; later submissions are rejected.
+- `expiry_checked` is true when the request asked for "not expired" (mask bit 4) and the proof showed it. It is never
+  false because the document has expired: an expired document gives no proof at all.
 - A nullifier already used in the scope is rejected, except by a proof with a higher `chip_auth` rank
   (`aa_fresh` > `none_unsupported` = `aa_skipped`), which takes the nullifier over (section 4).
 - There is deliberately no "path for leaf i" call: asking for one would tell the node answering it which leaf the

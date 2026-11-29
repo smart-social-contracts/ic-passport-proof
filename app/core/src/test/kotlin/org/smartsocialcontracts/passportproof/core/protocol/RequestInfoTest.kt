@@ -21,6 +21,7 @@ class RequestInfoTest {
         minAge: Long = 18,
         scope: String = "age-gate",
         status: String? = "Open",
+        environment: String = "production",
         tamper: (MutableMap<String, CandidValue>) -> Unit = {},
     ): List<CandidValue> {
         val scopeId = Protocol.scopeId(registry, requester, scope)
@@ -37,6 +38,7 @@ class RequestInfoTest {
             "aa_challenge" to CandidValue.Blob(Protocol.aaChallenge(binding)),
         )
         if (status != null) fields["status"] = CandidValue.Variant(org.smartsocialcontracts.passportproof.core.ic.Candid.idHash(status), CandidValue.Null)
+        fields["environment"] = CandidValue.Text(environment)
         tamper(fields)
         return listOf(CandidValue.Opt(CandidValue.Record(fields.mapKeys { org.smartsocialcontracts.passportproof.core.ic.Candid.idHash(it.key) })))
     }
@@ -78,6 +80,8 @@ class RequestInfoTest {
             "scope" to { it["scope"] = CandidValue.Text("other") },
             "requester" to { it["requester"] = CandidValue.Principal(registry) },
             "missing field" to { it.remove("nonce") },
+            "missing status" to { it.remove("status") },
+            "unknown status" to { it["status"] = CandidValue.Variant(org.smartsocialcontracts.passportproof.core.ic.Candid.idHash("Closed"), CandidValue.Null) },
             "wrong type" to { it["mask"] = CandidValue.Text("1") },
             "mask out of range" to { it["mask"] = CandidValue.nat(256) },
         )
@@ -106,14 +110,21 @@ class RequestInfoTest {
     }
 
     @Test
+    fun aTestRegistryIsFlaggedAndAnythingButProductionCounts() {
+        assertEquals(false, Consent.of(parse(reply())!!, nowMs = 0).testRegistry)
+        assertEquals(true, Consent.of(parse(reply(environment = "test"))!!, nowMs = 0).testRegistry)
+        assertEquals(true, Consent.of(parse(reply(environment = "staging"))!!, nowMs = 0).testRegistry)
+    }
+
+    @Test
     fun consentBlocksWhatItMustNotApprove() {
         val unknownBit = Consent.of(parse(reply(mask = 16))!!, nowMs = 0)
         assertTrue(unknownBit.blockedReason!!.contains("Update the app"))
         val expired = Consent.of(parse(reply())!!, nowMs = expires / 1_000_000L)
         assertTrue(expired.blockedReason!!.contains("expired"))
-        for (status in listOf("Verifying", "Verified", "Expired")) {
+        for (status in RequestInfo.statusNames - "Open") {
             assertNotNull(status, Consent.of(parse(reply(status = status))!!, nowMs = 0).blockedReason)
         }
-        assertNull(Consent.of(parse(reply(status = null))!!, nowMs = 0).blockedReason)
+        assertNull(Consent.of(parse(reply(status = "Open"))!!, nowMs = 0).blockedReason)
     }
 }
