@@ -1,0 +1,32 @@
+{
+  "name": "ic-passport-proof-requester",
+  "version": "0.1.0",
+  "description": "Ask a passport holder for a zero-knowledge proof and check the answer: the requester side of ic-passport-proof",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "main": "./dist/src/index.js",
+  "types": "./dist/src/index.d.ts",
+  "exports": {
+    ".": { "types": "./dist/src/index.d.ts", "default": "./dist/src/index.js" }
+  },
+  "files": ["dist/src"],
+  "scripts": {
+    "build": "tsc",
+    "build:widget-qr": "tsc -p tsconfig.widget-qr.json",
+    "test": "npm run build && node --test dist/test/unit/*.test.js",
+    "test:integration": "npm run build && node --test dist/test/integration/*.test.js"
+  },
+  "dependencies": {
+    "@icp-sdk/core": "6.1.1"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.5",
+    "jsqr": "1.4.0",
+    "typescript": "6.0.3"
+  },
+  "overrides": {
+    "@dfinity/cbor": "0.2.3"
+  }
+}

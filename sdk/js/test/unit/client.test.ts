@@ -1,0 +1,140 @@
+import assert from "node:assert/strict";
+import { mock, test } from "node:test";
+import type { HttpAgent } from "@icp-sdk/core/agent";
+import { AnonymousIdentity } from "@icp-sdk/core/agent";
+import { IDL } from "@icp-sdk/core/candid";
+import { CreateRequestResultIdl, RequestResultIdl, RequestSpecIdl, StatusIdl } from "../../src/candid.js";
+import { RegistryClient, RegistryRefused } from "../../src/client.js";
+import { generateIdentity } from "../../src/identity.js";
+import type { RequestResult } from "../../src/types.js";
+import { REGISTRY } from "../helpers.js";
+
+type UpdateFields = { methodName: string; arg: Uint8Array };
+
+/** A client whose calls never leave the process: `answer` gets each call and returns the reply the registry would. */
+function clientWith(answer: (call: UpdateFields) => Uint8Array) {
+  const client = new RegistryClient({ registry: REGISTRY, identity: generateIdentity() });
+  const calls: UpdateFields[] = [];
+  const agent = (client as unknown as { agent: HttpAgent }).agent;
+  mock.method(agent, "update", async (_canister: unknown, fields: UpdateFields) => {
+    calls.push(fields);
+    return { reply: answer(fields) };
+  });
+  return { client, calls };
+}
+
+const NOW_MS = 1_700_000_000_000;
+
+test("createRequest sends the query as a mask and an age, with the expiry from now, and returns the link", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: NOW_MS });
+  const { client, calls } = clientWith(() => IDL.encode([CreateRequestResultIdl], [{ Ok: 4242n }]));
+  const request = await client.createRequest({ scope: "club", nationality: true, minAge: 18, notExpired: true, requireFreshAa: true, expiresInSeconds: 600 });
+
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].methodName, "create_request");
+  const [spec] = IDL.decode([RequestSpecIdl], calls[0].arg) as [{ scope: string; mask: number; min_age: number; expires_at_ns: bigint }];
+  assert.deepEqual(spec, { scope: "club", mask: 15, min_age: 18, expires_at_ns: BigInt(NOW_MS + 600_000) * 1_000_000n });
+  assert.deepEqual(request, {
+    registry: REGISTRY,
+    requestId: 4242n,
+    scope: "club",
+    query: { nationality: true, minAge: 18, notExpired: true, requireFreshAa: true },
+    expiresAtNs: BigInt(NOW_MS + 600_000) * 1_000_000n,
+    link: `ipp://request?c=${REGISTRY}&r=4242`,
+  });
+});
+
+test("createRequest expires after 15 minutes unless told otherwise", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: NOW_MS });
+  const { client } = clientWith(() => IDL.encode([CreateRequestResultIdl], [{ Ok: 1n }]));
+  const request = await client.createRequest({ scope: "club" });
+  assert.equal(request.expiresAtNs, BigInt(NOW_MS + 15 * 60_000) * 1_000_000n);
+});
+
+test("createRequest turns the registry's Err into RegistryRefused, with its words", async () => {
+  const { client } = clientWith(() => IDL.encode([CreateRequestResultIdl], [{ Err: "rate limit: at most 120 requests per minute per requester" }]));
+  await assert.rejects(client.createRequest({ scope: "club" }), (error: Error) => error instanceof RegistryRefused && /rate limit/.test(error.message));
+});
+
+test("createRequest refuses, before any call, what the registry would refuse", async () => {
+  const { client, calls } = clientWith(() => assert.fail("no call expected"));
+  await assert.rejects(client.createRequest({ scope: "" }), RangeError);
+  await assert.rejects(client.createRequest({ scope: "a".repeat(257) }), RangeError);
+  await assert.rejects(client.createRequest({ scope: "club", minAge: 0 }), RangeError);
+  await assert.rejects(client.createRequest({ scope: "club", expiresInSeconds: 0 }), RangeError);
+  await assert.rejects(client.createRequest({ scope: "club", expiresInSeconds: 86401 }), RangeError);
+  await assert.rejects(client.createRequest({ scope: "club", expiresInSeconds: NaN }), RangeError);
+  assert.equal(calls.length, 0);
+});
+
+test("a client needs an identity of its own", () => {
+  assert.throws(() => new RegistryClient({ registry: REGISTRY, identity: new AnonymousIdentity() }), /anonymous/);
+});
+
+test("the requester principal is the identity's", () => {
+  const identity = generateIdentity();
+  assert.equal(new RegistryClient({ registry: REGISTRY, identity }).requester, identity.getPrincipal().toText());
+});
+
+function reply(status: "Open" | "Verified" | "Expired", id = 5n) {
+  return () => IDL.encode([IDL.Opt(RequestResultIdl)], [[{ request_id: id, status: { [status]: null }, verified: [], superseded_by: [], environment: "production" }]]);
+}
+
+test("result and status ask the registry and read its replies", async () => {
+  const { client, calls } = clientWith((call) =>
+    call.methodName === "result"
+      ? reply("Open", (IDL.decode([IDL.Nat64], call.arg)[0] as bigint))()
+      : IDL.encode([StatusIdl], [{ version: "1", environment: "test", test_mode: true, verifier: somePrincipal(), crypto_impl: "x", documents: 0n, trust_anchors: 0n, max_attempts: 5 }]),
+  );
+  assert.deepEqual(await client.result(5n), { requestId: 5n, status: "Open", environment: "production" });
+  assert.equal((await client.status()).environment, "test");
+  assert.deepEqual(calls.map((c) => c.methodName), ["result", "status"]);
+});
+
+function somePrincipal() {
+  return generateIdentity().getPrincipal();
+}
+
+test("result is undefined when the registry has no such request", async () => {
+  const { client } = clientWith(() => IDL.encode([IDL.Opt(RequestResultIdl)], [[]]));
+  assert.equal(await client.result(5n), undefined);
+});
+
+test("waitForResult asks again until the request is answered", async () => {
+  let asked = 0;
+  const { client } = clientWith(() => reply(++asked < 3 ? "Open" : "Expired")());
+  const answer = await client.waitForResult(5n, { pollMs: 1, timeoutMs: 10_000 });
+  assert.equal(answer?.status, "Expired");
+  assert.equal(asked, 3);
+});
+
+test("waitForResult stops at once on every final status, and when there is no such request", async () => {
+  for (const status of ["Verified", "Expired"] as const) {
+    let asked = 0;
+    const { client } = clientWith(() => (asked++, reply(status)()));
+    assert.equal((await client.waitForResult(5n, { pollMs: 1 }))?.status, status);
+    assert.equal(asked, 1);
+  }
+  const { client } = clientWith(() => IDL.encode([IDL.Opt(RequestResultIdl)], [[]]));
+  assert.equal(await client.waitForResult(5n, { pollMs: 1 }), undefined);
+});
+
+test("waitForResult gives the last answer, still Open, when the time is up; with 0 it asks once", async () => {
+  let asked = 0;
+  const { client } = clientWith(() => (asked++, reply("Open")()));
+  const answer: RequestResult | undefined = await client.waitForResult(5n, { pollMs: 5, timeoutMs: 40 });
+  assert.equal(answer?.status, "Open");
+  assert.ok(asked >= 2 && asked <= 10, `asked ${asked} times`);
+  asked = 0;
+  await client.waitForResult(5n, { timeoutMs: 0 });
+  assert.equal(asked, 1);
+});
+
+test("waitForResult stops when it is aborted", async () => {
+  const { client } = clientWith(reply("Open"));
+  const controller = new AbortController();
+  const waiting = client.waitForResult(5n, { pollMs: 10_000, timeoutMs: 60_000, signal: controller.signal });
+  setTimeout(() => controller.abort(new Error("stop")), 20);
+  await assert.rejects(waiting, /stop/);
+  await assert.rejects(client.waitForResult(5n, { signal: AbortSignal.abort(new Error("already")) }), /already/);
+});
