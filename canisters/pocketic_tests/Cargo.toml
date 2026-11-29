@@ -13,3 +13,5 @@ serde.workspace = true
 serde_bytes.workspace = true
 serde_json = "1"
 sha2 = { workspace = true, features = ["std"] }
+# Already in the lockfile through pocket-ic; deploy_local starts the server itself (with a long TTL).
+tokio = { version = "1.54", default-features = false, features = ["rt"] }
