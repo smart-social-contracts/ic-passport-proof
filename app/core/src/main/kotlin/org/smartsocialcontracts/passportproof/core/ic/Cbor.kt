@@ -80,6 +80,9 @@ object CborCodec {
         }
     }
 
+    private const val INDEFINITE = 31
+    private const val BREAK = 0xFF.toByte()
+
     private class Reader(val bytes: ByteArray) {
         var position = 0
 
@@ -89,6 +92,10 @@ object CborCodec {
             val major = initial shr 5
             val info = initial and 0x1F
             if (major == 7) return readSimple(info)
+            // The replica sends query replies as an indefinite-length map (serde's flatten). Arrays and maps of
+            // indefinite length are read up to their break byte; each item takes at least one byte, so this ends.
+            if (info == INDEFINITE && major == 4) return Cbor.Array(untilBreak { read(depth + 1) })
+            if (info == INDEFINITE && major == 5) return Cbor.Map(untilBreak { read(depth + 1) to read(depth + 1) })
             val argument = readArgument(info)
             return when (major) {
                 0 -> Cbor.UInt(argument)
@@ -102,8 +109,21 @@ object CborCodec {
         }
 
         private fun readSimple(info: Int): Cbor {
+            if (info == INDEFINITE) throw CborException("A break byte outside an indefinite-length array or map")
             if (info > 23) throw CborException("Floats and extended simple values are not supported")
             return Cbor.Simple(info)
+        }
+
+        private fun <T> untilBreak(item: () -> T): List<T> {
+            val items = mutableListOf<T>()
+            while (true) {
+                if (position >= bytes.size) throw CborException("Unexpected end of CBOR input")
+                if (bytes[position] == BREAK) {
+                    position++
+                    return items
+                }
+                items.add(item())
+            }
         }
 
         private fun readArgument(info: Int): Long = when {
@@ -114,7 +134,7 @@ object CborCodec {
                 if (value < 0) throw CborException("Integer does not fit in 63 bits")
                 value
             }
-            else -> throw CborException("Indefinite lengths are not supported")
+            else -> throw CborException("Indefinite-length strings and reserved values are not supported")
         }
 
         /** An item count can never exceed the bytes left, so a forged length cannot allocate memory. */

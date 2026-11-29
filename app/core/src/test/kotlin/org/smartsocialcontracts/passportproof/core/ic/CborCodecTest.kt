@@ -46,7 +46,11 @@ class CborCodecTest {
             "truncated" to "1a0000",
             "length beyond the input" to "5affffffff00",
             "huge array" to "9b00000000ffffffff",
-            "indefinite length" to "9fff",
+            "array without its break byte" to "9f01",
+            "a break byte on its own" to "ff",
+            "map key without a value" to "bf6161ff",
+            "indefinite-length byte string" to "5f4101ff",
+            "indefinite-length text string" to "7f6161ff",
             "float" to "fb3ff0000000000000",
             "integer beyond 63 bits" to "1bffffffffffffffff",
         )
@@ -55,5 +59,36 @@ class CborCodecTest {
         }
         val deep = ByteArray(200) { 0x81.toByte() } + byteArrayOf(0)
         assertThrows(CborException::class.java) { CborCodec.decode(deep) }
+        val deepIndefinite = ByteArray(200) { 0x9f.toByte() } + ByteArray(200) { 0xff.toByte() }
+        assertThrows(CborException::class.java) { CborCodec.decode(deepIndefinite) }
+    }
+
+    @Test
+    fun readsIndefiniteLengthArraysAndMaps() {
+        val list = Cbor.Array(listOf(Cbor.UInt(1), Cbor.UInt(2)))
+        assertEquals(list, CborCodec.decode("9f0102ff".hexToBytes()))
+        assertEquals(Cbor.Map(listOf(Cbor.Text("a") to list)), CborCodec.decode("bf61619f0102ffff".hexToBytes()))
+        assertEquals(Cbor.Array(listOf(Cbor.Array(emptyList()))), CborCodec.decode("9f9fffff".hexToBytes()))
+    }
+
+    /**
+     * A query reply exactly as a replica sends it (PocketIC 16.1.0's gateway, `document_tree` of a fresh registry,
+     * 29 Nov 2026): the replica encodes it as an indefinite-length map. Boundary nodes pass these bytes on unchanged.
+     */
+    @Test
+    fun readsAReplicasQueryReply() {
+        val reply = (
+            "d9d9f7bf66737461747573677265706c696564657265706c79a16361726758484449444c036c03adf4e54d01a2dcbbdd0402" +
+            "c1c1cee204786d026d7b010000200e1a6b7d63a6e5a9e54e8f391dd4e9d49cdfedcbc87f02cd34d4641d2eb3049100000000" +
+            "000000006a7369676e61747572657381a36974696d657374616d701b18ec64ebb6fea607697369676e617475726558407a50" +
+            "ad525492d566a9022ef75eeaaaf6911048fc0f6e32cf1936d8f11c7e45258d5eacfe7c05674ce55263954a92b552f432913b" +
+            "176b0913598734debbea8c03686964656e74697479581d8cecee7ea7d274546b2e3f81a9d705341748cdd32891e069aaebc1" +
+            "c002ff"
+            ).hexToBytes()
+        val map = CborCodec.decode(reply) as Cbor.Map
+        assertEquals(Cbor.Text("replied"), map["status"])
+        val arg = ((map["reply"] as Cbor.Map)["arg"] as Cbor.Bytes).value
+        assertEquals("DIDL", String(arg.copyOfRange(0, 4), Charsets.US_ASCII))
+        assertEquals(1, (map["signatures"] as Cbor.Array).items.size)
     }
 }
