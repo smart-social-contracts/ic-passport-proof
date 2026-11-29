@@ -1,6 +1,6 @@
 # Status
 
-_Updated 29 Nov 2026, 06:00 UTC._
+_Updated 29 Nov 2026, 07:00 UTC._
 
 **In one line:** every part of v0.1.0 is built and tested in CI with synthetic passports, end to end on one machine
 and reproducibly. What's missing is everything that needs a phone, a real passport, or the maintainer (signing,
@@ -44,7 +44,8 @@ mainnet, the name).
   synthetic profiles; an optional, Keystore-encrypted opening store.
 - **Prover:** built from source with the NDK, and reproducible ([app/prover-native](../app/prover-native/README.md)).
 - **Policy tests** enforce R2 (hosts), R3 (no Google), R7 (permissions) and R12 (only native libraries we built).
-- **Size:** the APK, with the prover, 36 circuits and the 2^20 SRS, is about 110–190 MB (see the release).
+- **Size:** the APK is 156.8 MiB: the 2^20 SRS 64.0 MiB, 36 circuits 53.4 MiB (compressed), the prover 18.8 MiB, MRZ
+  OCR 17.9 MiB, the rest 2.8 MiB ([RELEASING](RELEASING.md)).
 
 **Phase 3: the reproducible pipeline** ([REBUILDING](REBUILDING.md), [RELEASING](RELEASING.md)).
 - A Debian build container pinned by digest, with every toolchain pinned by sha256.
@@ -52,7 +53,10 @@ mainnet, the name).
 - The double build in CI (two runner images, varied environment) gives byte-identical APKs.
 - `build/rebuild.sh <tag> [apk]` is the one-command third-party check.
 - The release carries SHA256SUMS, an SBOM and the LGPL source bundle.
-- A **draft** release `v0.1.0-rc.1` with a *test-signed* APK is being prepared (not published).
+- A **draft** release `v0.1.0-rc.1` exists, not published and with no tag. It holds the unsigned APK
+  (sha256 `2b89f108…2723`), a *test-signed* copy, the SBOM, the LGPL bundle and SHA256SUMS. It was built twice, on
+  ubuntu-24.04 and ubuntu-22.04 (other uid, locale, time zone, umask, CPU count and paths), with byte-identical
+  outputs (run 46232841442, main@8596723).
 
 **Whole system on one machine** (PR #39, not merged, see question 1 below):
 - the requester CLI, then a local IC, then the app's real core with the phone's prover built for x86-64, then the
