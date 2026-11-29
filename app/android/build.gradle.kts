@@ -71,7 +71,7 @@ android {
         minSdk = 24
         targetSdk = 35
         versionCode = 1
-        versionName = "0.1.0-dev"
+        versionName = "0.1.0-rc.1"
         // Release builds are arm64 only (docs/phase0/app-stack.md, 7.3); the prover library is built for it.
         ndk { abiFilters += "arm64-v8a" }
     }
