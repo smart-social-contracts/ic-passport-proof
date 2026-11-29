@@ -2,6 +2,7 @@ package org.smartsocialcontracts.passportproof.core.flow
 
 import org.smartsocialcontracts.passportproof.core.chip.ChipData
 import org.smartsocialcontracts.passportproof.core.crypto.DocumentCommitments
+import org.smartsocialcontracts.passportproof.core.crypto.Poseidon2
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
@@ -35,10 +36,22 @@ class DocumentOpening(val salt: BigInteger, val dg1: ByteArray, val privateNulli
         private const val FORMAT_VERSION = 1
 
         /** A fresh opening for a document just read: a random salt, and the private nullifier from its SOD. */
-        fun from(chip: ChipData, random: SecureRandom = SecureRandom()): DocumentOpening = from(chip, randomSalt(random))
+        fun from(chip: ChipData, random: SecureRandom = secureRandom): DocumentOpening = from(chip, randomSalt(random))
 
-        /** A random field element: 253 random bits are always below the field modulus. */
-        fun randomSalt(random: SecureRandom = SecureRandom()): BigInteger = BigInteger(253, random)
+        private val secureRandom = SecureRandom()
+
+        /**
+         * A blinding value: a uniformly random element of the BN254 scalar field, from [random] only. A salt that anyone
+         * can guess (a constant, or derived from the document) would let whoever holds the document signer certificate or
+         * the chip data recompute the document's commitments and find it in the registry, so every salt of every
+         * registration is drawn fresh, here, and nowhere else. Rejection sampling keeps it uniform over the field.
+         */
+        fun randomSalt(random: SecureRandom = secureRandom): BigInteger {
+            while (true) {
+                val candidate = BigInteger(Poseidon2.FIELD_MODULUS.bitLength(), random)
+                if (candidate < Poseidon2.FIELD_MODULUS) return candidate
+            }
+        }
 
         fun from(chip: ChipData, salt: BigInteger): DocumentOpening {
             val sod = SodParts.parse(chip.sod)

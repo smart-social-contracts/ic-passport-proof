@@ -10,6 +10,7 @@ import org.smartsocialcontracts.passportproof.core.protocol.CscaEntry
 import org.smartsocialcontracts.passportproof.core.protocol.Protocol
 import org.smartsocialcontracts.passportproof.core.prover.ProverException
 import java.math.BigInteger
+import java.security.SecureRandom
 
 /**
  * The inputs of every circuit the registry knows (circuits/bin), built from what the phone has: the chip files, the
@@ -21,9 +22,12 @@ import java.math.BigInteger
  * `reg_dg_sha256`, `request_noaa` and `request_aa_rsa`. A document that needs another one is refused with a message that
  * names it, before any work is done.
  *
- * [newSalt] draws the two salts of a registration; tests give fixed ones.
+ * [newSalt] draws the two salts of a registration. They must be fresh uniform field elements from a [SecureRandom] (see
+ * [DocumentOpening.randomSalt]); only tests give fixed ones. The third salt, the leaf salt, is the opening's.
  */
-class NoirWitnessBuilder(private val newSalt: () -> BigInteger = { DocumentOpening.randomSalt() }) : WitnessBuilder {
+class NoirWitnessBuilder(private val newSalt: () -> BigInteger) : WitnessBuilder {
+    constructor(random: SecureRandom = SecureRandom()) : this({ DocumentOpening.randomSalt(random) })
+
     override fun registration(chip: ChipData, opening: DocumentOpening, trustAnchors: List<CscaEntry>): List<CircuitCall> {
         val sod = parseSod(chip)
         val dsc = sod.signer
