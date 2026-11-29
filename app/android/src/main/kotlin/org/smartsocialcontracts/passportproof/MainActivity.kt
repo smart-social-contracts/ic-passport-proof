@@ -14,9 +14,11 @@ import android.widget.FrameLayout
 import android.provider.Settings
 import android.widget.CheckBox
 import android.widget.TextView
+import android.os.Build
 import android.os.Bundle
 import android.text.InputType
 import android.view.View
+import android.view.WindowInsets
 import android.view.WindowManager
 import org.smartsocialcontracts.passportproof.core.chip.ActiveAuthOutcome
 import org.smartsocialcontracts.passportproof.core.chip.ChipChecks
@@ -106,6 +108,27 @@ class MainActivity : Activity() {
         onBack = back
         requestedOrientation = if (landscape) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         setContentView(view)
+        padForSystemBars(view)
+    }
+
+    /**
+     * From Android 15 an app that targets API 35 is drawn edge to edge: under the status bar, the camera cutout, the
+     * navigation bar and the keyboard (adjustResize no longer resizes it). On the first phone the first line of an
+     * error message was hidden at the top. Each screen is padded by those insets; older versions fit the window
+     * themselves.
+     */
+    private fun padForSystemBars(view: View) {
+        if (Build.VERSION.SDK_INT < 35) return
+        val left = view.paddingLeft
+        val top = view.paddingTop
+        val right = view.paddingRight
+        val bottom = view.paddingBottom
+        view.setOnApplyWindowInsetsListener { v, insets ->
+            val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime())
+            v.setPadding(left + bars.left, top + bars.top, right + bars.right, bottom + bars.bottom)
+            insets
+        }
+        view.requestApplyInsets()
     }
 
     private fun stopScan() {
