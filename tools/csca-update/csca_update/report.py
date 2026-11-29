@@ -19,7 +19,7 @@ def _summary(plan, parts):
         ("Certificates to remove", len(plan.remove)),
         ("Proposal files", len(parts)),
         ("Expired certificates found in the lists (not added)", len(plan.expired)),
-        ("Refused: RSA exponent ≠ 65537 (not added)", len(plan.refused)),
+        ("Refused: RSA exponent not 3 or 65537 (not added)", len(plan.refused)),
         ("Certificates in the current set that no list carries but did not come from a configured list (kept)",
          plan.retained),
     ]
@@ -103,9 +103,9 @@ def _expired(plan):
 def _refused(plan):
     if not plan.refused:
         return []
-    out = ["## Refused: RSA exponent ≠ 65537", "",
-           "The RSA CSCA->DSC circuits support only the public exponent 65537 (the trust-anchor leaf does not commit "
-           "to it), and the registry refuses any other, so these certificates are not added.", "",
+    out = ["## Refused: RSA exponent not 3 or 65537", "",
+           "The RSA CSCA->DSC circuits exist only for the public exponents 65537 and 3 (the trust-anchor leaf does not "
+           "commit to the exponent), and the registry refuses any other, so these certificates are not added.", "",
            "| Country | Certificate | Key | Exponent | Valid | In lists |", "|---|---|---|---|---|---|"]
     for c in plan.refused:
         out.append(f"| {c.cert.country} | {_cell(c.cert.subject)}<br>`{c.cert.sha256}` | {c.cert.key} | "

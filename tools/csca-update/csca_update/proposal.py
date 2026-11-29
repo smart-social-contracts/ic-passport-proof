@@ -25,7 +25,8 @@ from .times import utc
 MAX_PART_BYTES = 1024 * 1024
 # The RSA CSCA->DSC circuits hard-code the CSCA's public exponent (the trust-anchor leaf does not commit to it), and
 # the registry refuses any other: such certificates are left out and listed in the diff.
-RSA_EXPONENT = 65537
+# Each reg_dsc_rsa* circuit hard-codes one CSCA exponent (65537, or 3 in the `_e3` circuits); others have none.
+RSA_EXPONENTS = (3, 65537)
 
 
 @dataclass
@@ -56,7 +57,7 @@ class Plan:
     expired: list        # Candidate: in the lists but expired, so not added
     remove: list         # Removal, ordered by hash
     retained: int        # snapshot entries that are in no list but did not come from a configured one
-    refused: list = field(default_factory=list)  # Candidate: RSA exponent other than RSA_EXPONENT, so not added
+    refused: list = field(default_factory=list)  # Candidate: RSA exponent not in RSA_EXPONENTS, so not added
 
 
 def build_plan(results, current, created_at):
@@ -71,7 +72,7 @@ def build_plan(results, current, created_at):
         if candidate.cert.not_after < created_at:
             expired.append(candidate)
         elif candidate.cert.sha256 not in current:
-            if candidate.cert.rsa_exponent not in (None, RSA_EXPONENT):
+            if candidate.cert.rsa_exponent not in (None, *RSA_EXPONENTS):
                 refused.append(candidate)
             else:
                 add.append(candidate)
