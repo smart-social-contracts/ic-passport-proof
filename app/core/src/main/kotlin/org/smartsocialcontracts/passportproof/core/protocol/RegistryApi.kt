@@ -56,7 +56,8 @@ interface RegistryApi {
     fun documentTree(): TreeInfo
     fun leaves(from: Long, limit: Int): List<ByteArray>
     fun cscaEntries(from: Long, limit: Int): List<CscaEntry>
-    fun registerDocument(proofs: List<ProofData>): LeafInfo
+    /** Registers a document for [requestId], which must be an open request of an allowed requester (protocol section 8). */
+    fun registerDocument(requestId: Long, proofs: List<ProofData>): LeafInfo
     fun submitProof(requestId: Long, proof: ProofData): Verified
 }
 
@@ -91,8 +92,10 @@ class RegistryClient(private val agent: CanisterCalls, override val canister: Pr
         }
     }
 
-    override fun registerDocument(proofs: List<ProofData>): LeafInfo {
-        val arg = CandidEncoder.encode(listOf(CandidType.Vec(PROOF_TYPE) to CandidValue.Vec(proofs.map(::proofValue))))
+    override fun registerDocument(requestId: Long, proofs: List<ProofData>): LeafInfo {
+        val arg = CandidEncoder.encode(
+            listOf(CandidType.Nat64 to CandidValue.nat(requestId), CandidType.Vec(PROOF_TYPE) to CandidValue.Vec(proofs.map(::proofValue))),
+        )
         val ok = result(CandidDecoder.decode(agent.call(canister, "register_document", arg)))
         return LeafInfo(nat64(ok, "index"), blob(ok, "root"))
     }

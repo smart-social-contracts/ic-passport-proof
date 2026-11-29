@@ -19,6 +19,8 @@ REGISTRY_ID = bytes.fromhex("00000000000000010101")  # a canister id's raw bytes
 CONTROLLER = b"\x01" * 29
 REQUESTER = b"\x02" * 29
 OTHER = b"\x03" * 29
+REGISTRAR = b"\x05" * 29  # makes the requests that register() registers for, so REQUESTER's rate limit stays untouched
+STRANGER = b"\x06" * 29  # not an allowed requester
 
 
 def _check(v):
@@ -99,10 +101,10 @@ class Env:
         return caller in self.controllers
 
 
-def new_registry(test_mode=True, now=T0):
+def new_registry(test_mode=True, now=T0, requesters=(REQUESTER, OTHER, REGISTRAR)):
     env = Env(now)
     reg = Registry(Maps(**{n: MemMap() for n in Maps.NAMES}), env)
-    reg.init(CONTROLLER, "rrkah-fqaaa-aaaaa-aaaaq-cai", test_mode)
+    reg.init(CONTROLLER, "rrkah-fqaaa-aaaaa-aaaaq-cai", test_mode, list(requesters))
     return reg, env
 
 
@@ -144,9 +146,12 @@ def submit(reg, verifier, rid, proof):
         return "Err", str(e)
 
 
-def register(reg, verifier, proofs):
+def register(reg, verifier, proofs, rid=None):
+    """register_document for request `rid`; by default a new request of REGISTRAR, so each call has its own budget."""
+    if rid is None:
+        rid = create(reg, caller=REGISTRAR)
     try:
-        t = reg.begin_register(proofs)
+        t = reg.begin_register(rid, proofs)
     except ApiError as e:
         return "Err", str(e)
     failure = None
@@ -162,6 +167,12 @@ def register(reg, verifier, proofs):
         return "Ok", reg.finish_register(t, failure)
     except ApiError as e:
         return "Err", str(e)
+
+
+def allow(reg, principal):
+    """Make `principal` an allowed requester, unless it is one already."""
+    if principal not in reg.requesters():
+        reg.add_requester(CONTROLLER, principal)
 
 
 def create(reg, caller=REQUESTER, scope="age-check", mask=2, min_age=18, ttl=300 * SEC, rand=None):

@@ -112,7 +112,9 @@ fn real_proofs_end_to_end() {
     }
     let env = Env::new();
     let verifier = env.install(wasm("IPP_VERIFIER_WASM"), candid::encode_args(()).unwrap());
-    let registry = env.install(wasm("IPP_REGISTRY_WASM"), encode_one(InitArgs { verifier, test_mode: true }).unwrap());
+    let requester = principal("e2e-requester");
+    let init = InitArgs { verifier, test_mode: true, requesters: vec![requester] };
+    let registry = env.install(wasm("IPP_REGISTRY_WASM"), encode_one(init).unwrap());
     let r: UnitResult = env.update(verifier, env.controller, "set_clients", (vec![registry],)).unwrap();
     r.unwrap();
     let mut keys = std::collections::BTreeMap::new();
@@ -140,6 +142,10 @@ fn real_proofs_end_to_end() {
     }
 
     for (profile, m) in &ms {
+        // a registration is made for an open request of an allowed requester
+        let spec = RequestSpec { scope: format!("{profile}/registration"), mask: 0, min_age: 0, expires_at_ns: env.now_ns() + 900_000_000_000 };
+        let rid: ApiResult<u64> = env.update(registry, requester, "create_request", (spec,)).unwrap();
+        let rid = rid.unwrap();
         let proofs: Vec<Proof> = m["registration"].as_array().expect("registration").iter()
             .map(|p| Proof {
                 circuit_id: p["circuit_id"].as_str().unwrap().into(),
@@ -151,16 +157,16 @@ fn real_proofs_end_to_end() {
         let mut bad = proofs.clone();
         let mid = bad[0].proof.len() / 2;
         bad[0].proof[mid] ^= 1;
-        let e: ApiResult<LeafInfo> = env.update(registry, Principal::anonymous(), "register_document", (bad,)).unwrap();
+        let e: ApiResult<LeafInfo> = env.update(registry, Principal::anonymous(), "register_document", (rid, bad)).unwrap();
         assert!(e.unwrap_err().contains("rejected by the verifier"), "{profile}");
 
         let (res, cycles) = env.update_measured::<_, ApiResult<LeafInfo>>(
-            registry, Principal::anonymous(), "register_document", (proofs.clone(),), &[registry, verifier]);
+            registry, Principal::anonymous(), "register_document", (rid, proofs.clone()), &[registry, verifier]);
         res.unwrap().unwrap_or_else(|e| panic!("{profile}: register_document: {e}"));
         record_measurement(json!({"canister": "registry+verifier", "call": "register_document (real proofs)",
             "profile": profile, "cycles_registry": cycles[0].to_string(), "cycles_verifier": cycles[1].to_string()}));
         let again: ApiResult<LeafInfo> =
-            env.update(registry, Principal::anonymous(), "register_document", (proofs,)).unwrap();
+            env.update(registry, Principal::anonymous(), "register_document", (rid, proofs)).unwrap();
         assert!(again.unwrap_err().contains("already in the document tree"), "{profile}");
     }
 
@@ -170,7 +176,7 @@ fn real_proofs_end_to_end() {
         eprintln!("SKIPPED the request half: needs {} and nargo + bb 5.2.1 on PATH", prover.display());
         return;
     }
-    let t = E2e { env, registry, verifier, requester: principal("e2e-requester") };
+    let t = E2e { env, registry, verifier, requester };
     for (profile, _) in &ms {
         let aa = profile.contains("aa") && !profile.contains("noaa");
         // nationality and age 18, then replay

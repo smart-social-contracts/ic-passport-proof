@@ -46,6 +46,26 @@ def lp(b):
     return u32be(len(b)) + b
 
 
+def _crc32(b):
+    crc = 0xFFFFFFFF
+    for byte in b:
+        crc ^= byte
+        for _ in range(8):
+            crc = (crc >> 1) ^ (0xEDB88320 if crc & 1 else 0)
+    return crc ^ 0xFFFFFFFF
+
+
+def principal_text(b):
+    """The text form of a principal (raw bytes): crc32 || bytes in base32, lower case, groups of 5 joined by '-'.
+    Written out because the canister's Python has no zlib or base64 (Basilisk stubs them)."""
+    data = _crc32(b).to_bytes(4, "big") + b
+    pad = -8 * len(data) % 5
+    n = int.from_bytes(data, "big") << pad
+    count = (8 * len(data) + pad) // 5
+    s = "".join("abcdefghijklmnopqrstuvwxyz234567"[(n >> 5 * (count - 1 - i)) & 31] for i in range(count))
+    return "-".join(s[i:i + 5] for i in range(0, len(s), 5))
+
+
 def field31(h):
     """The first 31 bytes of a 32-byte hash as a big-endian integer (always < R)."""
     return int.from_bytes(h[:31], "big")

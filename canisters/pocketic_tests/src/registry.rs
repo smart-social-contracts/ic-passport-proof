@@ -9,6 +9,8 @@ use crate::{protocol::*, wasm, Env};
 pub struct InitArgs {
     pub verifier: Principal,
     pub test_mode: bool,
+    /// The principals allowed to create requests. Empty: a closed registry.
+    pub requesters: Vec<Principal>,
 }
 
 #[derive(CandidType, Deserialize, Clone, Debug)]
@@ -165,7 +167,7 @@ pub fn hex(s: &str) -> Vec<u8> {
     (0..s.len()).step_by(2).map(|i| u8::from_str_radix(&s[i..i + 2], 16).unwrap()).collect()
 }
 
-/// A registry (test mode or not) wired to the mock verifier, with the first synthetic trust anchor applied.
+/// A registry (test mode or not) wired to the mock verifier. `requester` is the one principal it allows to ask.
 pub struct Reg {
     pub env: Env,
     pub id: Principal,
@@ -179,9 +181,20 @@ impl Reg {
     }
 
     pub fn with_verifier(test_mode: bool, verifier_wasm: Vec<u8>) -> Self {
+        let requester = crate::principal("ipp-test-requester");
+        Self::install(test_mode, verifier_wasm, vec![requester])
+    }
+
+    /// Installed with an empty requester list, as an operator who passes none would.
+    pub fn closed(test_mode: bool) -> Self {
+        Self::install(test_mode, wasm("IPP_MOCK_VERIFIER_WASM"), vec![])
+    }
+
+    fn install(test_mode: bool, verifier_wasm: Vec<u8>, requesters: Vec<Principal>) -> Self {
         let env = Env::new();
         let verifier = env.install(verifier_wasm, candid::encode_args(()).unwrap());
-        let id = env.install(wasm("IPP_REGISTRY_WASM"), encode_one(InitArgs { verifier, test_mode }).unwrap());
+        let arg = encode_one(InitArgs { verifier, test_mode, requesters }).unwrap();
+        let id = env.install(wasm("IPP_REGISTRY_WASM"), arg);
         Reg { env, id, verifier, requester: crate::principal("ipp-test-requester") }
     }
 
@@ -218,7 +231,9 @@ impl Reg {
             min_age,
             expires_at_ns: self.env.now_ns() + ttl_secs * 1_000_000_000,
         };
-        self.env.update(self.id, who, "create_request", (spec,)).unwrap()
+        // A caller the registry will refuse may be turned away at the door (inspect_message), which is a reject of the
+        // ingress message, or by the method, which answers Err. Both are a refusal with the reason in the text.
+        self.env.update(self.id, who, "create_request", (spec,)).unwrap_or_else(Err)
     }
 
     pub fn info(&self, rid: u64) -> RequestInfo {
@@ -244,8 +259,31 @@ impl Reg {
         .collect()
     }
 
+    /// A new open request, to register a document for.
+    pub fn open_request(&self) -> u64 {
+        self.create("registration", 0, 0, 3600).unwrap()
+    }
+
+    /// Registers for a new request of the allowed requester, so every call has its own registrations.
     pub fn register(&self, proofs: Vec<Proof>) -> ApiResult<LeafInfo> {
-        self.env.update(self.id, Principal::anonymous(), "register_document", (proofs,)).unwrap()
+        self.register_for(self.open_request(), proofs)
+    }
+
+    pub fn register_for(&self, rid: u64, proofs: Vec<Proof>) -> ApiResult<LeafInfo> {
+        // as for create_request, a refusal at the door counts as an Err
+        self.env.update(self.id, Principal::anonymous(), "register_document", (rid, proofs)).unwrap_or_else(Err)
+    }
+
+    pub fn requesters(&self) -> Vec<Principal> {
+        self.env.query(self.id, Principal::anonymous(), "requesters", ())
+    }
+
+    pub fn add_requester(&self, sender: Principal, who: Principal) -> ApiResult<LogEntry> {
+        self.env.update(self.id, sender, "add_requester", (who,)).unwrap()
+    }
+
+    pub fn remove_requester(&self, sender: Principal, who: Principal) -> ApiResult<LogEntry> {
+        self.env.update(self.id, sender, "remove_requester", (who,)).unwrap()
     }
 
     /// Request-circuit inputs for request `rid` against the current tree root, as an honest prover would make them.
@@ -281,6 +319,18 @@ impl Reg {
         let ms: Vec<Metric> = self.env.query(self.id, Principal::anonymous(), "metrics", ());
         ms.into_iter().find(|m| m.method == method).unwrap_or_else(|| panic!("no metric for {method}"))
     }
+}
+
+/// A test-mode registry with the first synthetic trust anchor and one registered document.
+pub fn ready() -> Reg {
+    let r = Reg::new(true);
+    r.add_anchor("synthetic-anchor-1.json");
+    r.register(r.registration(word_from_seed("pocketic-leaf-0"))).unwrap();
+    r
+}
+
+pub fn nul(s: &str) -> [u8; 32] {
+    word_from_seed(&format!("nullifier/{s}"))
 }
 
 pub fn mock(circuit_id: &str, public_inputs: Vec<u8>) -> Proof {

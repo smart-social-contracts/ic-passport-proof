@@ -36,6 +36,7 @@ class BindingProperties(unittest.TestCase):
         reg, env, ver, root = H.ready()
         ver.calls = 0
         scope, mask, age, ttl = spec
+        H.allow(reg, requester)
         rid = H.create(reg, caller=requester, scope=scope, mask=mask, min_age=age, ttl=ttl * H.SEC)
         i = reg.request_info(rid)
         f = {"registry": H.REGISTRY_ID, "request_id": rid, "nonce": i["nonce"],
