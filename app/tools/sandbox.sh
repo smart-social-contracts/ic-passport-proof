@@ -13,6 +13,12 @@ B="${B:-/home/user/dev/ic-passport-proof-build/app}"
 TOOLS="${TOOLS:-/home/user/dev/zkpassport-build/tools}"
 GRADLE="${GRADLE:-$B/tools/gradle}"
 mkdir -p "$B/home"
+# GRADLE_RO_DEP_CACHE: another build folder's Gradle caches, read-only (Gradle's read-only dependency cache), so a second
+# build folder need not download every dependency again. Dependency verification still checks every file.
+RO_CACHE=()
+if [ -n "${GRADLE_RO_DEP_CACHE:-}" ]; then
+  RO_CACHE=(--ro-bind "$GRADLE_RO_DEP_CACHE" "$GRADLE_RO_DEP_CACHE" --setenv GRADLE_RO_DEP_CACHE "$GRADLE_RO_DEP_CACHE")
+fi
 exec bwrap \
   --ro-bind /usr /usr --ro-bind /etc /etc \
   --symlink usr/bin /bin --symlink usr/sbin /sbin --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
@@ -26,5 +32,6 @@ exec bwrap \
   --setenv HOME "$B/home" --setenv USER builder --setenv TERM dumb --setenv LANG C.UTF-8 \
   --setenv GRADLE_USER_HOME "$B/home/.gradle" \
   --setenv JDK_HOME "$TOOLS/jdk17" --setenv SDK_HOME "$TOOLS/android-sdk" --setenv GRADLE_HOME "$GRADLE" \
+  "${RO_CACHE[@]}" \
   --chdir "$here" \
   bash -c '. tools/env.sh && exec "$@"' sandbox "$@"
