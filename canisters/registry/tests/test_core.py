@@ -161,9 +161,27 @@ class Binding(Base):
             r = self.submit(rid, self.proof_for(rid, **ov))
             self.assertEqual(r[0], "Err", name)
         self.assertErr(self.submit(rid, self.proof_for(rid, current_date=20261131)), "current_date")
+        # at noon only today's date: a day early or late would move "age >= N" and "not expired" by a day
+        self.assertErr(self.submit(rid, self.proof_for(rid, current_date=20261130)), "current_date")
+        self.assertErr(self.submit(rid, self.proof_for(rid, current_date=20261128)), "current_date")
         self.assertEqual(self.ver.calls, 0)
-        # one day either way is accepted
-        self.assertEqual(self.submit(rid, self.proof_for(rid, current_date=20261130))[0], "Ok")
+        self.assertEqual(self.submit(rid, self.proof_for(rid, current_date=20261129))[0], "Ok")
+
+    def test_date_grace_of_10_minutes_around_midnight(self):
+        midnight = 1795910400 * H.SEC  # 2026-11-29T00:00:00Z
+        ok = core.Registry.date_accepted
+        cases = [  # (seconds after 2026-11-29T00:00Z, current_date, accepted)
+            (0, 20261128, True), (599, 20261128, True), (600, 20261128, False), (300, 20261130, False),
+            (300, 20261129, True), (43200, 20261129, True), (43200, 20261128, False), (43200, 20261130, False),
+            (86400 - 601, 20261130, False), (86400 - 600, 20261130, True), (86399, 20261130, True),
+            (86399, 20261128, False), (86400, 20261129, True), (86400, 20261130, True), (86400, 20261201, False),
+        ]
+        for secs, date, want in cases:
+            self.assertEqual(ok(date, midnight + secs * H.SEC), want, (secs, date))
+        # and through submit_proof, just after midnight
+        self.env.t = midnight + 5 * 60 * H.SEC
+        rid = H.create(self.reg)
+        self.assertEqual(self.submit(rid, self.proof_for(rid, current_date=20261128))[0], "Ok")
 
     def test_malformed(self):
         rid = H.create(self.reg)
@@ -551,6 +569,12 @@ class Governance(unittest.TestCase):
         self.assertEqual([e["fingerprint"] for e in entries], [fp(certs[i]) for i in (0, 2, 3)])
         self.assertEqual([e["index"] for e in entries], [0, 1, 2])
         self.assertEqual(self.reg.csca_root(), P.u256be(csca.csca_root([int.from_bytes(e["leaf"], "big") for e in entries])))
+
+    def test_rsa_exponent_other_than_65537_refused(self):
+        t = H.proposal_text(add=[(H.synthetic_cert("UT", 77, exponent=3), "UT", "synthetic")])
+        with self.assertRaisesRegex(ApiError, "RSA exponent is 3; the CSCA circuits support only 65537"):
+            self.reg.propose_update(H.CONTROLLER, t)
+        self.assertEqual(self.kinds(), ["init"])
 
     def test_unknown_country_refused(self):
         with self.assertRaisesRegex(ApiError, "unknown country"):

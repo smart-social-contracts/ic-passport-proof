@@ -141,6 +141,8 @@ class Cert:
             self.not_after = tbs["validity"]["not_after"].native
             self.spki = tbs["subject_public_key_info"]
             self.key = _describe_key(self.spki)
+            self.rsa_exponent = (self.spki["public_key"].parsed["public_exponent"].native
+                                 if self.spki.algorithm in ("rsa", "rsassa_pss") else None)
             self.signature = _describe_signature(self.asn1["signature_algorithm"])
         except Exception as e:  # noqa: BLE001  asn1crypto raises ValueError, TypeError, KeyError, ... on bad input
             raise CscaUpdateError(f"unreadable certificate: {e}") from e

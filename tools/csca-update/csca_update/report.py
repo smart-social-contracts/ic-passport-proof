@@ -8,7 +8,7 @@ from .times import utc
 def render_markdown(plan, parts):
     out = [f"# CSCA trust-anchor proposal {utc(plan.created_at)}", ""]
     out += (_summary(plan, parts) + _parts(plan, parts) + _sources(plan) + _removals(plan) + _additions(plan)
-            + _expired(plan) + _unreadable(plan))
+            + _expired(plan) + _refused(plan) + _unreadable(plan))
     return "\n".join(out).rstrip() + "\n"
 
 
@@ -19,6 +19,7 @@ def _summary(plan, parts):
         ("Certificates to remove", len(plan.remove)),
         ("Proposal files", len(parts)),
         ("Expired certificates found in the lists (not added)", len(plan.expired)),
+        ("Refused: RSA exponent ≠ 65537 (not added)", len(plan.refused)),
         ("Certificates in the current set that no list carries but did not come from a configured list (kept)",
          plan.retained),
     ]
@@ -96,6 +97,20 @@ def _expired(plan):
     for c in plan.expired:
         out.append(f"| {c.cert.country} | {_cell(c.cert.subject)}<br>`{c.cert.sha256}` | "
                    f"{c.cert.not_after:%Y-%m-%d} | {', '.join(s.id for s in c.listed_in)} |")
+    return out + [""]
+
+
+def _refused(plan):
+    if not plan.refused:
+        return []
+    out = ["## Refused: RSA exponent ≠ 65537", "",
+           "The RSA CSCA->DSC circuits support only the public exponent 65537 (the trust-anchor leaf does not commit "
+           "to it), and the registry refuses any other, so these certificates are not added.", "",
+           "| Country | Certificate | Key | Exponent | Valid | In lists |", "|---|---|---|---|---|---|"]
+    for c in plan.refused:
+        out.append(f"| {c.cert.country} | {_cell(c.cert.subject)}<br>`{c.cert.sha256}` | {c.cert.key} | "
+                   f"{c.cert.rsa_exponent} | {c.cert.not_before:%Y-%m-%d} to {c.cert.not_after:%Y-%m-%d} | "
+                   f"{', '.join(s.id for s in c.listed_in)} |")
     return out + [""]
 
 

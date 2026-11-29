@@ -26,6 +26,8 @@ def key(name, kind="ec"):
     """A key that is made once per test run and named, so that every test can ask for 'the same' key."""
     if kind == "rsa":
         return rsa.generate_private_key(65537, 2048)
+    if kind == "rsa-e3":  # a CSCA key with public exponent 3, which the circuits do not support
+        return rsa.generate_private_key(3, 2048)
     return ec.generate_private_key(ec.SECP256R1())
 
 

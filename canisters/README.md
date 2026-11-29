@@ -27,7 +27,8 @@ Results are `variant { Ok : T; Err : text }`. A refused call returns `Err` with 
   attempts.
 - `submit_proof(id, Proof) -> Result<Verified>`: anyone. Runs every check of protocol section 5 that needs no
   verifier (request open and unexpired; tree root among the last 64; scope_id, binding, mask and min_age equal the
-  request's; current_date within a day of the registry's UTC date; chip_auth valid and `aa_fresh` if required;
+  request's; current_date is the registry's UTC date (yesterday's until 00:10, tomorrow's from 23:50: age and expiry are
+  judged on that date); chip_auth valid and `aa_fresh` if required;
   nationality a 3-letter code when asked, else 0; nullifier unused in the scope, or a takeover). Only then it marks the
   request `Verifying`, counts the attempt, locks the nullifier and calls the verifier. If the call fails or the proof
   is rejected, the request reopens; after 5 rejected proofs it is `Failed`. A request is answered once.
