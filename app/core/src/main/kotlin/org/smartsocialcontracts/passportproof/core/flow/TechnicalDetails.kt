@@ -17,6 +17,7 @@ import org.bouncycastle.asn1.x509.SubjectPublicKeyInfo
 import org.bouncycastle.asn1.x9.ECNamedCurveTable
 import org.bouncycastle.asn1.x9.X9ECParameters
 import org.smartsocialcontracts.passportproof.core.chip.ChipData
+import java.math.BigInteger
 
 /**
  * What a developer needs to know about a document this app cannot prove, for the user to copy and send: the algorithms
@@ -29,6 +30,7 @@ object TechnicalDetails {
     private const val RSA_ENCRYPTION = "1.2.840.113549.1.1.1"
     private const val RSASSA_PSS = "1.2.840.113549.1.1.10"
     private const val EC_PUBLIC_KEY = "1.2.840.10045.2.1"
+    private val COMMON_EXPONENTS = setOf(BigInteger.valueOf(3), BigInteger.valueOf(65537))
 
     private val names = mapOf(
         "1.3.14.3.2.26" to "SHA-1", "2.16.840.1.101.3.4.2.4" to "SHA-224", "2.16.840.1.101.3.4.2.1" to "SHA-256",
@@ -80,10 +82,13 @@ object TechnicalDetails {
     }
 
     private fun key(spki: SubjectPublicKeyInfo): String = when (val oid = spki.algorithm.algorithm.id) {
-        RSA_ENCRYPTION, RSASSA_PSS -> RSAPublicKey.getInstance(spki.parsePublicKey()).let { "${named(oid)}, ${it.modulus.bitLength()} bits, exponent ${it.publicExponent}" }
+        RSA_ENCRYPTION, RSASSA_PSS -> RSAPublicKey.getInstance(spki.parsePublicKey()).let { "${named(oid)}, ${it.modulus.bitLength()} bits, exponent ${exponent(it.publicExponent)}" }
         EC_PUBLIC_KEY -> "${named(oid)}, " + curve(spki)
         else -> named(oid)
     }
+
+    /** The two exponents nearly every key has are named. Any other one is part of what makes a key that key, so it is only said to be another. */
+    private fun exponent(value: BigInteger) = if (value in COMMON_EXPONENTS) value.toString() else "other"
 
     private fun curve(spki: SubjectPublicKeyInfo): String = when (val parameters = spki.algorithm.parameters?.toASN1Primitive()) {
         is ASN1ObjectIdentifier -> "curve " + listOfNotNull(ECNamedCurveTable.getName(parameters), "(${parameters.id})").joinToString(" ")
