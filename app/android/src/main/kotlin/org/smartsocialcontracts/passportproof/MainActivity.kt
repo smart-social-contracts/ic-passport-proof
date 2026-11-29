@@ -445,7 +445,11 @@ class MainActivity : Activity() {
         showCamera(screen, picture, back = { showHome() }, onFailure = { showHome(Failure(words.of(it))) }) { frame ->
             val text = QrCode.read(frame.luma, frame.rowStride, frame.width, frame.height) ?: return@showCamera
             val ref = RequestRef.parse(text)
-            fromCamera { if (ref != null) fetch(ref) else screen.status.text = getString(R.string.qr_other_code) }
+            val otherCode = getString(R.string.qr_other_code)
+            fromCamera {
+                // The same code stays in view frame after frame: say it once, or a screen reader repeats it twice a second.
+                if (ref != null) fetch(ref) else if (screen.status.text.toString() != otherCode) screen.status.text = otherCode
+            }
         }
     }
 
