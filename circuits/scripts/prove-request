@@ -3,7 +3,7 @@
 
     circuits/scripts/prove-request <profile> [noaa]  < request.json  > proof.json
 
-`profile` is rsa_aa or ecdsa_noaa (tools/synthetic-passport). The request, as the registry holds it, is JSON:
+`profile` is a profile of tools/synthetic-passport, such as rsa_aa. The request, as the registry holds it, is JSON:
 
     {"request_id": 1, "registry": "<hex>", "requester": "<hex>", "scope": "...", "mask": 7, "min_age": 18,
      "expires_at_ns": 0, "nonce": "<hex>", "scope_id": "<hex>", "binding": "<hex>", "aa_challenge": "<hex>",
@@ -12,8 +12,8 @@
 `leaves` are all leaves of the document tree in index order; the passport must have been registered with the
 proofs of circuits/fixtures. The answer is {"circuit_id", "proof", "public_inputs"} with the two blobs in hex.
 
-A document with an Active Authentication key answers with request_aa_rsa, signing the request's challenge as
-its chip would; `noaa` makes it answer with request_noaa instead (chip_auth aa_skipped).
+A document with an Active Authentication key answers with the request_aa_* circuit of its key, signing the
+request's challenge as its chip would; `noaa` makes it answer with request_noaa instead (chip_auth aa_skipped).
 
 Needs the pinned nargo and bb on PATH. Exits with 1 and a message if the request does not match what
 ipp_crypto computes from its fields, or if the circuit refuses it.
@@ -24,7 +24,7 @@ import sys
 import tempfile
 
 import noir
-from scenario import Scenario
+from scenario import PROFILES, Scenario
 
 from ipp_crypto import request as protocol
 
@@ -55,9 +55,9 @@ def main(arguments):
     check("binding", binding.hex(), asked["binding"])
     check("aa_challenge", protocol.aa_challenge(binding).hex(), asked["aa_challenge"])
 
-    scenario = Scenario()
-    if profile not in scenario.passports:
+    if profile not in PROFILES:
         sys.exit("prove-request: unknown profile %s" % profile)
+    scenario = Scenario([profile])
     leaves = [int(leaf, 16) for leaf in asked["leaves"]]
     if scenario.leaf(profile) not in leaves:
         sys.exit("prove-request: the document tree does not hold the leaf of %s" % profile)

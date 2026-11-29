@@ -1,0 +1,33 @@
+{
+ "synthetic": true,
+ "notice": "SYNTHETIC TEST DOCUMENT. Not a real passport, not a real person, not a real issuing authority.",
+ "profile": "ecdsa_aa",
+ "summary": "CSCA ECDSA P-384 SHA-256, DSC ECDSA P-256 SHA-256, AA ECDSA P-256 SHA-256 [GB]",
+ "mrz": [
+  "P<UTOSPECIMEN<<SYNTHETIC<CHARLIE<<<<<<<<<<<<",
+  "X0000000C3UTO7803200F3403200<<<<<<<<<<<<<<02"
+ ],
+ "access_key": {
+  "document_number": "X0000000C",
+  "date_of_birth": "780320",
+  "date_of_expiry": "340320"
+ },
+ "issuing_state": "UTO",
+ "files": {
+  "EF.COM": "EF.COM.bin",
+  "EF.SOD": "EF.SOD.bin",
+  "EF.DG1": "EF.DG1.bin",
+  "EF.DG2": "EF.DG2.bin",
+  "EF.DG15": "EF.DG15.bin",
+  "EF.DG14": "EF.DG14.bin"
+ },
+ "csca_certificate": "csca.der",
+ "active_authentication": {
+  "algorithm": "ECDSA, plain signature r || s",
+  "hash": "sha256",
+  "curve": "P-256",
+  "private_key": {
+   "d": "0xc440f9b3df7f54c0fd5b5e2a8552af56d1efe778cb5f454f0b4a66b279942e0e"
+  }
+ }
+}

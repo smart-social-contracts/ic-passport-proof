@@ -17,8 +17,10 @@ Derived from the reused ZKPassport code (circuits/vendor/zkpassport/lib/commitme
   RSA: the modulus, big-endian, in exactly key-size bytes (512 for RSA-4096);
   ECDSA: X || Y, each big-endian and left-padded to the curve's field size (48 + 48 bytes for P-384).
   The RSA public exponent is not part of the leaf (as upstream), so a leaf cannot hold a prover to the exponent
-  of its certificate. Every RSA `reg_dsc_*` circuit fixes the exponent at 65537 instead: an RSA CSCA with another
-  exponent cannot be a trust anchor.
+  of its certificate. Every RSA `reg_dsc_*` circuit fixes the exponent instead: at 65537, or at 3 in the circuits
+  named `_e3`. An RSA CSCA with another exponent cannot be a trust anchor. A proof may use the circuit of the
+  exponent its CSCA does not have; it then needs a cube root (or a 65537th root) modulo that CSCA's modulus,
+  the same task as forging the signature of a key that does have this exponent.
 """
 import hashlib
 

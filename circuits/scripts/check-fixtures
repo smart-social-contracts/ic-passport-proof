@@ -9,25 +9,20 @@ manifest's leaf under its trust-anchor root, each request proof carries its requ
 """
 import json
 import pathlib
-import subprocess
 import sys
 
 CIRCUITS = pathlib.Path(__file__).resolve().parents[1]
 FIXTURES = CIRCUITS / "fixtures"
 sys.path.insert(0, str(CIRCUITS.parent / "crypto-py"))
 
+import noir  # noqa: E402
 from ipp_crypto import public_inputs, request  # noqa: E402
 
 
 def verifies(manifest, entry):
     """Whether the verifier crate accepts the proof of `entry` with its public inputs."""
     files = [manifest["vks"][entry["circuit_id"]], entry["proof"], entry["public_inputs"]]
-    command = ["cargo", "run", "--quiet", "--release", "--locked", "--manifest-path"]
-    command += [str(CIRCUITS / "verifier-check" / "Cargo.toml"), "--"] + [str(FIXTURES / name) for name in files]
-    done = subprocess.run(command, capture_output=True, text=True)
-    if done.returncode not in (0, 1):
-        sys.exit("verifier-check failed to run:\n" + done.stderr)
-    return done.returncode == 0
+    return noir.verifier_accepts(*(FIXTURES / name for name in files))
 
 
 def values(entry):

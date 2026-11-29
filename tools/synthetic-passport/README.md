@@ -10,12 +10,35 @@ deterministic and free of dependencies; the tests check the results with OpenSSL
 
 ## Profiles
 
-| Profile | CSCA → DSC certificate | DSC → SOD | Data groups | Active Authentication |
-|---|---|---|---|---|
-| `rsa_aa` | RSA-4096, PKCS#1 v1.5, SHA-256 | RSA-2048, PKCS#1 v1.5, SHA-256 | DG1, DG2, DG15 (SHA-256) | RSA-1024, ISO/IEC 9796-2 scheme 1, SHA-1, trailer `BC` |
-| `ecdsa_noaa` | ECDSA P-384, SHA-384 | ECDSA P-256, SHA-256 | DG1, DG2 (SHA-256) | none: no DG15 |
+One profile per algorithm family of real documents. The last column names the states whose documents use the
+family ([coverage](../../docs/phase0/coverage.md)); the documents themselves stay invented.
 
-Both are TD3 passports with a version-0 LDS Security Object. DG2 is a placeholder without a face image.
+| Profile | CSCA → DSC certificate | DSC → SOD | Data groups | Active Authentication | Like |
+|---|---|---|---|---|---|
+| `rsa_aa` | RSA-4096, PKCS#1 v1.5, SHA-256 | RSA-2048, PKCS#1 v1.5, SHA-256 | SHA-256 | RSA-1024, ISO/IEC 9796-2 scheme 1, SHA-1, trailer `BC` | US, FR, GB |
+| `ecdsa_noaa` | ECDSA P-384, SHA-384 | ECDSA P-256, SHA-256 | SHA-256 | none: no DG15 | |
+| `ecdsa_aa` | ECDSA P-384 (explicit), SHA-256 | ECDSA P-256, SHA-256 | SHA-256 | ECDSA P-256, SHA-256 | GB |
+| `rsa_sha1` | RSA-4096, PKCS#1 v1.5, SHA-1 | RSA-2048, PKCS#1 v1.5, SHA-1 | SHA-1 | none | FR, ES (older) |
+| `rsa_e3` | RSA-4096, PKCS#1 v1.5, SHA-256 | RSA-2048 with e = 3, PKCS#1 v1.5, SHA-256 | SHA-256 | none | IE |
+| `rsa_pss` | RSA-4096, PSS, SHA-256 | RSA-2048, PSS, SHA-256 | SHA-256 | none | CA |
+| `rsa3072` | RSA-3072, PKCS#1 v1.5, SHA-256 | RSA-3072, PKCS#1 v1.5, SHA-256 | SHA-256 | none | |
+| `rsa3072_pss` | RSA-3072, PSS, SHA-256 | RSA-3072, PSS, SHA-256 | SHA-256 | none | CA |
+| `rsa4096` | RSA-4096, PKCS#1 v1.5, SHA-256 | RSA-4096, PKCS#1 v1.5, SHA-256 | SHA-256 | none | |
+| `rsa4096_pss` | RSA-4096, PSS, SHA-256 | RSA-4096, PSS, SHA-256 | SHA-256 | none | |
+| `rsa3072_e3_pss` | RSA-3072 with e = 3, PSS, SHA-256 | RSA-2048 with e = 3, PSS, SHA-256 | SHA-256 | none | KR |
+| `rsa4096_e3_pss` | RSA-4096 with e = 3, PSS, SHA-256 | RSA-2048 with e = 3, PSS, SHA-256 | SHA-256 | none | CN |
+| `rsa4096_e3_sha1` | RSA-4096 with e = 3, PKCS#1 v1.5, SHA-1 | RSA-2048, PKCS#1 v1.5, SHA-1 | SHA-1 | none | VA |
+| `p384` | ECDSA P-256, SHA-256 | ECDSA P-384, SHA-384 | SHA-384 | none | |
+| `p521` | ECDSA P-521 (explicit), SHA-512 | ECDSA P-521, SHA-512 | SHA-512 | none | ES (newest CSCA) |
+| `brainpool_aa` | ECDSA brainpoolP384r1 (explicit), SHA-384 | ECDSA brainpoolP256r1 (explicit), SHA-256 | SHA-256 | ECDSA brainpoolP256r1 (explicit), SHA-256 | DE |
+| `brainpool384` | ECDSA brainpoolP256r1 (explicit), SHA-256 | ECDSA brainpoolP384r1, SHA-384 | SHA-384 | none | |
+| `brainpool512` | ECDSA brainpoolP512r1 (explicit), SHA-512 | ECDSA brainpoolP512r1 (explicit), SHA-512 | SHA-512 | none | BR |
+
+All are TD3 passports with a version-0 LDS Security Object, DG1 and a DG2 placeholder without a face image. One
+hash serves the data groups, the signed attributes and the DSC's signature. PSS uses MGF1 with the same hash and
+a salt as long as the digest. "Explicit" keys spell their curve out in the certificate instead of naming it, as
+most real CSCAs do; OpenSSL refuses to build a chain through such a key, so the tests let it check their
+signatures one by one. A chip with an ECDSA Active Authentication key also has DG14, which names the hash.
 
 ## Use
 
@@ -24,6 +47,7 @@ cd tools/synthetic-passport
 python -m synthetic_passport profiles
 python -m synthetic_passport generate rsa_aa /some/directory
 python -m synthetic_passport aa rsa_aa 0102030405060708       # the chip's answer to INTERNAL AUTHENTICATE
+python -m synthetic_passport aa ecdsa_aa 0102030405060708     # the same from an ECDSA key: r || s
 ```
 
 [`documents/`](documents) holds the output for every profile. A test fails if it differs from what the generator
@@ -31,14 +55,16 @@ writes.
 
 | File | Content |
 |---|---|
-| `EF.COM.bin`, `EF.SOD.bin`, `EF.DG1.bin`, `EF.DG2.bin`, `EF.DG15.bin` | The chip files, byte for byte as a reader gets them. `EF.DG15.bin` only with Active Authentication. |
+| `EF.COM.bin`, `EF.SOD.bin`, `EF.DG1.bin`, `EF.DG2.bin`, `EF.DG14.bin`, `EF.DG15.bin` | The chip files, byte for byte as a reader gets them. `EF.DG15.bin` only with Active Authentication, `EF.DG14.bin` only when its key is an ECDSA key. |
 | `csca.der` | The self-signed test CSCA certificate that the SOD's document signer chains to. |
 | `passport.json` | `"synthetic": true`, the MRZ lines, the BAC/PACE key data (document number, date of birth, date of expiry) and the Active Authentication private key. |
 
 **Replaying Active Authentication** without this tool: for the 8-byte challenge `RND.IFD`, pick any `M1` of
 `key size − 22` bytes (106 for RSA-1024), build `F = 6A || M1 || SHA-1(M1 || RND.IFD) || BC`, and answer
 `F^d mod n` in key-size bytes, with `n` and `d` from `passport.json`. The tool derives `M1` from the challenge, so
-its answers are reproducible; a real chip draws a new `M1` each time.
+its answers are reproducible; a real chip draws a new `M1` each time. An ECDSA key answers with the plain
+signature `r || s` over the hash of `RND.IFD`, made with the private key `d` of `passport.json` (the tool
+derives the nonce as RFC 6979 does). A chip returns either of the two valid values of `s`, and so does the tool.
 
 ## Circuit inputs
 
@@ -61,7 +87,7 @@ checked against the RFC 6979 test vector.
 
 ## Not covered yet
 
-- ECDSA Active Authentication (needs DG14 with `ActiveAuthenticationInfo`), other hash algorithms, RSA-PSS,
-  explicit curve parameters, TD1 cards.
+- TD1 cards, an LDS Security Object of version 1, SHA-224, curves of 224 bits, and documents whose data
+  groups are hashed with another algorithm than their signed attributes.
 - The chip's access protocols (BAC, PACE, secure messaging). A replay has to supply those itself from the key data
   in `passport.json`.

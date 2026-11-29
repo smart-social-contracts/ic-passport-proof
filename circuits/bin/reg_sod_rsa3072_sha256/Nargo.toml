@@ -1,0 +1,11 @@
+[package]
+name = "reg_sod_rsa3072_sha256"
+type = "bin"
+authors = ["ic-passport-proof contributors"]
+compiler_version = ">=1.0.0"
+
+[dependencies]
+commitment = { path = "../../vendor/zkpassport/lib/commitment/dsc-to-id" }
+data_check_tbs_pubkey = { path = "../../vendor/zkpassport/lib/data-check/tbs-pubkey" }
+sig_check_rsa = { path = "../../vendor/zkpassport/lib/sig-check/rsa" }
+utils = { path = "../../vendor/zkpassport/lib/utils" }

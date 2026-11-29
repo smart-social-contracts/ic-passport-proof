@@ -1,4 +1,7 @@
+import hashlib
 import math
+
+import pytest
 
 from synthetic_passport import ec, rsa
 from synthetic_passport.drbg import Drbg
@@ -42,3 +45,45 @@ def test_ecdsa_matches_rfc_6979():
     assert r == 0xEFD48B2AACB6A8FD1140DD9CD45E81D69D2C877B56AAF991C34D0EA84EAF3716
     assert s == 0xF7CB1C942D657C41D436C7A1B6E29F65F3E900DBB9AFF4064DC4AB2F843ACDA8
 
+
+
+@pytest.mark.parametrize(
+    "curve", [ec.P256, ec.P384, ec.P521, ec.BRAINPOOL_P256R1, ec.BRAINPOOL_P384R1, ec.BRAINPOOL_P512R1]
+)
+def test_curve_constants_are_consistent(curve):
+    x, y = curve.g
+    assert (y * y - (x * x * x + curve.a * x + curve.b)) % curve.p == 0
+    assert curve.multiply(curve.n, curve.g) is None
+    assert curve.size == (curve.n.bit_length() + 7) // 8
+
+
+def test_pss_signature_opens_to_the_encoded_message():
+    key = rsa.generate(1024, 65537, Drbg("test key"), pss=True)
+    signature = key.sign("sha256", b"message")
+    assert signature == key.sign("sha256", b"message")
+    block = pow(int.from_bytes(signature, "big"), key.e, key.n).to_bytes(128, "big")
+    # RFC 8017, section 9.1.2: maskedDB || H || BC, with DB = zeros || 01 || salt
+    masked, salted_hash = block[:95], block[95:127]
+    assert block[127] == 0xBC and masked[0] < 0x80
+    data_block = bytes(a ^ b for a, b in zip(masked, rsa._mgf1("sha256", salted_hash, 95)))
+    data_block = bytes([data_block[0] & 0x7F]) + data_block[1:]
+    assert data_block[:63] == bytes(62) + b"\x01"
+    salt = data_block[63:]
+    assert salted_hash == hashlib.sha256(bytes(8) + hashlib.sha256(b"message").digest() + salt).digest()
+
+
+def test_plain_ecdsa_signature_is_r_then_s():
+    key = ec.generate(ec.BRAINPOOL_P256R1, Drbg("test key"))
+    r, s = key.sign_rs("sha1", b"challenge")
+    assert key.sign_plain("sha1", b"challenge") == r.to_bytes(32, "big") + s.to_bytes(32, "big")
+
+
+def test_explicit_curve_parameters_replace_the_curve_name():
+    named = ec.generate(ec.P256, Drbg("test key"))
+    explicit = ec.generate(ec.P256, Drbg("test key"), explicit=True)
+    assert named.public_key_bytes() == explicit.public_key_bytes()
+    assert bytes.fromhex("06082a8648ce3d030107") in named.public_key_info()
+    assert bytes.fromhex("06082a8648ce3d030107") not in explicit.public_key_info()
+    # the prime-field OID and the field prime itself
+    assert bytes.fromhex("06072a8648ce3d0101") in explicit.public_key_info()
+    assert ec.P256.p.to_bytes(32, "big") in explicit.public_key_info()

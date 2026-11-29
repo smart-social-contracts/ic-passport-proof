@@ -13,7 +13,7 @@ object DocumentCommitments {
     const val DG1_SIZE = 95
     const val E_CONTENT_SIZE = 700
     const val SIGNED_ATTRIBUTES_SIZE = 256
-    const val TBS_CERTIFICATE_SIZE = 700
+    const val TBS_CERTIFICATE_SIZE = 1200
     const val DG15_SIZE = 640
 
     private fun countryField(country: String): BigInteger {

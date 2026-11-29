@@ -16,7 +16,7 @@ import pathlib
 import shutil
 
 import noir
-from scenario import Scenario
+from scenario import FIXTURE_PROFILES, Scenario
 
 from ipp_crypto import csca, merkle, public_inputs, request
 
@@ -33,31 +33,21 @@ def hex_word(value):
     return "%064x" % value
 
 
-class Writer:
-    """Proves circuits and files the results under circuits/fixtures."""
-
-    def __init__(self):
-        self.keys = {}
-
-    def prove(self, circuit_id, inputs, path):
-        """Prove `circuit_id` for `inputs`; `path` is the fixture path without extension. Returns a manifest entry."""
-        noir.execute(circuit_id, inputs)
-        proof = noir.prove(circuit_id, noir.TARGET / "fixtures")
-        (FIXTURES / path).parent.mkdir(parents=True, exist_ok=True)
-        (FIXTURES / (path + ".proof")).write_bytes(proof.proof)
-        (FIXTURES / (path + ".public_inputs")).write_bytes(proof.public_inputs)
-        # the prover's inputs, private ones included: test vectors for whoever builds them from a chip
-        (FIXTURES / (path + ".inputs.toml")).write_text(noir.to_toml(inputs))
-        if circuit_id not in self.keys:
-            self.keys[circuit_id] = "vk/%s.vk" % circuit_id
-            (FIXTURES / "vk").mkdir(exist_ok=True)
-            shutil.copy(noir.verification_key(circuit_id), FIXTURES / self.keys[circuit_id])
-        return {
-            "circuit_id": circuit_id,
-            "proof": path + ".proof",
-            "public_inputs": path + ".public_inputs",
-            "inputs": path + ".inputs.toml",
-        }
+def prove(circuit_id, inputs, path):
+    """Prove `circuit_id` for `inputs`; `path` is the fixture path without extension. Returns a manifest entry."""
+    noir.execute(circuit_id, inputs)
+    proof = noir.prove(circuit_id, noir.TARGET / "fixtures")
+    (FIXTURES / path).parent.mkdir(parents=True, exist_ok=True)
+    (FIXTURES / (path + ".proof")).write_bytes(proof.proof)
+    (FIXTURES / (path + ".public_inputs")).write_bytes(proof.public_inputs)
+    # the prover's inputs, private ones included: test vectors for whoever builds them from a chip
+    (FIXTURES / (path + ".inputs.toml")).write_text(noir.to_toml(inputs))
+    return {
+        "circuit_id": circuit_id,
+        "proof": path + ".proof",
+        "public_inputs": path + ".public_inputs",
+        "inputs": path + ".inputs.toml",
+    }
 
 
 def request_fields(request_id, scope, mask, min_age):
@@ -83,7 +73,7 @@ def request_fields(request_id, scope, mask, min_age):
     }
 
 
-def prove_request(writer, scenario, profile, name, fields, with_aa=None, binding=None):
+def prove_request(scenario, profile, name, fields, with_aa=None, binding=None):
     """Answer the request `fields` with `profile`, alone in the document tree.
 
     `binding` overrides the request's: the proof is then valid, but for another request.
@@ -98,15 +88,15 @@ def prove_request(writer, scenario, profile, name, fields, with_aa=None, binding
         fields["min_age"],
         with_aa,
     )
-    entry = writer.prove(circuit_id, inputs, "%s/%s" % (profile, name))
+    entry = prove(circuit_id, inputs, "%s/%s" % (profile, name))
     proved = public_inputs.parse(circuit_id, (FIXTURES / entry["public_inputs"]).read_bytes())
     entry.update({"name": name, "request": fields, "outputs": {key: hex_word(value) for key, value in proved.items()}})
     return entry
 
 
-def profile_fixtures(writer, scenario, profile):
+def profile_fixtures(scenario, profile):
     registration = [
-        writer.prove(circuit_id, inputs, "%s/%s" % (profile, circuit_id))
+        prove(circuit_id, inputs, "%s/%s" % (profile, circuit_id))
         for circuit_id, inputs in scenario.registration(profile)
     ]
     has_aa = scenario.passports[profile].aa_key is not None
@@ -114,14 +104,14 @@ def profile_fixtures(writer, scenario, profile):
     first = request_fields(1, "fixtures/members", everything | (request.MASK_AA_FRESH if has_aa else 0), 18)
     second = request_fields(2, "fixtures/visitors", 0, 0)
     requests = [
-        prove_request(writer, scenario, profile, "request_1", first),
+        prove_request(scenario, profile, "request_1", first),
         # the same document in another scope, without Active Authentication
-        prove_request(writer, scenario, profile, "request_2", second, with_aa=False),
+        prove_request(scenario, profile, "request_2", second, with_aa=False),
     ]
 
     # Proofs that verify but must not be accepted for request 1, and a proof that does not verify at all.
     other_binding = hashlib.sha256(b"ipp fixtures/another request").digest()
-    wrong_binding = prove_request(writer, scenario, profile, "wrong_binding", first, binding=other_binding)
+    wrong_binding = prove_request(scenario, profile, "wrong_binding", first, binding=other_binding)
     wrong_binding["why"] = "The proof is valid, but its binding public inputs are not the request's binding."
     tampered = bytearray((FIXTURES / requests[0]["public_inputs"]).read_bytes())
     tampered[8 * 32 + 31] ^= 1  # the last byte of `nationality`
@@ -147,17 +137,29 @@ def profile_fixtures(writer, scenario, profile):
     }
 
 
+def write_keys():
+    """fixtures/vk: the key of every circuit, not only of those with a proof here. They are the keys a
+    verifier canister must hold (canisters/scripts/deploy-local.sh loads the directory)."""
+    keys = FIXTURES / "vk"
+    keys.mkdir(exist_ok=True)
+    for stale in keys.glob("*.vk"):
+        stale.unlink()
+    for circuit_id in noir.circuit_ids():
+        shutil.copy(noir.verification_key(circuit_id), keys / (circuit_id + ".vk"))
+
+
 def main():
-    scenario = Scenario()
-    writer = Writer()
+    scenario = Scenario(FIXTURE_PROFILES)
     FIXTURES.mkdir(exist_ok=True)
     (FIXTURES / "csca_proposal.json").write_text(scenario.csca_proposal())
-    manifests = {profile: profile_fixtures(writer, scenario, profile) for profile in scenario.passports}
+    manifests = {profile: profile_fixtures(scenario, profile) for profile in scenario.passports}
     for profile, manifest in manifests.items():
         circuits = {entry["circuit_id"] for kind in ("registration", "requests") for entry in manifest[kind]}
-        manifest["vks"] = {circuit_id: writer.keys[circuit_id] for circuit_id in sorted(circuits)}
+        manifest["vks"] = {circuit_id: "vk/%s.vk" % circuit_id for circuit_id in sorted(circuits)}
         (FIXTURES / (profile + ".json")).write_text(json.dumps(manifest, indent=1) + "\n")
         print("wrote the fixtures of", profile)
+    write_keys()
+    print("wrote the keys of %d circuits" % len(noir.circuit_ids()))
 
 
 if __name__ == "__main__":

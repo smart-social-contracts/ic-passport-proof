@@ -16,8 +16,11 @@ NOTICE = "SYNTHETIC TEST DOCUMENT. Not a real passport, not a real person, not a
 
 
 def _key(spec, exponent, drbg):
+    """The key of a profile's key specification (profiles.py); `exponent` only matters to RSA."""
     kind, parameter = spec
-    return rsa.generate(parameter, exponent, drbg) if kind == "rsa" else ec.generate(parameter, drbg)
+    if kind in ("rsa", "rsa-pss"):
+        return rsa.generate(parameter, exponent, drbg, pss=kind == "rsa-pss")
+    return ec.generate(parameter, drbg, explicit=kind == "ec-explicit")
 
 
 class Passport:
@@ -29,7 +32,7 @@ class Passport:
         holder = profile.holder
 
         self.csca_key = _key(profile.csca_key, profile.csca_exponent, Drbg(seed + "/csca"))
-        self.dsc_key = _key(profile.dsc_key, 65537, Drbg(seed + "/dsc"))
+        self.dsc_key = _key(profile.dsc_key, profile.dsc_exponent, Drbg(seed + "/dsc"))
         # one CSCA per profile, so the name carries the profile: issuer and serial stay unique together
         csca_name = x509.name(CERTIFICATE_COUNTRY, ORGANIZATION, "CSCA UTOPIA SYNTHETIC " + profile.name)
         dsc_name = x509.name(CERTIFICATE_COUNTRY, ORGANIZATION, "DS UTOPIA SYNTHETIC " + profile.name)
@@ -54,9 +57,10 @@ class Passport:
 
         self.aa_key = None
         if profile.aa:
-            key_spec, _, exponent, _ = profile.aa
-            self.aa_key = _key(key_spec, exponent, Drbg(seed + "/aa"))
+            self.aa_key = _key(profile.aa.key, profile.aa.exponent, Drbg(seed + "/aa"))
             self.files[15] = lds.dg15(self.aa_key)
+            if isinstance(self.aa_key, ec.EcKey):
+                self.files[14] = lds.dg14_active_authentication(profile.aa.hash_name)
 
         self.e_content = lds.security_object(profile.sod_hash, self.files)
         self.signed_attributes = lds.signed_attributes(profile.sod_hash, self.e_content)
@@ -73,27 +77,23 @@ class Passport:
         return files
 
     def active_authentication(self, challenge, nonce_source=None):
-        """The chip's answer to INTERNAL AUTHENTICATE with an 8-byte challenge."""
+        """The chip's answer to INTERNAL AUTHENTICATE with an 8-byte challenge.
+
+        An RSA key fills its block with a nonce from `nonce_source`; an EC key answers r || s.
+        """
         if self.aa_key is None:
             raise ValueError("this document has no Active Authentication key")
         if len(challenge) != 8:
             raise ValueError("the challenge (RND.IFD) is 8 bytes")
-        _, hash_name, _, implicit_trailer = self.profile.aa
+        aa = self.profile.aa
+        if isinstance(self.aa_key, ec.EcKey):
+            return self.aa_key.sign_plain(aa.hash_name, challenge)
         nonce_source = nonce_source or Drbg("aa nonce/" + self.profile.name + "/" + challenge.hex())
-        return self.aa_key.sign_iso9796_2(hash_name, nonce_source, challenge, implicit_trailer)
+        return self.aa_key.sign_iso9796_2(aa.hash_name, nonce_source, challenge, aa.implicit_trailer)
 
     def description(self):
         """passport.json: what a test needs besides the files. Marked synthetic."""
         holder = self.profile.holder
-        aa = None
-        if self.aa_key is not None:
-            _, hash_name, _, implicit_trailer = self.profile.aa
-            aa = {
-                "algorithm": "RSA, ISO/IEC 9796-2 scheme 1",
-                "hash": hash_name,
-                "trailer": "BC" if implicit_trailer else rsa.ISO9796_TRAILERS[hash_name].hex().upper(),
-                "private_key": {name: hex(getattr(self.aa_key, name)) for name in ("n", "e", "d", "p", "q")},
-            }
         return {
             "synthetic": True,
             "notice": NOTICE,
@@ -108,7 +108,26 @@ class Passport:
             "issuing_state": ISSUING_STATE,
             "files": {name: name + ".bin" for name in self.chip_files()},
             "csca_certificate": "csca.der",
-            "active_authentication": aa,
+            "active_authentication": self._active_authentication_description(),
+        }
+
+    def _active_authentication_description(self):
+        aa = self.profile.aa
+        if aa is None:
+            return None
+        if isinstance(self.aa_key, ec.EcKey):
+            return {
+                "algorithm": "ECDSA, plain signature r || s",
+                "hash": aa.hash_name,
+                "curve": self.aa_key.curve.name,
+                "private_key": {"d": hex(self.aa_key.d)},
+            }
+        trailer = rsa.ISO9796_IMPLICIT_SHA1_TRAILER if aa.implicit_trailer else rsa.ISO9796_TRAILERS[aa.hash_name]
+        return {
+            "algorithm": "RSA, ISO/IEC 9796-2 scheme 1",
+            "hash": aa.hash_name,
+            "trailer": trailer.hex().upper(),
+            "private_key": {name: hex(getattr(self.aa_key, name)) for name in ("n", "e", "d", "p", "q")},
         }
 
     def write(self, directory):

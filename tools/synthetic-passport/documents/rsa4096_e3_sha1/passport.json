@@ -1,0 +1,24 @@
+{
+ "synthetic": true,
+ "notice": "SYNTHETIC TEST DOCUMENT. Not a real passport, not a real person, not a real issuing authority.",
+ "profile": "rsa4096_e3_sha1",
+ "summary": "CSCA RSA-4096 with exponent 3, SHA-1, DSC RSA-2048 PKCS#1 v1.5 SHA-1, data groups SHA-1, no DG15 [VA]",
+ "mrz": [
+  "P<UTOSPECIMEN<<SYNTHETIC<ROMEO<<<<<<<<<<<<<<",
+  "X0000000R8UTO7709092M3009093<<<<<<<<<<<<<<00"
+ ],
+ "access_key": {
+  "document_number": "X0000000R",
+  "date_of_birth": "770909",
+  "date_of_expiry": "300909"
+ },
+ "issuing_state": "UTO",
+ "files": {
+  "EF.COM": "EF.COM.bin",
+  "EF.SOD": "EF.SOD.bin",
+  "EF.DG1": "EF.DG1.bin",
+  "EF.DG2": "EF.DG2.bin"
+ },
+ "csca_certificate": "csca.der",
+ "active_authentication": null
+}

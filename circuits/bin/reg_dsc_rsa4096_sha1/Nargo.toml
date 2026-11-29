@@ -1,0 +1,10 @@
+[package]
+name = "reg_dsc_rsa4096_sha1"
+type = "bin"
+authors = ["ic-passport-proof contributors"]
+compiler_version = ">=1.0.0"
+
+[dependencies]
+registration = { path = "../../lib/registration" }
+sig_check_rsa = { path = "../../vendor/zkpassport/lib/sig-check/rsa" }
+utils = { path = "../../vendor/zkpassport/lib/utils" }

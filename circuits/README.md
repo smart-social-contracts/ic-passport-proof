@@ -3,26 +3,47 @@
 Noir circuits for [protocol v1](../docs/design/protocol.md), proven with Barretenberg UltraHonk (Keccak transcript,
 `bb ... -t evm`) and verified in the canister by zkVerify's `ultrahonk-no-std`.
 
-| Circuit (`circuit_id`) | Proves | Gates |
-|---|---|---:|
-| `reg_dsc_rsa4096_sha256` | A CSCA under the trust-anchor root signed the DSC certificate. RSA-4096 with the public exponent 65537, PKCS#1 v1.5, SHA-256 | 116,904 |
-| `reg_dsc_p384_sha384` | The same for ECDSA P-384, SHA-384 | 395,370 |
-| `reg_sod_rsa2048_sha256` | That DSC signed the document's signed attributes; derives the private nullifier. RSA-2048, PKCS#1 v1.5, SHA-256 | 126,190 |
-| `reg_sod_p256_sha256` | The same for ECDSA P-256, SHA-256 | 164,212 |
-| `reg_dg_sha256` | DG1 and DG15 are the files the SOD lists (or it lists no DG15); outputs the document leaf. SHA-256 | 136,181 |
-| `request_noaa` | A leaf of the document tree answers the query; `chip_auth` is `none_unsupported` or `aa_skipped` | 6,338 |
-| `request_aa_rsa` | The same, and the chip signed this request's challenge: `chip_auth` is `aa_fresh`. RSA-1024, 1536 or 2048, e = 3 or 65537, SHA-1 or SHA-256 | 116,777 |
+| Circuits (`circuit_id`) | Prove |
+|---|---|
+| `reg_dsc_<key>_<hash>` | A CSCA under the trust-anchor root signed the DSC certificate, with `<key>` and `<hash>` |
+| `reg_sod_<key>_<hash>` | That DSC signed the document's signed attributes; derives the private nullifier |
+| `reg_dg_<hash>` | DG1 and DG15 are the files the SOD lists (or it lists no DG15); outputs the document leaf |
+| `request_noaa` | A leaf of the document tree answers the query; `chip_auth` is `none_unsupported` or `aa_skipped` |
+| `request_aa_rsa` | The same, and the chip signed this request's challenge: `chip_auth` is `aa_fresh`. RSA-1024, 1536 or 2048, e = 3 or 65537, SHA-1 or SHA-256 |
+| `request_aa_ecdsa_<curve>` | The same for a chip with an ECDSA key on `p256` or `brainpoolp256r1`, SHA-1 or SHA-256 |
 
 Registration takes one `reg_dsc_*`, one `reg_sod_*` and one `reg_dg_*` proof, chained by the commitments `comm_1`
-and `comm_2`. The DSC certificate (TBS) may be up to 700 bytes, the eContent 700, the signed attributes 256 and
-DG15 640. [`PUBLIC_INPUTS.md`](PUBLIC_INPUTS.md) lists every circuit's public inputs,
-[`BENCHMARKS.md`](BENCHMARKS.md) proving time and memory, and [`../crypto-py`](../crypto-py) the formats
-(leaf, trust-anchor leaf, trees).
+and `comm_2`. There is one circuit per algorithm that real documents use
+([coverage](../docs/phase0/coverage.md)), 36 in all:
+
+| Step | `<key>`: `<hash>` |
+|---|---|
+| `reg_dsc` | `rsa3072`: sha256 · `rsa3072_pss`: sha256 · `rsa3072_e3_pss`: sha256 · `rsa4096`: sha1, sha256 · `rsa4096_pss`: sha256 · `rsa4096_e3`: sha1 · `rsa4096_e3_pss`: sha256 · `p256`: sha256 · `p384`: sha256, sha384 · `p521`: sha512 · `brainpoolp256r1`: sha256 · `brainpoolp384r1`: sha384 · `brainpoolp512r1`: sha512 |
+| `reg_sod` | `rsa2048`: sha1, sha256 · `rsa2048_pss`: sha256 · `rsa3072`: sha256 · `rsa3072_pss`: sha256 · `rsa4096`: sha256 · `rsa4096_pss`: sha256 · `p256`: sha256 · `p384`: sha384 · `p521`: sha512 · `brainpoolp256r1`: sha256 · `brainpoolp384r1`: sha384 · `brainpoolp512r1`: sha512 |
+| `reg_dg` | sha1, sha256, sha384, sha512 |
+
+- `rsa<bits>` signs with PKCS#1 v1.5 and `rsa<bits>_pss` with RSASSA-PSS (MGF1 with the same hash, a salt of up
+  to 64 bytes). The trust-anchor leaf does not hold a CSCA's public exponent, so a `reg_dsc_rsa*` circuit computes
+  with one: 65537, or 3 where the key says `_e3` (China and Korea with PSS, the Holy See with SHA-1). A
+  `reg_sod_rsa*` circuit reads the exponent from the DSC certificate; Ireland's is 3.
+- An ECDSA key may name its curve or spell it out; the circuits read neither and verify on their own curve.
+- One hash serves the data groups and the eContent in `reg_dg_<hash>`.
+- The DSC certificate (TBS) may be up to 1200 bytes, the eContent 700, the signed attributes 256 and DG15 640.
+- Four circuits have more than 2^19 gates and need a 2^20 SRS: `reg_dsc` and `reg_sod` for `p521` and
+  `brainpoolp512r1`. Every other one fits 2^19.
+
+[`PUBLIC_INPUTS.md`](PUBLIC_INPUTS.md) lists every circuit's public inputs, [`BENCHMARKS.md`](BENCHMARKS.md) its
+gates, proving time and memory, and [`../crypto-py`](../crypto-py) the formats (leaf, trust-anchor leaf, trees).
+
+**A new variant** is a line in [`scripts/generate-circuits`](scripts/generate-circuits), which writes
+`bin/<circuit_id>/` from one template per kind of circuit, and a profile in
+[`tools/synthetic-passport`](../tools/synthetic-passport) whose document exercises it; then the commands under
+"After a change" below. `request_noaa` and `request_aa_rsa` are written by hand.
 
 The registration circuits are adapted from ZKPassport's (Apache-2.0, [`vendor/zkpassport`](vendor/zkpassport)).
 What is ours: the trust-anchor root is the plain root of the CSCA tree; `reg_dg_*` reads the data group hashes
-from their place in the SOD instead of searching for them, binds DG15 and outputs our leaf; and the request
-circuits, with Active Authentication, are new.
+from their place in the SOD instead of searching for them, binds DG15 and outputs our leaf; a CSCA's RSA exponent
+is fixed; and the request circuits, with Active Authentication, are new.
 
 ## Toolchain
 
@@ -56,7 +77,7 @@ circuits/sandbox.sh circuits/deps.sh fetch                                # Noir
 circuits/sandbox.sh circuits/check-toolchain.sh                           # prove, then verify with the verifier crate
 circuits/sandbox.sh bash -c 'cd circuits && nargo test --workspace'       # Noir tests of the libraries
 circuits/sandbox.sh circuits/scripts/check-diagnostics                    # compile every circuit into circuits/target; no new compiler report
-circuits/sandbox.sh bash -c 'cd circuits && python -m pytest'             # execute the circuits on the synthetic passports
+circuits/sandbox.sh bash -c 'cd circuits && python -m pytest'             # execute the circuits on the synthetic passports; prove a sample
 circuits/sandbox.sh circuits/scripts/check-fixtures                       # the committed proofs, with the verifier crate
 circuits/sandbox.sh circuits/deps.sh verify                               # nothing unpinned was used
 ```
@@ -64,6 +85,7 @@ circuits/sandbox.sh circuits/deps.sh verify                               # noth
 After a change to a circuit or a format:
 
 ```
+circuits/sandbox.sh circuits/scripts/generate-circuits    # bin/reg_*, bin/request_aa_ecdsa_* and Nargo.toml, after a change to its tables or templates
 circuits/sandbox.sh circuits/scripts/check-diagnostics --write   # DIAGNOSTICS.json; then write the verdict of each new place
 circuits/sandbox.sh circuits/vectors/generate.py          # crypto-py/tests/vectors/noir.json
 circuits/sandbox.sh circuits/scripts/public-inputs        # PUBLIC_INPUTS.md
@@ -94,14 +116,14 @@ CI ([`circuits.yml`](../.github/workflows/circuits.yml)) runs the same scripts w
 | `deps.lock`, `deps.sh` | Noir dependencies pinned by commit. nargo has no lock file, so `deps.sh` fills its cache itself. |
 | `verifier-check/` | Small Rust program: checks a proof with the same crate and revision as the verifier canister. |
 | `toolchain_check/` | The smallest useful circuit, used by `check-toolchain.sh`. |
-| `bin/<circuit_id>/` | The circuits: one thin `main.nr` each. |
+| `bin/<circuit_id>/` | The circuits: one thin `main.nr` each, all but two written by `scripts/generate-circuits`. |
 | `lib/ipp/` | Our formats: the document leaf, the DG15 commitment, the nullifier, the AA challenge. |
 | `lib/registration/` | The trust-anchor check, the data group hashes of the SOD, the leaf. |
 | `lib/request/` | Opening a leaf, the query (age, expiry, nationality), the outputs. |
-| `lib/aa/` | Active Authentication with RSA: the DG15 key and the ISO/IEC 9796-2 signature. |
+| `lib/aa/` | Active Authentication: the RSA or EC key of DG15, the ISO/IEC 9796-2 signature of an RSA key, the digest an ECDSA key signs. |
 | `vendor/zkpassport/` | Noir libraries reused from zkpassport/circuits (Apache-2.0), with the commit and the changes. |
 | `vectors/` | Runs the Noir functions that [`ipp_crypto`](../crypto-py) mirrors and writes its test vectors. |
-| `scripts/` | `check-diagnostics`, `make-fixtures`, `check-fixtures`, `prove-request` (answers a registry request with a synthetic passport), `public-inputs`, `benchmark`, `build-app-assets`. |
+| `scripts/` | `generate-circuits`, `check-diagnostics`, `make-fixtures`, `check-fixtures`, `prove-request` (answers a registry request with a synthetic passport), `public-inputs`, `benchmark`, `build-app-assets`. |
 | `DIAGNOSTICS.json` | What `nargo compile` reports about the circuits, each place with the verdict of its review. `check-diagnostics` fails on anything else. |
-| `tests/` | Executes the circuits on the [synthetic passports](../tools/synthetic-passport): outputs and refusals. |
-| `fixtures/` | Proofs, keys and manifests for the canister tests. |
+| `tests/` | Executes the circuits on the [synthetic passports](../tools/synthetic-passport): outputs and refusals. `test_variants.py` registers one document per algorithm family and proves a sample. |
+| `fixtures/` | Proofs and manifests of two documents for the canister tests, and the key of every circuit. |

@@ -52,10 +52,8 @@ def verifier_accepts(answer, directory):
     """Whether the verifier crate (circuits/verifier-check) accepts the answer of prove-request."""
     (directory / "proof").write_bytes(bytes.fromhex(answer["proof"]))
     (directory / "public_inputs").write_bytes(bytes.fromhex(answer["public_inputs"]))
-    manifest = str(noir.CIRCUITS / "verifier-check" / "Cargo.toml")
-    command = ["cargo", "run", "--quiet", "--release", "--locked", "--manifest-path", manifest, "--"]
-    command += [str(noir.verification_key(answer["circuit_id"])), str(directory / "proof"), str(directory / "public_inputs")]
-    return subprocess.run(command, capture_output=True).returncode == 0
+    key = noir.verification_key(answer["circuit_id"])
+    return noir.verifier_accepts(key, directory / "proof", directory / "public_inputs")
 
 
 @pytest.mark.parametrize(
@@ -63,6 +61,7 @@ def verifier_accepts(answer, directory):
     [
         ("rsa_aa", [], 15, "request_aa_rsa", public_inputs.CHIP_AUTH_AA_FRESH),
         ("rsa_aa", ["noaa"], 7, "request_noaa", public_inputs.CHIP_AUTH_AA_SKIPPED),
+        ("ecdsa_aa", [], 15, "request_aa_ecdsa_p256", public_inputs.CHIP_AUTH_AA_FRESH),
         ("ecdsa_noaa", [], 7, "request_noaa", public_inputs.CHIP_AUTH_NONE_UNSUPPORTED),
     ],
 )

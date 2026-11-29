@@ -87,3 +87,14 @@ def prove(circuit_id, directory, witness=None):
     )  # fmt: skip
     _bb("verify", "-t", "evm", "-k", key, "-p", str(directory / "proof"), "-i", str(directory / "public_inputs"))
     return Proof(directory)
+
+
+def verifier_accepts(key, proof, public_inputs):
+    """Whether the verifier crate the canister uses (circuits/verifier-check) accepts a proof. Takes the paths
+    of the verification key, the proof and its public inputs; builds the crate on first use (needs cargo)."""
+    manifest = str(CIRCUITS / "verifier-check" / "Cargo.toml")
+    command = ["cargo", "run", "--quiet", "--release", "--locked", "--manifest-path", manifest, "--"]
+    done = subprocess.run(command + [str(key), str(proof), str(public_inputs)], capture_output=True, text=True)
+    if done.returncode not in (0, 1):
+        raise RuntimeError("verifier-check failed to run:\n" + done.stderr)
+    return done.returncode == 0

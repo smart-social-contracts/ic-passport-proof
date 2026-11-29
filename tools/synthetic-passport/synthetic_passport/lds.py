@@ -9,6 +9,16 @@ _LDS_SECURITY_OBJECT = "2.23.136.1.1.1"
 _SIGNED_DATA = "1.2.840.113549.1.7.2"
 _CONTENT_TYPE = "1.2.840.113549.1.9.3"
 _MESSAGE_DIGEST = "1.2.840.113549.1.9.4"
+_ACTIVE_AUTHENTICATION = "2.23.136.1.1.5"
+
+# ecdsa-plain-SHA<n> (BSI TR-03111): what DG14 says an ECDSA Active Authentication key signs with
+_ECDSA_PLAIN_OIDS = {
+    "sha1": "0.4.0.127.0.7.1.1.4.1.1",
+    "sha224": "0.4.0.127.0.7.1.1.4.1.2",
+    "sha256": "0.4.0.127.0.7.1.1.4.1.3",
+    "sha384": "0.4.0.127.0.7.1.1.4.1.4",
+    "sha512": "0.4.0.127.0.7.1.1.4.1.5",
+}
 
 
 def ef_com(data_groups):
@@ -21,6 +31,13 @@ def ef_com(data_groups):
 def dg2_placeholder():
     """A DG2 file without a face image, so that the SOD lists DG2 as every real one does."""
     return der.tlv(0x75, b"SYNTHETIC TEST DOCUMENT - NO BIOMETRIC DATA")
+
+
+def dg14_active_authentication(hash_name):
+    """EF.DG14 with one SecurityInfo, ActiveAuthenticationInfo: a chip with an ECDSA Active Authentication key
+    names the hash of its signatures there (ICAO 9303-11, section 9.2.4)."""
+    info = der.sequence(der.oid(_ACTIVE_AUTHENTICATION), der.integer(1), der.oid(_ECDSA_PLAIN_OIDS[hash_name]))
+    return der.tlv(0x6E, der.set_of(info))
 
 
 def dg15(key):

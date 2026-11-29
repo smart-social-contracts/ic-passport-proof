@@ -1,0 +1,24 @@
+{
+ "synthetic": true,
+ "notice": "SYNTHETIC TEST DOCUMENT. Not a real passport, not a real person, not a real issuing authority.",
+ "profile": "p521",
+ "summary": "CSCA ECDSA P-521 SHA-512, DSC ECDSA P-521 SHA-512, data groups SHA-512, no DG15 [ES]",
+ "mrz": [
+  "P<UTOSPECIMEN<<SYNTHETIC<LIMA<<<<<<<<<<<<<<<",
+  "X0000000L2UTO9304170M3304178<<<<<<<<<<<<<<02"
+ ],
+ "access_key": {
+  "document_number": "X0000000L",
+  "date_of_birth": "930417",
+  "date_of_expiry": "330417"
+ },
+ "issuing_state": "UTO",
+ "files": {
+  "EF.COM": "EF.COM.bin",
+  "EF.SOD": "EF.SOD.bin",
+  "EF.DG1": "EF.DG1.bin",
+  "EF.DG2": "EF.DG2.bin"
+ },
+ "csca_certificate": "csca.der",
+ "active_authentication": null
+}

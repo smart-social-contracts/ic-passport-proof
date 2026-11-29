@@ -1,5 +1,5 @@
-"""The fixed scenario behind the tests and fixtures: the synthetic passports, a registry that trusts their
-CSCAs, and the salts of each registration. Everything is derived from labels, so every run sees the same values.
+"""The fixed scenario behind the tests and fixtures: synthetic passports, a registry that trusts their CSCAs,
+and the salts of each registration. Everything is derived from labels, so every run sees the same values.
 """
 import base64
 import hashlib
@@ -24,9 +24,15 @@ def _certificate_hash(passport):
     return hashlib.sha256(passport.csca.der).hexdigest()
 
 
+# The profiles with committed proofs in circuits/fixtures: the canister tests register exactly these.
+FIXTURE_PROFILES = ("rsa_aa", "ecdsa_noaa")
+
+
 class Scenario:
-    def __init__(self):
-        self.passports = {name: Passport(profile) for name, profile in PROFILES.items()}
+    """The documents of `profiles` (names of tools/synthetic-passport) and a registry that trusts their CSCAs."""
+
+    def __init__(self, profiles):
+        self.passports = {name: Passport(PROFILES[name]) for name in profiles}
         # A proposal lists certificates by country and hash, and the registry appends them in that order.
         self._in_registry = sorted(self.passports.values(), key=_certificate_hash)
         self.csca_leaves = [circuit_inputs.csca_leaf(passport) for passport in self._in_registry]
@@ -78,7 +84,10 @@ class Scenario:
         passport = self.passports[profile]
         if with_aa is None:
             with_aa = passport.aa_key is not None
-        build = circuit_inputs.request_aa_rsa if with_aa else circuit_inputs.request_noaa
+        if with_aa:
+            circuit_id, build = circuit_inputs.request_aa_circuit(passport), circuit_inputs.request_aa
+        else:
+            circuit_id, build = "request_noaa", circuit_inputs.request_noaa
         inputs = build(
             passport,
             self.leaf_salt(profile),
@@ -90,4 +99,4 @@ class Scenario:
             mask,
             min_age,
         )
-        return ("request_aa_rsa" if with_aa else "request_noaa"), inputs
+        return circuit_id, inputs

@@ -9,23 +9,33 @@ results it does not see constrained. Its check is a heuristic, so each report is
 listed with the verdict. A report in another place, or of a listed place in another circuit, fails this
 script until it is reviewed and listed: run with --write, then fill in every empty "verdict".
 """
+import concurrent.futures
 import json
-import pathlib
+import os
 import re
 import subprocess
 import sys
 
-CIRCUITS = pathlib.Path(__file__).resolve().parents[1]
-LIST = CIRCUITS / "DIAGNOSTICS.json"
+import noir
+
+LIST = noir.CIRCUITS / "DIAGNOSTICS.json"
+
+
+def compile_circuit(circuit_id):
+    """What `nargo compile` writes about one circuit. A cached circuit is not analysed again, so the
+    compilation is forced."""
+    command = ["nargo", "compile", "--force", "--package", circuit_id]
+    done = subprocess.run(command, cwd=noir.CIRCUITS, capture_output=True, text=True)
+    if done.returncode != 0:
+        sys.exit("check-diagnostics: nargo compile failed for %s:\n%s" % (circuit_id, done.stderr))
+    return done.stderr
 
 
 def compile_report():
-    """What `nargo compile` writes about the whole workspace. A cached circuit is not analysed again, so the
-    compilation is forced."""
-    done = subprocess.run(["nargo", "compile", "--workspace", "--force"], cwd=CIRCUITS, capture_output=True, text=True)
-    if done.returncode != 0:
-        sys.exit("check-diagnostics: nargo compile failed:\n" + done.stderr)
-    return done.stderr
+    """The reports about every circuit. Each circuit is compiled by itself, several at a time: `nargo execute
+    --package` then finds it up to date, which it does not after `nargo compile --workspace`."""
+    with concurrent.futures.ThreadPoolExecutor(os.cpu_count()) as pool:
+        return "\n".join(pool.map(compile_circuit, noir.circuit_ids()))
 
 
 def parse(report):
@@ -35,9 +45,10 @@ def parse(report):
     does not depend on where nargo keeps its cache.
     """
     found = {}
-    for text in re.split(r"\n(?=(?:bug|warning|error): )", report.strip()):
-        if not text:
-            continue
+    for text in re.split(r"\n(?=(?:bug|warning|error): )", "\n" + report):
+        if not re.match(r"(bug|warning|error): ", text):
+            continue  # what precedes the first report, such as waiting for a lock
+        text = text.strip()
         kind = text.splitlines()[0]
         file, line, column = re.search(r"┌─ (\S+):(\d+):(\d+)", text).groups()
         place = "%s:%s:%s" % (re.sub(r"^.*/nargo/", "", file), line, column)
