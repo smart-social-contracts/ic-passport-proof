@@ -102,13 +102,22 @@ object SignatureCheck {
 
     private fun verifiesEcdsa(key: CscaKey.Ec, dsc: DocumentSigner): Boolean = attempt {
         val domain = ECDomainParameters(key.curve.parameters)
-        // A point that is not on this curve is refused here: the same bytes may be on the curve of the same size
-        val point = domain.curve.decodePoint(byteArrayOf(4) + key.x + key.y)
         val (r, s) = StandardDSAEncoding.INSTANCE.decode(domain.n, dsc.signature)
-        ECDSASigner().run {
-            init(false, ECPublicKeyParameters(point, domain))
-            verifySignature(Hashes.hash(dsc.signatureAlgorithm.hash, dsc.tbs), r, s)
-        }
+        ecdsaVerifier(domain, key.x, key.y).verifySignature(Hashes.hash(dsc.signatureAlgorithm.hash, dsc.tbs), r, s)
+    }
+
+    /** True if [response], a plain r || s, is a signature of [digest] under the chip's [key]. */
+    fun verifiesPlainEcdsa(key: SignerKey.Ec, digest: ByteArray, response: ByteArray): Boolean = attempt {
+        if (response.size != 2 * key.size) return@attempt false
+        val domain = ECDomainParameters(key.curve.parameters)
+        val r = BigInteger(1, response.copyOfRange(0, key.size))
+        val s = BigInteger(1, response.copyOfRange(key.size, response.size))
+        ecdsaVerifier(domain, key.x, key.y).verifySignature(digest, r, s)
+    }
+
+    private fun ecdsaVerifier(domain: ECDomainParameters, x: ByteArray, y: ByteArray) = ECDSASigner().apply {
+        // A point that is not on this curve is refused here: the same bytes may be on the curve of the same size
+        init(false, ECPublicKeyParameters(domain.curve.decodePoint(byteArrayOf(4) + x + y), domain))
     }
 
     /** A signature that is malformed, or a key that does not fit, is not a match. */

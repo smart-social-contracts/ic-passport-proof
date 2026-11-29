@@ -15,11 +15,11 @@ import org.smartsocialcontracts.passportproof.core.chip.AccessMethod
 import org.smartsocialcontracts.passportproof.core.chip.ActiveAuthOutcome
 import org.smartsocialcontracts.passportproof.core.chip.ChipData
 import org.smartsocialcontracts.passportproof.core.flow.SignatureAlgorithm.Kind
+import org.smartsocialcontracts.passportproof.core.flow.WitnessTestSupport.answeredChip
 import org.smartsocialcontracts.passportproof.core.flow.WitnessTestSupport.chip
 import org.smartsocialcontracts.passportproof.core.flow.WitnessTestSupport.dg14
 import org.smartsocialcontracts.passportproof.core.flow.WitnessTestSupport.ecKey
 import org.smartsocialcontracts.passportproof.core.flow.WitnessTestSupport.tlv
-import org.smartsocialcontracts.passportproof.core.crypto.MiniJson
 import org.smartsocialcontracts.passportproof.core.ic.hexToBytes
 import org.smartsocialcontracts.passportproof.core.protocol.CscaEntry
 import java.io.File
@@ -30,10 +30,7 @@ import java.math.BigInteger
  * circuit covers, a refusal that names it and no other circuit in its place.
  */
 class CircuitSelectionTest {
-    private val vectors = File(WitnessTestSupport.root, "app/core/src/test/vectors/witness")
-    private val profiles = vectors.listFiles { file -> file.name.endsWith(".json") }!!.map { it.name.removeSuffix(".json") }.sorted()
-
-    private fun manifest(profile: String) = MiniJson.parse(File(vectors, "$profile.json").readText()) as Map<*, *>
+    private val profiles = WitnessTestSupport.vectors.listFiles { file -> file.name.endsWith(".json") }!!.map { it.name.removeSuffix(".json") }.sorted()
 
     @Test
     fun theAppKnowsExactlyTheCircuitsOfTheRepository() {
@@ -47,7 +44,7 @@ class CircuitSelectionTest {
         assertEquals(18, profiles.size)
         val used = mutableSetOf<String>()
         for (profile in profiles) {
-            val manifest = manifest(profile)
+            val manifest = WitnessTestSupport.manifest(profile)
             val data = chip(profile)
             val sod = SodParts.parse(data.sod)
             val csca = SignatureCheck.findCsca(WitnessTestSupport.trustAnchors(listOf(profile)), sod.signer)
@@ -58,7 +55,7 @@ class CircuitSelectionTest {
 
             for (entry in (manifest["requests"] as List<*>).map { it as Map<*, *> }) {
                 val spec = entry["request"] as Map<*, *>
-                val answered = chip(profile, (entry["aa_response"] as String?)?.hexToBytes())
+                val answered = chip(profile, (entry["aa_response"] as String?)?.hexToBytes(), (spec["aa_challenge"] as String).hexToBytes())
                 val requiresChipAuth = (spec["mask"] as String).toInt() and 8 != 0
                 assertEquals("${entry["name"]} of $profile", entry["circuit_id"], CircuitSelection.request(answered, requiresChipAuth))
                 used += entry["circuit_id"] as String
@@ -170,13 +167,18 @@ class CircuitSelectionTest {
     }
 
     @Test
-    fun anEcdsaChipKeyNeedsADg14ThatNamesAHashTheCircuitTakes() {
-        val base = chip("ecdsa_aa")
-        fun chipWith(dg14: ByteArray?) = ChipData(base.com, base.sod, base.dg1, base.dg15, AccessMethod.PACE, ActiveAuthOutcome.Done(ByteArray(8), ByteArray(64)), dg14)
+    fun theHashOfAnEcdsaChipIsFoundByVerifyingItsAnswerNotByReadingDg14() {
+        val real = answeredChip("ecdsa_aa")
+        fun chipWith(dg14: ByteArray?, response: ByteArray = (real.activeAuth as ActiveAuthOutcome.Done).response) =
+            ChipData(real.com, real.sod, real.dg1, real.dg15, AccessMethod.PACE, ActiveAuthOutcome.Done((real.activeAuth as ActiveAuthOutcome.Done).challenge, response), dg14)
 
-        assertEquals("request_aa_ecdsa_p256", CircuitSelection.request(chipWith(base.dg14), true))
-        assertTrue(refusal { CircuitSelection.request(chipWith(null), true) }.contains("DG14"))
-        assertTrue(refusal { CircuitSelection.request(chipWith(dg14("0.4.0.127.0.7.1.1.4.1.4")), true) }.contains("SHA-384"))
-        assertEquals("request_noaa", CircuitSelection.request(chipWith(null), false))
+        // The answer verifies, whatever DG14 says or leaves out
+        for (dg14 in listOf(real.dg14, null, dg14("0.4.0.127.0.7.1.1.4.1.4"))) assertEquals("request_aa_ecdsa_p256", CircuitSelection.request(chipWith(dg14), true))
+
+        // An answer that does not verify cannot be proven: refused when asked for, skipped otherwise, and DG14 may say why
+        val damaged = (real.activeAuth as ActiveAuthOutcome.Done).response.copyOf().also { it[5] = (it[5].toInt() xor 1).toByte() }
+        assertTrue(refusal { CircuitSelection.request(chipWith(real.dg14, damaged), true) }.contains("neither SHA-1 nor SHA-256"))
+        assertTrue(refusal { CircuitSelection.request(chipWith(dg14("0.4.0.127.0.7.1.1.4.1.4"), damaged), true) }.contains("SHA-384"))
+        assertEquals("request_noaa", CircuitSelection.request(chipWith(real.dg14, damaged), false))
     }
 }

@@ -115,8 +115,9 @@ object CircuitSelection {
             "request_aa_rsa"
         }
         is SignerKey.Ec -> known(REQUEST, "request_aa_ecdsa_${key.algorithm}", "a ${key.curve.title} chip key for Active Authentication").also {
-            // The chip's hash must be one the circuit takes: it is read here so that a chip it cannot serve is refused before proving
-            ActiveAuthInfo.hashSize(chip.dg14)
+            // The chip's answer must verify with a hash the circuit takes, or the proof would fail: checked here, before proving
+            val answer = chip.activeAuth as ActiveAuthOutcome.Done
+            ActiveAuthInfo.ecdsaHashSize(key, answer.challenge, answer.response, chip.dg14)
         }
     }
 

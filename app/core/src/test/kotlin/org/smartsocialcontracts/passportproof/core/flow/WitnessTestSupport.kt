@@ -15,6 +15,7 @@ import org.smartsocialcontracts.passportproof.core.chip.AccessMethod
 import org.smartsocialcontracts.passportproof.core.chip.ActiveAuthOutcome
 import org.smartsocialcontracts.passportproof.core.chip.ChipData
 import org.smartsocialcontracts.passportproof.core.crypto.CscaTree
+import org.smartsocialcontracts.passportproof.core.crypto.MiniJson
 import org.smartsocialcontracts.passportproof.core.ic.Principal
 import org.smartsocialcontracts.passportproof.core.ic.hexToBytes
 import org.smartsocialcontracts.passportproof.core.protocol.CscaEntry
@@ -46,6 +47,17 @@ object WitnessTestSupport {
             documentFile(profile, "EF.COM.bin")!!, documentFile(profile, "EF.SOD.bin")!!, documentFile(profile, "EF.DG1.bin")!!, dg15,
             AccessMethod.PACE, outcome, documentFile(profile, "EF.DG14.bin"),
         )
+    }
+
+    val vectors = File(root, "app/core/src/test/vectors/witness")
+
+    fun manifest(profile: String) = MiniJson.parse(File(vectors, "$profile.json").readText()) as Map<*, *>
+
+    /** The chip of a synthetic document with the answer it gave to the first request of the vectors, if the document has Active Authentication. */
+    fun answeredChip(profile: String): ChipData {
+        val first = (manifest(profile)["requests"] as List<*>).first() as Map<*, *>
+        val challenge = ((first["request"] as Map<*, *>)["aa_challenge"] as String).hexToBytes()
+        return chip(profile, (first["aa_response"] as String?)?.hexToBytes(), challenge)
     }
 
     /** The registry's entries for these CSCA certificates, in the order a registry appends them: by the hash of the certificate. */

@@ -10,6 +10,7 @@ import org.smartsocialcontracts.passportproof.core.chip.ChipData
 import org.smartsocialcontracts.passportproof.core.crypto.CscaTree
 import org.smartsocialcontracts.passportproof.core.crypto.MerkleTree
 import org.smartsocialcontracts.passportproof.core.crypto.MiniJson
+import org.smartsocialcontracts.passportproof.core.flow.WitnessTestSupport.answeredChip
 import org.smartsocialcontracts.passportproof.core.flow.WitnessTestSupport.chip
 import org.smartsocialcontracts.passportproof.core.flow.WitnessTestSupport.expectedJson
 import org.smartsocialcontracts.passportproof.core.flow.WitnessTestSupport.requestInfo
@@ -104,6 +105,20 @@ class WitnessFixturesTest {
         assertEquals(2, onlyOther.size)
     }
 
+    private fun material(mask: Int) = RequestMaterial(TestRequests.build(mask = mask), BigInteger.ONE, 0, List(24) { BigInteger.ZERO }, 20261129)
+
+    @Test
+    fun theCircuitOfARequestFollowsTheKeyOfTheChip() {
+        // The three kinds of chip key the request circuits take; the second and third answer with an ECDSA signature and name the hash it used
+        for ((profile, circuit) in listOf("rsa_aa" to "request_aa_rsa", "ecdsa_aa" to "request_aa_ecdsa_p256", "brainpool_aa" to "request_aa_ecdsa_brainpoolp256r1")) {
+            val answered = answeredChip(profile)
+            val opening = DocumentOpening(BigInteger.ONE, answered.dg1, BigInteger.TWO, answered.dg15)
+            val call = NoirWitnessBuilder().request(answered, opening, material(Query.CHIP_AUTH))
+            assertEquals(profile, circuit, call.circuitId)
+            assertEquals(profile, circuit.contains("ecdsa"), call.inputsJson.contains("\"aa_hash_size\":\"32\""))
+        }
+    }
+
     @Test
     fun aChipKeyThatNoCircuitCoversIsNamedWhenTheRequestNeedsItsSignature() {
         // A P-384 Active Authentication key: the circuits take P-256 and brainpoolP256r1 only
@@ -113,8 +128,6 @@ class WitnessFixturesTest {
         val plain = chip("rsa_aa")
         val chipWithEcKey = ChipData(plain.com, plain.sod, plain.dg1, dg15, AccessMethod.PACE, ActiveAuthOutcome.Done(ByteArray(8), ByteArray(96)))
         val opening = DocumentOpening(BigInteger.ONE, plain.dg1, BigInteger.TWO, dg15)
-        fun material(mask: Int) = RequestMaterial(TestRequests.build(mask = mask), BigInteger.ONE, 0, List(24) { BigInteger.ZERO }, 20261129)
-
         val e = assertThrows(ProverException::class.java) { NoirWitnessBuilder().request(chipWithEcKey, opening, material(Query.CHIP_AUTH)) }
         assertTrue(e.message!!, e.message!!.contains("P-384"))
         // A request that does not ask for the chip's signature is answered without it: aa_skipped

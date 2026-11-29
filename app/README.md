@@ -80,7 +80,7 @@ JMRTD 0.8.10, scuba 0.1.0 and BouncyCastle, unmodified, from Maven Central (LGPL
 "About and licences", and in `NOTICE`).
 
 - `ChipReader` is the seam: `NfcChipReader` reads a real chip, the tests replay a synthetic one. It returns `ChipData`:
-  the raw EF.COM, EF.SOD, EF.DG1 and, if the SOD lists it, EF.DG15 with EF.DG14 (an ECDSA key names its hash there),
+  the raw EF.COM, EF.SOD, EF.DG1 and, if the SOD lists it, EF.DG15 with EF.DG14 (which names the hash of an ECDSA key),
   plus the chip's Active Authentication answer. DG2, the photo, is never read (R9).
 - One attempt (`JmrtdChipReader`): PACE with the CAN or the MRZ if EF.CardAccess offers it, else BAC (also if PACE fails
   for a reason other than a lost link); EF.COM, EF.SOD, EF.DG1; EF.DG15 and `INTERNAL AUTHENTICATE` with the request's
@@ -152,7 +152,8 @@ needs is decided by `CircuitSelection`, from what the document says about itself
 inputs that depend on the algorithm are the RSA-PSS salt length (`pss_salt_len`, read from the signature's parameters), ECDSA
 signatures as r || s with the lower s (certificate, SOD and chip answer alike), curves that a certificate names or spells out,
 the RSA exponent of a CSCA (found by trying 65537 and 3 on the signature; the circuit is `_e3` for 3), and, for an ECDSA chip
-key, `aa_hash_size` from DG14.
+key, `aa_hash_size`: the hash, SHA-1 or SHA-256, under which the chip's answer verifies on the phone. DG14 names the hash too, but
+only the one the chip used verifies, so DG14 is read only to say why neither does.
 
 Two tests hold the builder to the reference. `WitnessFixturesTest` rebuilds the inputs of the two profiles with committed proofs
 (`rsa_aa`, `ecdsa_noaa`) from the chip files (`tools/synthetic-passport/documents`), the trust anchors of the scenario and the
@@ -177,15 +178,15 @@ synthetic profile and against `circuits/bin`, so a new circuit fails the test un
 | CSCA signed the DSC certificate (`reg_dsc_*`) | the certificate's signature algorithm and hash, and the CSCA's key size, curve and exponent as found in the registry | RSA-3072: PKCS#1 v1.5 or PSS with SHA-256 (exponent 65537), PSS with exponent 3. RSA-4096: PKCS#1 v1.5 with SHA-1 or SHA-256, PSS with SHA-256 (65537); with exponent 3, PKCS#1 v1.5 with SHA-1 and PSS with SHA-256. ECDSA: P-256 with SHA-256, P-384 with SHA-256 or SHA-384, P-521 with SHA-512, brainpoolP256r1 with SHA-256, brainpoolP384r1 with SHA-384, brainpoolP512r1 with SHA-512 |
 | DSC signed the SOD (`reg_sod_*`) | the SignerInfo's signature algorithm and hash, and the DSC key | RSA-2048: PKCS#1 v1.5 with SHA-1 or SHA-256, PSS with SHA-256. RSA-3072 and RSA-4096: PKCS#1 v1.5 or PSS with SHA-256. Any exponent (read from the certificate). ECDSA: P-256 with SHA-256, P-384 with SHA-384, P-521 with SHA-512, brainpoolP256r1 with SHA-256, brainpoolP384r1 with SHA-384, brainpoolP512r1 with SHA-512 |
 | Data groups (`reg_dg_*`) | the hash of the LDS Security Object, which must be the hash of the signed attributes | SHA-1, SHA-256, SHA-384, SHA-512 |
-| Request (`request_*`) | the DG15 key and, for ECDSA, DG14 | no DG15, or no chip proof asked: `request_noaa`. RSA key of 1024, 1536 or 2048 bits, exponent 65537 or 3: `request_aa_rsa`. ECDSA key on P-256 or brainpoolP256r1, DG14 naming SHA-1 or SHA-256: `request_aa_ecdsa_p256`, `request_aa_ecdsa_brainpoolp256r1` |
+| Request (`request_*`) | the DG15 key and, for ECDSA, the chip's answer | no DG15, or no chip proof asked: `request_noaa`. RSA key of 1024, 1536 or 2048 bits, exponent 65537 or 3: `request_aa_rsa`. ECDSA key on P-256 or brainpoolP256r1, an answer that verifies under SHA-1 or SHA-256: `request_aa_ecdsa_p256`, `request_aa_ecdsa_brainpoolp256r1` |
 
 A curve may be named in the key or spelled out (most CSCAs and some document signers do): the app compares the field, the
 equation, the base point, the order and the cofactor with its six curves. A key restricted to RSASSA-PSS is read as the RSA key
 it is. Limits of the circuits: the DSC certificate (TBS) is at most 1200 bytes, the eContent 700, the signed attributes 256, DG15 640.
 
 Anything else is refused before any work, with a message that names it: SHA-224, RSA-1024 or RSA-1536 certificate keys, a
-brainpoolP224r1, brainpoolP320r1 or P-224 key (or any other curve), a certificate over 1200 bytes, a chip that signs with another
-hash than SHA-1 or SHA-256, data groups and signed attributes hashed differently, a PSS signature with a different MGF1 hash or a
+brainpoolP224r1, brainpoolP320r1 or P-224 key (or any other curve), a certificate over 1200 bytes, a chip whose answer verifies
+with neither SHA-1 nor SHA-256, data groups and signed attributes hashed differently, a PSS signature with a different MGF1 hash or a
 salt over 64 bytes, and any combination that no circuit covers (for example ECDSA P-384 with SHA-1). It never uses another circuit
 in its place. The one exception is by design: a chip key that no circuit covers does not stop a request that does not ask for the
 chip's signature; it is answered with `request_noaa` (`chip_auth` `aa_skipped`). A request that does ask for it is refused with

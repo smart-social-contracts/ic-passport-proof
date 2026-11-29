@@ -102,10 +102,10 @@ class NoirWitnessBuilder(private val newSalt: () -> BigInteger) : WitnessBuilder
         } else {
             val dg15 = checkNotNull(chip.dg15)
             inputs.bytes("dg15", Packing.pad(dg15, DocumentCommitments.DG15_SIZE)).number("dg15_len", dg15.size.toLong())
-            val response = (chip.activeAuth as ActiveAuthOutcome.Done).response
+            val answer = chip.activeAuth as ActiveAuthOutcome.Done
             when (val key = SignerKey.fromDg15(dg15)) {
-                is SignerKey.Rsa -> addRsaActiveAuth(inputs, key, response)
-                is SignerKey.Ec -> addEcdsaActiveAuth(inputs, key, response, chip.dg14)
+                is SignerKey.Rsa -> addRsaActiveAuth(inputs, key, answer.response)
+                is SignerKey.Ec -> addEcdsaActiveAuth(inputs, key, answer, chip.dg14)
             }
         }
         CircuitCall(circuitId, inputs.toJson())
@@ -154,13 +154,13 @@ class NoirWitnessBuilder(private val newSalt: () -> BigInteger) : WitnessBuilder
             .bytes("aa_redc_param", redcParam(shifted, AA_KEY_SIZE))
     }
 
-    private fun addEcdsaActiveAuth(inputs: NoirInputs, key: SignerKey.Ec, response: ByteArray, dg14: ByteArray?) {
-        if (response.size != 2 * key.size) throw SodException("The chip's answer to the challenge has the wrong length for ${key.curve.title}")
-        val r = BigInteger(1, response.copyOfRange(0, key.size))
-        val s = BigInteger(1, response.copyOfRange(key.size, response.size))
+    private fun addEcdsaActiveAuth(inputs: NoirInputs, key: SignerKey.Ec, answer: ActiveAuthOutcome.Done, dg14: ByteArray?) {
+        val hashSize = ActiveAuthInfo.ecdsaHashSize(key, answer.challenge, answer.response, dg14)
+        val r = BigInteger(1, answer.response.copyOfRange(0, key.size))
+        val s = BigInteger(1, answer.response.copyOfRange(key.size, answer.response.size))
         inputs
             .bytes("aa_signature", SodParts.ecdsaSignature(r, s, key.order, key.size))
-            .number("aa_hash_size", ActiveAuthInfo.hashSize(dg14).toLong())
+            .number("aa_hash_size", hashSize.toLong())
     }
 
     /** The Barrett parameter that noir-bignum takes as a witness: floor(2^(16 * size + 6) / modulus), in size + 1 bytes. */

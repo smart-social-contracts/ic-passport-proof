@@ -7,7 +7,6 @@ import org.junit.runners.Parameterized
 import org.smartsocialcontracts.passportproof.core.chip.ChipChecks
 import org.smartsocialcontracts.passportproof.core.chip.ChipData
 import org.smartsocialcontracts.passportproof.core.crypto.MerkleTree
-import org.smartsocialcontracts.passportproof.core.crypto.MiniJson
 import org.smartsocialcontracts.passportproof.core.flow.WitnessTestSupport.chip
 import org.smartsocialcontracts.passportproof.core.flow.WitnessTestSupport.expectedJson
 import org.smartsocialcontracts.passportproof.core.flow.WitnessTestSupport.requestInfo
@@ -25,11 +24,11 @@ import java.math.BigInteger
  */
 @RunWith(Parameterized::class)
 class WitnessVectorsTest(private val profile: String) {
-    private val manifest = MiniJson.parse(File(vectors, "$profile.json").readText()) as Map<*, *>
+    private val manifest = WitnessTestSupport.manifest(profile)
     private val registration = (manifest["registration"] as List<*>).map { it as Map<*, *> }
     private val requests = (manifest["requests"] as List<*>).map { it as Map<*, *> }
 
-    private fun toml(entry: Map<*, *>) = File(vectors, entry["inputs"] as String)
+    private fun toml(entry: Map<*, *>) = File(WitnessTestSupport.vectors, entry["inputs"] as String)
 
     private fun opening(): DocumentOpening {
         val opening = DocumentOpening.from(chip(profile), salt(toml(registration[2]), "leaf_salt"))
@@ -85,8 +84,6 @@ class WitnessVectorsTest(private val profile: String) {
     }
 
     companion object {
-        private val vectors = File(WitnessTestSupport.root, "app/core/src/test/vectors/witness")
-
         @JvmStatic
         @Parameterized.Parameters(name = "{0}")
         fun profiles(): List<String> = File(WitnessTestSupport.root, "tools/synthetic-passport/documents").listFiles { file -> file.isDirectory }!!.map { it.name }.sorted()
