@@ -23,6 +23,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Three jobs side by side, so that none takes longer than about 20 minutes. Each compiles the circuits itself:
+  # the first two one circuit at a time (scripts/check-diagnostics), which is how `nargo execute` finds them up
+  # to date, the third as a workspace and twice (scripts/build-app-assets).
   circuits:
     name: Circuits with the pinned toolchain
     runs-on: ubuntu-24.04
@@ -39,6 +42,11 @@ jobs:
         run: circuits/deps.sh fetch
       - name: Prove, then verify with the verifier crate
         run: circuits/check-toolchain.sh
+      - name: The circuits per algorithm are what the generator writes
+        run: |
+          circuits/scripts/generate-circuits
+          git add --intent-to-add circuits/bin
+          git diff --exit-code -- circuits/bin circuits/Nargo.toml
       - name: Noir formatting and tests
         working-directory: circuits
         run: |
@@ -59,16 +67,57 @@ jobs:
           python-version: "3.13"
       - name: The committed fixtures verify with the verifier crate
         run: circuits/scripts/check-fixtures
-      - name: Execute the circuits on the synthetic passports; prove fresh requests end to end
+      - name: Execute the circuits on the documents of the fixtures; prove fresh requests end to end
         run: |
           pip install --require-hashes -r crypto-py/requirements-dev.txt
-          cd circuits && python -m pytest
-      - name: The app's circuit files are reproducible and are the committed ones
+          cd circuits && python -m pytest --ignore=tests/test_variants.py
+      - name: No unpinned Noir dependency was used
+        run: circuits/deps.sh verify
+
+  variants:
+    name: Every algorithm family on its synthetic document
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install nargo and bb (sha256 checked)
+        run: |
+          circuits/install-toolchain.sh "$HOME/toolchain"
+          echo "$HOME/toolchain" >> "$GITHUB_PATH"
+      - name: Fetch Noir dependencies at pinned commits
+        run: circuits/deps.sh fetch
+      - name: Compile every circuit
+        run: circuits/scripts/check-diagnostics
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Register every synthetic document through its circuits; prove one per family end to end
+        run: |
+          pip install --require-hashes -r crypto-py/requirements-dev.txt
+          cd circuits && python -m pytest tests/test_variants.py
+      - name: No unpinned Noir dependency was used
+        run: circuits/deps.sh verify
+
+  app-assets:
+    name: The app's circuit files are reproducible and are the committed ones
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install nargo and bb (sha256 checked)
+        run: |
+          circuits/install-toolchain.sh "$HOME/toolchain"
+          echo "$HOME/toolchain" >> "$GITHUB_PATH"
+      - name: Fetch Noir dependencies at pinned commits
+        run: circuits/deps.sh fetch
+      - name: Compile every circuit twice, write the keys, compare with the committed manifest
         run: |
           circuits/scripts/build-app-assets "$RUNNER_TEMP/app-assets"
           diff "$RUNNER_TEMP/app-assets/manifest.json" circuits/app-assets.manifest.json
-      - name: No unpinned Noir dependency was used
-        run: circuits/deps.sh verify
 
   crypto-py:
     name: ipp_crypto on Python ${{ matrix.python }}
