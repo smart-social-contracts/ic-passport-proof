@@ -10,7 +10,8 @@ on:
     paths:
       - "canisters/**"
       - "crypto-py/**"
-      - "circuits/fixtures/**"
+      - "circuits/**"
+      - "tools/synthetic-passport/**"
       - ".github/workflows/canisters.yml"
 
 permissions:
@@ -52,18 +53,11 @@ jobs:
             ${{ runner.temp }}/ipp-build/target
           key: canisters-cargo-${{ hashFiles('canisters/Cargo.lock', 'canisters/rust-toolchain.toml') }}
 
-      - name: Fetch pinned tools (PocketIC, Basilisk, Hypothesis)
+      - name: Fetch pinned tools (PocketIC, Basilisk, Hypothesis, nargo, bb, Noir dependencies)
         run: canisters/scripts/fetch-tools.sh
 
-      - name: Proving toolchain for the end-to-end test (once circuits/fixtures has profiles)
-        run: |
-          if ls circuits/fixtures/*.json >/dev/null 2>&1; then
-            circuits/install-toolchain.sh "$IPP_BUILD/toolchain"
-            echo "$IPP_BUILD/toolchain" >> "$GITHUB_PATH"
-            circuits/deps.sh fetch
-          else
-            echo "no circuits/fixtures yet: the end-to-end test will skip"
-          fi
+      - name: Put the pinned tools on PATH (nargo and bb for the end-to-end test's prover)
+        run: echo "$IPP_BUILD/home/bin" >> "$GITHUB_PATH"
 
       - name: Build canisters
         run: canisters/scripts/build.sh

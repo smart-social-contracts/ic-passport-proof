@@ -421,3 +421,29 @@ fn upgrade_keeps_state() {
     assert!(r.submit(again, request_proof(&r.inputs(again, nul("u"), 0, None))).unwrap_err().contains("nullifier used"));
     r.register(r.registration(word_from_seed("after upgrade"))).unwrap();
 }
+
+#[test]
+fn a_verification_stuck_for_5_minutes_is_taken_over() {
+    // A verifier that does not answer (the mock holds "hold:" proofs until release()). After 5 minutes the next
+    // submission takes the request over; the first verification's late answer is refused.
+    let r = ready();
+    let rid = r.create("vote", 0, 0, 3600).unwrap();
+    let good = request_proof(&r.inputs(rid, nul("slow"), 0, None));
+    let mut held = good.clone();
+    held.proof = ByteBuf::from([b"hold:".to_vec(), good.proof.to_vec()].concat());
+    let first = r.env.pic.submit_call(r.id, Principal::anonymous(), "submit_proof", encode_args((rid, held)).unwrap()).unwrap();
+    for _ in 0..5 {
+        r.env.pic.tick();
+    }
+    assert_eq!(r.info(rid).status, RequestStatus::Verifying);
+    assert!(r.submit(rid, good.clone()).unwrap_err().contains("being verified"));
+    r.env.advance(Duration::from_secs(301));
+    let v = r.submit(rid, good).unwrap();
+    assert_eq!(v.request_id, rid);
+    let _: () = r.env.update(r.verifier, Principal::anonymous(), "release", ()).unwrap();
+    let a: ApiResult<Verified> = candid::decode_one(&r.env.pic.await_call(first).unwrap()).unwrap();
+    assert!(a.as_ref().unwrap_err().contains("abandoned"), "{a:?}");
+    let i = r.info(rid);
+    assert_eq!((i.status, i.attempts), (RequestStatus::Verified, 2));
+    assert_eq!(r.result(r.requester, rid).unwrap().verified.unwrap(), v);
+}

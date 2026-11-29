@@ -173,3 +173,53 @@ fn upgrade_keeps_keys_clients_and_log() {
     assert_eq!(log_after.last().unwrap().kind, "upgrade");
     verify(&v, v.client, "request_noaa", &proof, &pubs).unwrap();
 }
+
+/// Every proof of our own circuits in circuits/fixtures, verified by the verifier canister: what each verification
+/// costs. The wrong-binding proof is valid (the registry refuses it, not the verifier); the tampered one is not.
+#[test]
+fn our_circuits_from_circuits_fixtures() {
+    let dir = repo_root().join("circuits/fixtures");
+    let mut manifests = vec![];
+    for profile in ["rsa_aa", "ecdsa_noaa"] {
+        match std::fs::read_to_string(dir.join(format!("{profile}.json"))) {
+            Ok(t) => manifests.push((profile, serde_json::from_str::<serde_json::Value>(&t).unwrap())),
+            Err(_) => {
+                eprintln!("SKIPPED our_circuits_from_circuits_fixtures: circuits/fixtures/{profile}.json not found");
+                return;
+            }
+        }
+    }
+    let v = setup();
+    let read = |name: &serde_json::Value| std::fs::read(dir.join(name.as_str().unwrap())).unwrap();
+    let mut done = std::collections::BTreeSet::new();
+    for (profile, m) in &manifests {
+        for (cid, file) in m["vks"].as_object().unwrap() {
+            if done.insert(cid.clone()) {
+                set_vk(&v, v.env.controller, cid, &read(file), Flavour::Zk).unwrap();
+            }
+        }
+        let proofs: Vec<&serde_json::Value> =
+            m["registration"].as_array().unwrap().iter().chain(m["requests"].as_array().unwrap()).collect();
+        for p in proofs {
+            let cid = p["circuit_id"].as_str().unwrap();
+            let (proof, pubs) = (read(&p["proof"]), read(&p["public_inputs"]));
+            let (r, cycles) = v.env.update_measured::<_, UnitResult>(
+                v.id, v.client, "verify",
+                (cid.to_string(), ByteBuf::from(proof.clone()), ByteBuf::from(pubs.clone())), &[v.id]);
+            r.unwrap().unwrap_or_else(|e| panic!("{profile} {cid}: {e}"));
+            let m: VerifierMetrics = v.env.query(v.id, Principal::anonymous(), "metrics", ());
+            record_measurement(json!({"canister": "verifier", "call": "verify", "circuit": cid, "profile": profile,
+                "fixture": p.get("name").and_then(|n| n.as_str()).unwrap_or("registration"),
+                "proof_bytes": proof.len(), "public_inputs": pubs.len() / 32,
+                "instructions": m.last_verify_instructions, "cycles": cycles[0].to_string()}));
+        }
+        for p in m["rejected"].as_array().unwrap() {
+            let cid = p["circuit_id"].as_str().unwrap();
+            let r = verify(&v, v.client, cid, &read(&p["proof"]), &read(&p["public_inputs"]));
+            match p["name"].as_str().unwrap() {
+                "tampered_public_input" => assert!(r.is_err(), "{profile}: tampered input accepted"),
+                _ => r.unwrap_or_else(|e| panic!("{profile} {}: a valid proof was refused: {e}", p["name"])),
+            }
+        }
+    }
+}
