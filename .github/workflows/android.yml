@@ -20,13 +20,43 @@ env:
   TOOLS: ${{ github.workspace }}/../ipp-toolchain
 
 jobs:
+  # The circuits, compiled from source with the pinned nargo and bb (circuits/scripts/build-app-assets, which compiles
+  # twice and fails if the two results differ). The jobs below check every file against circuits/app-assets.manifest.json
+  # before it goes into an APK, so what is handed over here need not be trusted. Kept one day, deleted after.
+  circuit-assets:
+    name: circuit files (nargo and bb)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - name: Install nargo and bb (sha256 checked)
+        run: |
+          circuits/install-toolchain.sh "$HOME/toolchain"
+          echo "$HOME/toolchain" >> "$GITHUB_PATH"
+      - name: Fetch Noir dependencies at pinned commits
+        run: circuits/deps.sh fetch
+      - name: Build the circuit files
+        run: circuits/scripts/build-app-assets "$RUNNER_TEMP/circuit-assets"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: circuit-assets
+          path: ${{ runner.temp }}/circuit-assets
+          retention-days: 1
+
   test:
     name: build, test, policy checks
+    needs: circuit-assets
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
         with:
           persist-credentials: false
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6.0.0
+        with:
+          name: circuit-assets
+          path: app/circuit-assets
       - name: Fetch the pinned toolchain
         run: app/tools/fetch-toolchain.sh "$TOOLS"
       - name: Build, test
@@ -59,6 +89,7 @@ jobs:
   # hash, and the last job compares them.
   build-a:
     name: unsigned APK, ubuntu-24.04
+    needs: circuit-assets
     runs-on: ubuntu-24.04
     outputs:
       sha256: ${{ steps.hash.outputs.sha256 }}
@@ -67,6 +98,10 @@ jobs:
         with:
           persist-credentials: false
           path: src-a
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6.0.0
+        with:
+          name: circuit-assets
+          path: src-a/app/circuit-assets
       - name: Fetch the pinned toolchain
         run: src-a/app/tools/fetch-toolchain.sh "$TOOLS"
       - name: Build the unsigned release APK
@@ -79,6 +114,7 @@ jobs:
 
   build-b:
     name: unsigned APK, ubuntu-22.04
+    needs: circuit-assets
     runs-on: ubuntu-22.04
     outputs:
       sha256: ${{ steps.hash.outputs.sha256 }}
@@ -90,6 +126,10 @@ jobs:
         with:
           persist-credentials: false
           path: a/much/longer/and/different/checkout/path
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6.0.0
+        with:
+          name: circuit-assets
+          path: a/much/longer/and/different/checkout/path/app/circuit-assets
       - name: Fetch the pinned toolchain
         run: a/much/longer/and/different/checkout/path/app/tools/fetch-toolchain.sh "$TOOLS"
       - name: Build the unsigned release APK

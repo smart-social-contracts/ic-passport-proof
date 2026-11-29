@@ -11,3 +11,4 @@ local.properties
 build/
 .pytest_cache/
 .kotlin/
+app/circuit-assets/

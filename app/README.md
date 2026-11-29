@@ -161,6 +161,14 @@ signature (the registry lists keys, not certificates; RSA exponents 65537 and 3 
 circuit that does not exist yet, or whose CSCA the registry does not list, is refused before any work, with the name of what
 is missing.
 
+**Circuit files.** `circuits/scripts/build-app-assets <dir>` (nargo 1.0.0 and bb 5.2.1 from `circuits/TOOLCHAIN`) compiles every
+circuit twice from source and writes `<circuit id>.json` (what the prover reads) and `.vk`; the Gradle build takes the
+directory `app/circuit-assets` (or `-Pipp.circuitAssets=<dir>`), checks every file against the committed
+`circuits/app-assets.manifest.json` (the sha256 of each, and that no file is missing or extra) and puts the programs into the
+APK as `assets/circuits/<id>.json`. A release build without them fails; a debug build only warns. In CI a first job
+builds them once and hands them to the build jobs as a one-day artifact; since each build job checks every file against the
+manifest, nothing about that hand-over needs trusting.
+
 **What is stubbed.** The prover (`UnavailableProver`: every call says the library is not in this build) and the adapter for
 `NativeProver` (the prover teammate's class, not on main yet; assets, SRS copy and the Poseidon2 and Merkle path calls of the native library follow
 it). The flow, its checks and the registry calls are tested with an in-memory registry, a fake prover that echoes the
