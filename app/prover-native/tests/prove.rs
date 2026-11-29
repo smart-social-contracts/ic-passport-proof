@@ -1,9 +1,10 @@
-//! Host tests: the library proves circuits compiled by the pinned nargo, and its output agrees with the pinned
-//! `nargo` and `bb` commands and with the verifier crate the canister uses. test-host.sh sets everything up:
-//!   IPP_TEST_CIRCUITS   the repository's circuits/ directory, with target/<name>.json and target/<name>.gz
-//!   IPP_TEST_FIXTURES   a copy of tests/circuits, compiled and executed the same way
+//! Host tests: the library proves the circuits of this repository, compiled by the pinned nargo, and its
+//! output agrees with the pinned `nargo` and `bb` commands, with the verifier crate the canister uses, and with
+//! the committed fixtures. test-host.sh sets everything up:
+//!   IPP_TEST_CIRCUITS   a copy of the repository's circuits/ directory, toolchain_check and vectors executed
+//!   IPP_TEST_FIXTURES   a copy of tests/circuits, compiled
 //!   IPP_TEST_SRS        the directory srs.sh made
-//!   bb, verifier-check  on PATH
+//!   nargo, bb, verifier-check   on PATH
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -70,7 +71,14 @@ fn path(path: &Path) -> &str {
 /// - the verification key is the one `bb write_vk -t evm` writes;
 /// - the public inputs are those of `bb prove -t evm`, whose proof also verifies;
 /// - the library's proof is accepted by `bb verify -t evm` and by the verifier crate, and a changed proof by neither.
-fn check(name: &str, circuit: &[u8], circuit_path: &Path, inputs_json: &str, nargo_witness: &Path) {
+/// Returns the proof and the verification key.
+fn check(
+    name: &str,
+    circuit: &[u8],
+    circuit_path: &Path,
+    inputs_json: &str,
+    nargo_witness: &Path,
+) -> (ippprover::Proof, Vec<u8>) {
     let srs = dir("IPP_TEST_SRS");
     let out = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
     let cli = out.join("cli");
@@ -170,6 +178,7 @@ fn check(name: &str, circuit: &[u8], circuit_path: &Path, inputs_json: &str, nar
         proof.proof.len(),
         proof.public_inputs.len() / 32,
     );
+    (proof, verification_key)
 }
 
 /// Whether both verifiers accept, after checking that they agree.
@@ -197,18 +206,13 @@ fn verified(key: &Path, proof: &Path, public_inputs: &Path) -> bool {
     by_bb
 }
 
-/// A circuit of a nargo workspace: target/<name>.json, target/<name>.gz and <package>/Prover.toml.
-fn check_package(workspace: &Path, name: &str, package: &str) {
+/// A circuit of a nargo workspace that test-host.sh executed: target/<name>.json and .gz, <name>/Prover.toml.
+fn check_package(workspace: &Path, name: &str) {
     let circuit_path = workspace.join("target").join(format!("{name}.json"));
     let circuit = read(&circuit_path);
-    let inputs_json = inputs_from_toml(&circuit, &workspace.join(package).join("Prover.toml"));
-    check(
-        name,
-        &circuit,
-        &circuit_path,
-        &inputs_json,
-        &workspace.join("target").join(format!("{name}.gz")),
-    );
+    let inputs_json = inputs_from_toml(&circuit, &workspace.join(name).join("Prover.toml"));
+    let nargo_witness = workspace.join("target").join(format!("{name}.gz"));
+    check(name, &circuit, &circuit_path, &inputs_json, &nargo_witness);
 }
 
 #[test]
@@ -232,76 +236,84 @@ fn version_names_the_pinned_toolchain() {
 }
 
 #[test]
-fn proves_the_repository_circuits() {
+fn proves_the_small_circuits() {
     let circuits = dir("IPP_TEST_CIRCUITS");
-    check_package(&circuits, "toolchain_check", "toolchain_check");
+    check_package(&circuits, "toolchain_check");
     // Not a circuit of the protocol, but it runs the ZKPassport library code and our formats, and it prints.
-    check_package(&circuits, "vectors", "vectors");
+    check_package(&circuits, "vectors");
 }
 
+/// Every registration and request proof of circuits/fixtures (the two synthetic passports), made again by the
+/// library from the committed inputs. Besides the checks of `check`, the key and the public inputs must be the
+/// committed ones, which the canister tests verify.
 #[test]
-fn proves_a_circuit_that_needs_the_whole_srs() {
-    check_package(&dir("IPP_TEST_FIXTURES"), "full_size", "full_size");
+fn proves_the_protocol_circuits_on_the_synthetic_passports() {
+    let circuits = dir("IPP_TEST_CIRCUITS");
+    let fixtures = circuits.join("fixtures");
+    for profile in ["rsa_aa", "ecdsa_noaa"] {
+        let manifest = read(&fixtures.join(format!("{profile}.json")));
+        let manifest: serde_json::Value = serde_json::from_slice(&manifest).unwrap();
+        let proofs = ["registration", "requests"].map(|list| manifest[list].as_array().unwrap());
+        for entry in proofs.into_iter().flatten() {
+            let file = |key: &str| fixtures.join(entry[key].as_str().unwrap());
+            let circuit_id = entry["circuit_id"].as_str().unwrap();
+            let inputs_toml = file("inputs");
+            let name = format!(
+                "{profile}_{}",
+                inputs_toml.file_name().unwrap().to_str().unwrap()
+            );
+            let name = name.trim_end_matches(".inputs.toml");
+
+            // nargo's witness for these inputs, the way circuits/scripts/noir.py gets it.
+            fs::copy(
+                &inputs_toml,
+                circuits.join("bin").join(circuit_id).join("Prover.toml"),
+            )
+            .unwrap();
+            let mut nargo = Command::new("nargo");
+            nargo
+                .args(["execute", "--package", circuit_id, name])
+                .current_dir(&circuits);
+            assert!(
+                nargo.output().unwrap().status.success(),
+                "{name}: nargo execute failed"
+            );
+
+            let circuit_path = circuits.join("target").join(format!("{circuit_id}.json"));
+            let circuit = read(&circuit_path);
+            let inputs_json = inputs_from_toml(&circuit, &inputs_toml);
+            let nargo_witness = circuits.join("target").join(format!("{name}.gz"));
+            let (proof, key) = check(name, &circuit, &circuit_path, &inputs_json, &nargo_witness);
+
+            let committed_key = fixtures.join(manifest["vks"][circuit_id].as_str().unwrap());
+            assert!(
+                key == read(&committed_key),
+                "{name}: the key differs from the committed one"
+            );
+            assert!(
+                proof.public_inputs == read(&file("public_inputs")),
+                "{name}: the public inputs differ from the committed ones"
+            );
+        }
+    }
 }
 
 #[test]
 fn refuses_inputs_that_do_not_satisfy_the_circuit() {
-    let fixtures = dir("IPP_TEST_FIXTURES");
-    let circuit = read(&fixtures.join("target/full_size.json"));
-    let good = inputs_from_toml(&circuit, &fixtures.join("full_size/Prover.toml"));
-    let mut inputs: serde_json::Value = serde_json::from_str(&good).unwrap();
+    let circuit = read(&dir("IPP_TEST_FIXTURES").join("target/refusal.json"));
+    let srs = dir("IPP_TEST_SRS");
+    assert!(ippprover::prove(&circuit, r#"{"count": 2}"#, &srs, THREADS).is_ok());
 
-    inputs["count"] = "99".into();
-    let error = ippprover::prove(&circuit, &inputs.to_string(), &dir("IPP_TEST_SRS"), THREADS)
+    let error = ippprover::prove(&circuit, r#"{"count": 3}"#, &srs, THREADS)
         .err()
         .unwrap();
     assert_eq!(
         error,
-        "the inputs do not satisfy the circuit: count is not the number of rounds"
+        "the inputs do not satisfy the circuit: count is not two"
     );
 
-    inputs.as_object_mut().unwrap().remove("count");
-    let error = ippprover::prove(&circuit, &inputs.to_string(), &dir("IPP_TEST_SRS"), THREADS)
+    let error = ippprover::prove(&circuit, "{}", &srs, THREADS)
         .err()
         .unwrap();
     assert!(error.starts_with("inputs: "), "{error}");
-}
-
-/// The registration and request circuits of decision 0001 as ZKPassport publishes them, for the timings in
-/// README.md. Not run in CI: the inputs come from the phase-0 spike (spikes/proving), whose generator has no
-/// licence, so they are not in the repository. IPP_TEST_ZKPASSPORT holds <name>.json and <name>.gz pairs; the
-/// inputs are read back out of each witness.
-#[test]
-#[ignore]
-fn proves_the_zkpassport_circuits_of_the_spike() {
-    let artifacts = dir("IPP_TEST_ZKPASSPORT");
-    let mut names: Vec<String> = fs::read_dir(&artifacts)
-        .unwrap()
-        .filter_map(|entry| {
-            entry
-                .unwrap()
-                .file_name()
-                .to_str()?
-                .strip_suffix(".json")
-                .map(String::from)
-        })
-        .collect();
-    names.sort();
-    assert!(!names.is_empty());
-    for name in names {
-        let circuit_path = artifacts.join(format!("{name}.json"));
-        let circuit = read(&circuit_path);
-        let nargo_witness = artifacts.join(format!("{name}.gz"));
-        let stack =
-            acvm::acir::native_types::WitnessStack::deserialize(&read(&nargo_witness)).unwrap();
-        let abi = abi(&circuit);
-        let (inputs, _) = abi.decode(&stack.peek().unwrap().witness).unwrap();
-        check(
-            &name,
-            &circuit,
-            &circuit_path,
-            &Format::Json.serialize(&inputs, &abi).unwrap(),
-            &nargo_witness,
-        );
-    }
 }

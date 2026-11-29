@@ -24,7 +24,7 @@ x86-64 Linux, and that the arm64 library compiles, links and comes out byte for 
 | Barretenberg's dependencies | msgpack-c, tracy (headers only), libdeflate, nlohmann/json (headers only), at the commits Barretenberg's CMake names | `sources.lock` |
 | Compiler and linker | NDK r27b (27.1.12297006): clang 18, lld, its static libc++ | `TOOLCHAIN`: sha256 of the archive |
 | Rust | 1.99.1, with `rust-std` for `aarch64-linux-android` | `TOOLCHAIN`: sha256 of both archives |
-| SRS | The first 2^18 G1 points and the G2 point of Aztec's ceremony CRS | `srs.sh`: sha256 of both files |
+| SRS | The first 2^19 G1 points and the G2 point of Aztec's ceremony CRS | `srs.sh`: sha256 of both files |
 
 Nothing prebuilt is linked in: no `libbb-external.a` from Aztec's releases, no JitPack, no `libc++_shared.so`.
 The build downloads nothing but the archives and commits above, each checked before use.
@@ -71,7 +71,7 @@ app/prover-native/sandbox.sh bash -c 'app/prover-native/fetch-sources.sh $B/sour
 ## SRS
 
 ```
-app/prover-native/srs.sh <dir>     # bn254_g1.dat (16 MiB) and bn254_g2.dat (128 bytes), or checks the ones in <dir>
+app/prover-native/srs.sh <dir>     # bn254_g1.dat (32 MiB) and bn254_g2.dat (128 bytes), or checks the ones in <dir>
 ```
 
 The files are byte ranges of `g1.dat` and `g2.dat` on the ceremony's host, in the layout Barretenberg reads, and
@@ -80,7 +80,8 @@ The files are byte ranges of `g1.dat` and `g2.dat` on the ceremony's host, in th
 two G1 points and the G2 point with the ceremony's; and by a host test, which compresses the G1 points and has
 Barretenberg check them against the chunk hashes compiled into it.
 
-2^18 points serve circuits of up to 2^18 gates. The largest circuit of decision 0001 has 204,744.
+It is 2^19 points, not the 2^18 of decision 0001, because `reg_dsc_p384_sha384` has 395,370 gates
+([`circuits/BENCHMARKS.md`](../../circuits/BENCHMARKS.md)). Every other circuit would fit in 2^18.
 
 ## Tests
 
@@ -89,58 +90,60 @@ circuits/install-toolchain.sh <dir on PATH>            # the pinned nargo and bb
 app/prover-native/test-host.sh <work-dir>
 ```
 
-builds the same crate for the host and, for each circuit below, checks that
+builds the same crate for the host and proves, from the committed inputs, every registration and request proof
+of [`circuits/fixtures`](../../circuits/fixtures) (both synthetic passports, all seven protocol circuits), plus
+`toolchain_check` and `vectors`. For each it checks that
 
 - the witness is byte for byte the one `nargo execute` writes;
-- the verification key is byte for byte the one `bb write_vk -t evm` writes;
-- the public inputs are those of `bb prove -t evm` on the same witness;
+- the verification key is byte for byte the one `bb write_vk -t evm` writes, and the committed one;
+- the public inputs are those of `bb prove -t evm` on the same witness, and the committed ones;
 - the proof is accepted by `bb verify -t evm` and by `circuits/verifier-check` (the canister's verifier crate),
-  and a proof with one bit changed is rejected by both;
-- wrong inputs are refused with the circuit's own assertion message.
+  and a proof with one bit changed is rejected by both.
 
-`poseidon2Hash` and the tree node are checked against what `nargo execute` computed
-(`crypto-py/tests/vectors/noir.json`), and `merklePath` against the root of the whole tree.
-The script then loads the library into a JVM and calls every function through JNI ([`tests/jni`](tests/jni)).
+Wrong inputs are refused with the circuit's own assertion message (`tests/circuits/refusal`). `poseidon2Hash`
+and the tree node are checked against what `nargo execute` computed (`crypto-py/tests/vectors/noir.json`), and
+`merklePath` against the root of the whole tree. The script then loads the library into a JVM and calls every
+function through JNI ([`tests/jni`](tests/jni)).
 
 The host build compiles Barretenberg with the NDK's clang too, against the machine's own libstdc++, which must
 be version 13 or newer: Ubuntu 24.04, as in CI. `env.sh` passes `CXXFLAGS_x86_64_unknown_linux_gnu` on, for a
 machine that keeps a newer libstdc++ elsewhere.
 
-`proves_the_zkpassport_circuits_of_the_spike` is not run in CI. It proves four circuits of ZKPassport's, at the
-sizes decision 0001 plans for, with the inputs of the phase-0 spike. Those inputs came out of a generator without
-a licence (`spikes/proving/RESULTS.md`), so they are not in the repository:
-
-```
-IPP_TEST_ZKPASSPORT=<dir with name.json and name.gz> app/prover-native/test-host.sh <work-dir> --include-ignored
-```
-
 ## Measured
 
 On the maintainers' laptop (Ryzen 5 PRO 4650U, 6 cores), 29 Nov 2026, x86-64, 4 threads, one run each, while
-other jobs kept the load between 10 and 18: read the times as rough. Every row passed every check above.
+other jobs kept the load between 10 and 17: read the times as rough. The inputs are those of
+`circuits/fixtures` (`rsa_aa` unless marked), and every row passed every check above.
 
-| Circuit | Witness | `prove()` | of which the key | `bb prove`, given the key |
+| Circuit | Witness | `prove()` | `verificationKey()` | `bb prove`, given the key |
 |---|---:|---:|---:|---:|
-| `toolchain_check` | 0.00 s | 0.07 s | 0.01 s | 0.08 s |
-| `vectors` | 0.03 s | 0.79 s | 0.19 s | 0.81 s |
-| `full_size` (228,685 gates) | 0.01 s | 4.94 s | 1.90 s | 6.20 s |
-| ZKPassport `compare_age` | 0.27 s | 2.71 s | 1.03 s | 1.97 s |
-| ZKPassport `data_check_integrity_sa_sha256_dg_sha256` | 0.07 s | 2.66 s | 0.97 s | 2.04 s |
-| ZKPassport `sig_check_id_data_tbs_700_rsa_pkcs_2048_sha256` | 0.36 s | 4.54 s | 1.66 s | 3.25 s |
-| ZKPassport `sig_check_dsc_tbs_700_rsa_pkcs_4096_sha256` | 0.39 s | 7.02 s | 2.45 s | 4.90 s |
+| `reg_dsc_rsa4096_sha256` | 0.57 s | 6.36 s | 2.08 s | 4.49 s |
+| `reg_sod_rsa2048_sha256` | 0.42 s | 4.07 s | 1.41 s | 2.73 s |
+| `reg_dg_sha256` | 0.09 s | 4.05 s | 1.37 s | 12.74 s |
+| `request_aa_rsa` | 0.28 s | 3.17 s | 1.46 s | 3.31 s |
+| `request_noaa` | 0.00 s | 0.62 s | 0.15 s | 0.47 s |
+| `reg_dsc_p384_sha384` (`ecdsa_noaa`) | 6.80 s | 20.52 s | 5.20 s | 7.04 s |
+| `reg_sod_p256_sha256` (`ecdsa_noaa`) | 1.36 s | 5.70 s | 1.73 s | 3.22 s |
+| `reg_dg_sha256` (`ecdsa_noaa`) | 0.08 s | 3.38 s | 1.26 s | 2.72 s |
+| `toolchain_check` | 0.00 s | 0.07 s | 0.01 s | 0.05 s |
+| `vectors` | 0.02 s | 0.75 s | 0.16 s | 0.61 s |
 
 - `prove()` is the whole call: the witness, the verification key and the proof. `bb prove` is the pinned
-  command on nargo's witness with the key already made; its time includes starting and loading the SRS.
-  Although it derives the key on every call, `prove()` took at most 1.45 times as long as `bb prove`.
-- "The key" is `verificationKey()` alone: about a third of the time of `prove()`, which derives the same key
-  again. Shipping the key next to the circuit would save most of that (see "What is left").
-- The process that proved the four ZKPassport circuits one after the other peaked at 425 MiB, with six threads:
-  the test's two, the prover's, and its three workers.
-- `libippprover.so` is 19,744,248 bytes (18.8 MiB; 7.3 MiB gzipped).
-- Building it takes 11 minutes on this laptop with eight jobs (54 CPU minutes), nearly all of it Barretenberg.
+  command on nargo's witness with the key already made; its time includes starting and loading the SRS, and the
+  12.74 s is another job taking the processor, not the circuit.
+- `prove()` derives the key that `verificationKey()` returns on every call. `verificationKey()` alone takes a
+  quarter to a half as long as `prove()`, and shipping the key next to the circuit would save most of that
+  (see "What is left").
+- The witness of `reg_dsc_p384_sha384` takes 6.8 s; `nargo execute` needs 10 s for it on the same machine. With
+  its 2^19 gates this one circuit costs more than the rest of a registration together.
+- With four threads the process has the caller's thread, the prover's, and its three workers.
+- Building the library takes 11 minutes on this laptop with eight jobs (54 CPU minutes), nearly all of it
+  Barretenberg.
 
-There are no phone numbers. The estimate for a 4 GB phone in `spikes/proving/RESULTS.md` (3 to 5 times these
-times) still stands, with the key added to each proof.
+There are no phone numbers. `spikes/proving/RESULTS.md` estimates a 4 GB phone at 3 to 5 times the laptop. On
+that estimate the three registration proofs of the RSA profile (14 s here) take 45 to 70 s, around R8's 60 s,
+and those of the ECDSA profile (30 s here) 90 to 150 s, well over it. Both are rough, and both include keys
+that could be shipped instead.
 
 ## Reproducibility
 
@@ -166,8 +169,6 @@ What it took:
 - **A run on a phone.** Load the library in the app, prove `toolchain_check` and one registration circuit, and
   verify the proofs on the host. Things only a device shows: whether bionic and the 16 KiB alignment are right,
   the proving time and peak memory on a 4 GB phone (R8), and thermal behaviour.
-- **The registration and request circuits.** When they land in `circuits/`, add them to
-  `proves_the_repository_circuits` in [`tests/prove.rs`](tests/prove.rs).
 - **Packaging.** The app's build has to run `build.sh` and `srs.sh` before Gradle; `android.yml` does not yet.
   Until it does, the APK it builds has no prover.
 - **The verification key on every call.** `prove` passes no key to Barretenberg, which then derives it each

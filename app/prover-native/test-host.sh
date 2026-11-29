@@ -21,7 +21,7 @@ cp -r "$HERE/tests/circuits" "$WORK/fixtures"
 "$REPO/circuits/deps.sh" fetch
 (cd "$WORK/circuits" && nargo execute --package toolchain_check)
 "$WORK/circuits/vectors/generate.py"
-(cd "$WORK/fixtures" && nargo execute --package full_size)
+(cd "$WORK/fixtures" && nargo compile --workspace)
 
 "$HERE/srs.sh" "$WORK/srs"
 cargo build --release --locked --manifest-path "$REPO/circuits/verifier-check/Cargo.toml"

@@ -39,19 +39,21 @@ pub fn prove(
     srs_dir: &Path,
     threads: u32,
 ) -> Result<Proof, String> {
-    let circuit = witness::Circuit::parse(circuit_json)?;
-    let witness = circuit.solve(inputs_json)?;
+    // The parsed program is only needed for the witness, and is dropped before Barretenberg takes its memory.
+    let (bytecode, witness) = {
+        let circuit = witness::Circuit::parse(circuit_json)?;
+        let witness = circuit.solve(inputs_json)?;
+        (circuit.bytecode, witness)
+    };
     bb::run(srs_dir, Some(threads), move || {
-        bb::prove(&circuit.bytecode, &witness)
+        bb::prove(&bytecode, &witness)
     })
 }
 
 /// The circuit's verification key, as `bb write_vk -t evm` writes it.
 pub fn verification_key(circuit_json: &[u8], srs_dir: &Path) -> Result<Vec<u8>, String> {
-    let circuit = witness::Circuit::parse(circuit_json)?;
-    bb::run(srs_dir, None, move || {
-        bb::verification_key(&circuit.bytecode)
-    })
+    let bytecode = witness::Circuit::parse(circuit_json)?.bytecode;
+    bb::run(srs_dir, None, move || bb::verification_key(&bytecode))
 }
 
 /// The witness `nargo execute` would write for these inputs, uncompressed. For the host tests.

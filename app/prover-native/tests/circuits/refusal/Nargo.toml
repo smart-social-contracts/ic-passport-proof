@@ -1,5 +1,5 @@
 [package]
-name = "full_size"
+name = "refusal"
 type = "bin"
 authors = ["ic-passport-proof contributors"]
 compiler_version = ">=1.0.0"

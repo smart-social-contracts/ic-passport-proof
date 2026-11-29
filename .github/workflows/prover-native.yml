@@ -3,12 +3,13 @@ name: prover-native
 # The on-device prover (app/prover-native). Host tests hold it against the pinned nargo, bb and verifier crate;
 # the arm64 library is built from source twice and compared (R10, R12). Nothing is cached, uploaded or published.
 # Compiling Barretenberg takes most of an hour on a runner, so this runs only when the prover or the pinned
-# proving toolchain changes, not on every circuit change.
+# proving toolchain changes: not on every circuit change, and not for its documentation.
 
 on:
   pull_request:
     paths:
       - "app/prover-native/**"
+      - "!app/prover-native/**/*.md"
       - "app/android/src/main/kotlin/org/smartsocialcontracts/passportproof/prover/**"
       - "circuits/TOOLCHAIN"
       - ".github/workflows/prover-native.yml"
@@ -16,6 +17,7 @@ on:
     branches: [main]
     paths:
       - "app/prover-native/**"
+      - "!app/prover-native/**/*.md"
       - "app/android/src/main/kotlin/org/smartsocialcontracts/passportproof/prover/**"
       - "circuits/TOOLCHAIN"
       - ".github/workflows/prover-native.yml"
