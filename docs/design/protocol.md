@@ -110,7 +110,6 @@ The leaf therefore commits to whether the SOD contains DG15 and, if so, to the D
 | Circuit | Public inputs | Registry checks |
 |---|---|---|
 | CSCA→DSC (`reg_dsc_<alg>`) | `csca_root`, `comm_1` | `csca_root` is a current or recent (last 8) trust-anchor root |
-
 | DSC→SOD (`reg_sod_<alg>`) | `comm_1`, `comm_2` | `comm_1` equals the previous proof's |
 | SOD→DGs (`reg_dg_<hash>`) | `comm_2`, `leaf` | `comm_2` equals the previous proof's; `leaf` not already in the tree |
 
