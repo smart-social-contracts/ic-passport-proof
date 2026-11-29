@@ -7,6 +7,7 @@ import zipfile
 
 import pytest
 
+from csca_update import proposal as proposal_module
 from csca_update import snapshot, sources
 from csca_update.certs import Cert
 from csca_update.cli import main
@@ -25,19 +26,30 @@ def no_waiting_between_attempts(monkeypatch):
     monkeypatch.setattr(sources, "RETRY_DELAY_SECONDS", 0)
 
 
-def propose(tmp_path, ws, *, current=None, created_at=CREATED_AT, out="out"):
-    """Run `csca-update propose`; return (exit code, proposal as parsed JSON or None, diff text or None)."""
+def propose_parts(tmp_path, ws, *, current=None, created_at=CREATED_AT, out="out", max_add=None):
+    """Run `csca-update propose`; return (exit code, the proposal files as parsed JSON or None, diff text or None)."""
     if current is None:
         current = tmp_path / "empty.json"
         current.write_text(EMPTY_SNAPSHOT)
     args = ["propose", "--sources", str(ws.sources_file()), "--current", str(current), "--out-dir", str(tmp_path / out)]
     if created_at:
         args += ["--created-at", created_at]
+    if max_add:
+        args += ["--max-add", str(max_add)]
     code = main(args)
-    proposal, diff = tmp_path / out / "proposal.json", tmp_path / out / "diff.md"
-    if not proposal.exists():
+    files = sorted((tmp_path / out).glob("proposal*.json"))
+    if not files:
         return code, None, None
-    return code, json.loads(proposal.read_text()), diff.read_text()
+    return code, [json.loads(f.read_text()) for f in files], (tmp_path / out / "diff.md").read_text()
+
+
+def propose(tmp_path, ws, **options):
+    """Like propose_parts for a run whose proposal fits one file: (exit code, that proposal, diff text)."""
+    code, parts, diff = propose_parts(tmp_path, ws, **options)
+    if parts is None:
+        return code, None, None
+    [proposal] = parts
+    return code, proposal, diff
 
 
 def two_lists(tmp_path):
@@ -86,9 +98,9 @@ def test_the_output_is_sorted_and_identical_on_every_run(tmp_path):
     propose(tmp_path, ws, out="first")
     ws.entries.reverse()  # the order in sources.json does not matter
     propose(tmp_path, ws, out="second")
-    for name in ("proposal.json", "diff.md"):
+    for name in ("proposal-001.json", "diff.md"):
         assert (tmp_path / "first" / name).read_bytes() == (tmp_path / "second" / name).read_bytes()
-    add = json.loads((tmp_path / "first" / "proposal.json").read_text())["add"]
+    add = json.loads((tmp_path / "first" / "proposal-001.json").read_text())["add"]
     keys = [(a["country"], hashlib.sha256(base64.b64decode(a["der_b64"])).hexdigest()) for a in add]
     assert keys == sorted(keys)
 
@@ -192,19 +204,19 @@ def test_after_recording_an_applied_proposal_the_next_one_is_empty(tmp_path):
     propose(tmp_path, ws)
     current = tmp_path / "current.json"
     current.write_text(EMPTY_SNAPSHOT)
-    assert main(["record-applied", str(tmp_path / "out" / "proposal.json"), "--current", str(current)]) == 0
+    assert main(["record-applied", str(tmp_path / "out" / "proposal-001.json"), "--current", str(current)]) == 0
     assert len(snapshot.load(current)) == 4
 
     _, again, diff = propose(tmp_path, ws, current=current, out="again")
     assert again["add"] == [] and again["remove"] == []
-    assert "No change" in diff
+    assert "No change" in diff and "## Proposal files" not in diff
 
 
 def test_recording_the_same_proposal_twice_is_refused(tmp_path, capsys):
     propose(tmp_path, two_lists(tmp_path))
     current = tmp_path / "current.json"
     current.write_text(EMPTY_SNAPSHOT)
-    proposal = str(tmp_path / "out" / "proposal.json")
+    proposal = str(tmp_path / "out" / "proposal-001.json")
     assert main(["record-applied", proposal, "--current", str(current)]) == 0
     assert main(["record-applied", proposal, "--current", str(current)]) == 1
     assert "already in the snapshot" in capsys.readouterr().err
@@ -226,3 +238,102 @@ def test_a_creation_time_that_is_not_utc_rfc_3339_is_rejected(tmp_path, capsys):
     with pytest.raises(SystemExit):
         main(["propose", "--out-dir", str(tmp_path), "--created-at", "2026-11-29"])
     assert "not a UTC time" in capsys.readouterr().err
+
+
+def seven_certificates_in_one_list(tmp_path):
+    ws = Workspace(tmp_path)
+    certs = [csca(country, tag=str(n)) for n, country in enumerate(["FR", "FR", "DE", "ES", "IT", "NL", "SE"])]
+    ws.add_source("A", Publisher("A"), certs)
+    return ws
+
+
+def test_a_large_proposal_is_split_into_parts_that_each_stand_alone(tmp_path):
+    ws = seven_certificates_in_one_list(tmp_path)
+    url = (tmp_path / "lists" / "A").as_uri()
+    gone = [snapshot.Entry.of(Cert(csca("US", tag=f"gone{n}")), url) for n in range(2)]  # the list dropped them
+    current = snapshot_file(tmp_path / "current.json", gone)
+
+    code, parts, diff = propose_parts(tmp_path, ws, current=current, max_add=3)
+
+    assert code == 0 and [len(p["add"]) for p in parts] == [3, 3, 1]
+    assert sorted(f.name for f in (tmp_path / "out").iterdir()) == [
+        "diff.md", "proposal-001.json", "proposal-002.json", "proposal-003.json"]
+    assert all(list(p) == ["format", "created_at", "sources", "add", "remove"] for p in parts)
+    assert all(p["format"] == "ipp-csca-proposal/1" for p in parts)
+    assert all(p["created_at"] == parts[0]["created_at"] and p["sources"] == parts[0]["sources"] for p in parts)
+    assert [len(p["remove"]) for p in parts] == [2, 0, 0]  # the removals are in the first part
+    added = [(a["country"], hashlib.sha256(base64.b64decode(a["der_b64"])).hexdigest())
+             for p in parts for a in p["add"]]
+    assert added == sorted(added) and len(set(added)) == 7  # in order across the parts, none twice
+    whole = propose_parts(tmp_path, ws, current=current, out="whole")[1]
+    assert [a for p in parts for a in p["add"]] == whole[0]["add"]
+    assert "## Proposal files" in diff and "| proposal-003.json | 1 | 0 | SE to SE |" in diff
+
+
+def test_the_default_is_150_certificates_per_part(tmp_path):
+    ws = Workspace(tmp_path)
+    ws.add_source("A", Publisher("A"), [csca("FR", tag=str(n)) for n in range(151)])
+    _, parts, _ = propose_parts(tmp_path, ws)
+    assert [len(p["add"]) for p in parts] == [150, 1]
+
+
+def test_the_parts_are_identical_on_every_run(tmp_path):
+    ws = seven_certificates_in_one_list(tmp_path)
+    propose_parts(tmp_path, ws, out="first", max_add=2)
+    propose_parts(tmp_path, ws, out="second", max_add=2)
+    names = sorted(f.name for f in (tmp_path / "first").iterdir())
+    assert names == sorted(f.name for f in (tmp_path / "second").iterdir()) and len(names) == 5
+    for name in names:
+        assert (tmp_path / "first" / name).read_bytes() == (tmp_path / "second" / name).read_bytes()
+
+
+def test_a_part_that_would_be_too_large_is_refused_and_nothing_is_written(tmp_path, monkeypatch, capsys):
+    ws = seven_certificates_in_one_list(tmp_path)
+    monkeypatch.setattr(proposal_module, "MAX_PART_BYTES", 3000)
+    assert propose_parts(tmp_path, ws, max_add=7)[0] == 1
+    assert "use a smaller --max-add" in capsys.readouterr().err
+    assert not (tmp_path / "out").exists()
+    code, parts, _ = propose_parts(tmp_path, ws, max_add=2)
+    assert code == 0 and len(parts) == 4
+
+
+def test_the_output_folder_must_not_hold_proposal_files_already(tmp_path, capsys):
+    ws = seven_certificates_in_one_list(tmp_path)
+    assert propose_parts(tmp_path, ws, max_add=2)[0] == 0
+    assert propose_parts(tmp_path, ws, max_add=5)[0] == 1  # a fewer-part run would leave proposal-003.json behind
+    assert "use an empty --out-dir" in capsys.readouterr().err
+    assert len(list((tmp_path / "out").glob("proposal-*.json"))) == 4
+
+
+@pytest.mark.parametrize("value", ["0", "-1", "many"])
+def test_max_add_must_be_a_positive_number(tmp_path, value, capsys):
+    with pytest.raises(SystemExit):
+        main(["propose", "--out-dir", str(tmp_path), "--max-add", value])
+    assert "--max-add" in capsys.readouterr().err
+
+
+def test_record_applied_takes_all_the_parts(tmp_path):
+    ws = seven_certificates_in_one_list(tmp_path)
+    propose_parts(tmp_path, ws, max_add=3)
+    current = tmp_path / "current.json"
+    current.write_text(EMPTY_SNAPSHOT)
+    files = [str(tmp_path / "out" / f"proposal-00{n}.json") for n in (1, 2, 3)]
+
+    assert main(["record-applied", *files, "--current", str(current)]) == 0
+    assert len(snapshot.load(current)) == 7
+    _, again, _ = propose(tmp_path, ws, current=current, out="again")
+    assert again["add"] == [] and again["remove"] == []
+
+
+def test_record_applied_changes_nothing_if_one_part_does_not_fit(tmp_path, capsys):
+    ws = seven_certificates_in_one_list(tmp_path)
+    propose_parts(tmp_path, ws, max_add=3)
+    current = tmp_path / "current.json"
+    current.write_text(EMPTY_SNAPSHOT)
+    first, second = (str(tmp_path / "out" / f"proposal-00{n}.json") for n in (1, 2))
+
+    assert main(["record-applied", first, second, first, "--current", str(current)]) == 1
+    err = capsys.readouterr().err
+    assert f"{first}: " in err and "already in the snapshot" in err
+    assert current.read_text() == EMPTY_SNAPSHOT
+    assert main(["record-applied", str(tmp_path / "missing.json"), "--current", str(current)]) == 1
