@@ -1,0 +1,24 @@
+{
+ "synthetic": true,
+ "notice": "SYNTHETIC TEST DOCUMENT. Not a real passport, not a real person, not a real issuing authority.",
+ "profile": "brainpool384",
+ "summary": "CSCA ECDSA brainpoolP256r1 SHA-256, DSC ECDSA brainpoolP384r1 SHA-384, data groups SHA-384, no DG15",
+ "mrz": [
+  "P<UTOSPECIMEN<<SYNTHETIC<NOVEMBER<<<<<<<<<<<",
+  "X0000000N4UTO7506235M3206238<<<<<<<<<<<<<<08"
+ ],
+ "access_key": {
+  "document_number": "X0000000N",
+  "date_of_birth": "750623",
+  "date_of_expiry": "320623"
+ },
+ "issuing_state": "UTO",
+ "files": {
+  "EF.COM": "EF.COM.bin",
+  "EF.SOD": "EF.SOD.bin",
+  "EF.DG1": "EF.DG1.bin",
+  "EF.DG2": "EF.DG2.bin"
+ },
+ "csca_certificate": "csca.der",
+ "active_authentication": null
+}

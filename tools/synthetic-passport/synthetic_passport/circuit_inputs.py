@@ -6,6 +6,7 @@ against them.
 """
 from ipp_crypto import csca, document, merkle, request
 from synthetic_passport import ec
+from synthetic_passport.hashes import digest
 from synthetic_passport.profiles import ISSUING_STATE
 
 # The Barrett parameter that noir-bignum takes as a witness: floor(2^(2 * bits + 6) / modulus)
@@ -14,15 +15,28 @@ _BARRETT_OVERFLOW_BITS = 6
 AA_KEY_SIZE = 256
 
 
-def _algorithm(key_spec):
+def _curve_name(curve):
+    """A curve as the circuit ids spell it: p256, brainpoolp256r1."""
+    return curve.name.replace("-", "").lower()
+
+
+# How a circuit id marks the public exponent that a CSCA circuit computes with. Other exponents have no circuit.
+_CSCA_EXPONENT_MARKS = {65537: "", 3: "_e3"}
+
+
+def _algorithm(key_spec, exponent_mark=""):
+    """A signer's key and padding as the circuit ids spell them: rsa4096, rsa4096_e3_pss, p256."""
     kind, parameter = key_spec
-    return "rsa%d" % parameter if kind == "rsa" else parameter.name.replace("-", "").lower()
+    if kind in ("rsa", "rsa-pss"):
+        return "rsa%d%s%s" % (parameter, exponent_mark, "_pss" if kind == "rsa-pss" else "")
+    return _curve_name(parameter)
 
 
 def registration_circuits(profile):
     """The circuit ids that register a document of this profile, in proof order."""
+    csca = _algorithm(profile.csca_key, _CSCA_EXPONENT_MARKS[profile.csca_exponent])
     return (
-        "reg_dsc_%s_%s" % (_algorithm(profile.csca_key), profile.csca_hash),
+        "reg_dsc_%s_%s" % (csca, profile.csca_hash),
         "reg_sod_%s_%s" % (_algorithm(profile.dsc_key), profile.sod_hash),
         "reg_dg_%s" % profile.sod_hash,
     )
@@ -32,35 +46,50 @@ def _redc_param(modulus, size):
     return ((1 << (16 * size + _BARRETT_OVERFLOW_BITS)) // modulus).to_bytes(size + 1, "big")
 
 
-def _read_integer(data, offset):
-    """The value of the DER INTEGER at `offset` and the offset after it (lengths below 128 only)."""
-    if data[offset] != 0x02 or data[offset + 1] >= 0x80:
-        raise ValueError("not a short DER INTEGER")
-    end = offset + 2 + data[offset + 1]
-    return int.from_bytes(data[offset + 2 : end], "big"), end
+def _read_element(data, offset, tag):
+    """The content of the DER element with `tag` at `offset`, and the offset after it."""
+    if data[offset] != tag:
+        raise ValueError("expected the DER tag %02x" % tag)
+    size, start = data[offset + 1], offset + 2
+    if size >= 0x80:
+        start += size & 0x7F
+        size = int.from_bytes(data[offset + 2 : start], "big")
+    return data[start : start + size], start + size
+
+
+def _lower_s(r, s, curve):
+    """r || s with s in the lower half of the group order: (r, n - s) is as valid as (r, s), and the circuits
+    accept only the lower one."""
+    return r.to_bytes(curve.size, "big") + min(s, curve.n - s).to_bytes(curve.size, "big")
 
 
 def ecdsa_signature(signature_der, curve):
-    """An ECDSA signature as the circuits take it: r || s, with s in the lower half of the group order.
+    """The ECDSA signature of a certificate or SOD as the circuits take it: r || s, with the lower s.
 
-    (r, n - s) is as valid as (r, s). The circuits accept only the lower one, so that the private nullifier,
-    which hashes these bytes, has one value per document.
+    The private nullifier hashes these bytes, so the one accepted form gives it one value per document.
     """
-    r, offset = _read_integer(signature_der, 2)
-    s, _ = _read_integer(signature_der, offset)
-    s = min(s, curve.n - s)
-    return r.to_bytes(curve.size, "big") + s.to_bytes(curve.size, "big")
+    body, _ = _read_element(signature_der, 0, 0x30)
+    r, offset = _read_element(body, 0, 0x02)
+    s, _ = _read_element(body, offset, 0x02)
+    return _lower_s(int.from_bytes(r, "big"), int.from_bytes(s, "big"), curve)
 
 
 def _signature(key, signature):
+    """A certificate's or SOD's signature as the circuit of its signer's key takes it."""
     return ecdsa_signature(signature, key.curve) if isinstance(key, ec.EcKey) else signature
 
 
-def _public_key(prefix, key):
-    """A signer's public key under the parameter names of its circuit; an RSA key without its exponent."""
+def _public_key(prefix, key, hash_name):
+    """A signer's public key under the parameter names of its circuit, with the salt length of a PSS signer.
+
+    An RSA key comes without its exponent: only `reg_sod_*` takes one.
+    """
     if isinstance(key, ec.EcKey):
         return {prefix + "_x": key.x.to_bytes(key.size, "big"), prefix + "_y": key.y.to_bytes(key.size, "big")}
-    return {prefix: key.modulus_bytes(), prefix + "_redc_param": _redc_param(key.n, key.size)}
+    inputs = {prefix: key.modulus_bytes(), prefix + "_redc_param": _redc_param(key.n, key.size)}
+    if key.pss:
+        inputs["pss_salt_len"] = key.pss_salt_size(hash_name)
+    return inputs
 
 
 def csca_leaf(passport):
@@ -82,10 +111,7 @@ def private_nullifier(passport):
 
 
 def reg_dsc(passport, csca_leaves, csca_index, salt_1):
-    """Inputs of `reg_dsc_*`. `csca_leaves` are the registry's leaves, with this CSCA's at `csca_index`.
-
-    An RSA CSCA's public exponent is not an input: the circuits fix it at 65537.
-    """
+    """Inputs of `reg_dsc_*`. `csca_leaves` are the registry's leaves, with this CSCA's at `csca_index`."""
     inputs = {
         "csca_root": csca.csca_root(csca_leaves),
         "csca_index": csca_index,
@@ -97,7 +123,8 @@ def reg_dsc(passport, csca_leaves, csca_index, salt_1):
         "dsc_signature": _signature(passport.csca_key, passport.dsc.signature),
         "salt_1": salt_1,
     }
-    inputs.update(_public_key("csca_pubkey", passport.csca_key))
+    # A circuit computes with one public exponent of an RSA CSCA (its id says which), so the key comes without it.
+    inputs.update(_public_key("csca_pubkey", passport.csca_key, passport.profile.csca_hash))
     return inputs
 
 
@@ -113,7 +140,7 @@ def reg_sod(passport, salt_1, salt_2):
         "signed_attributes": document.pad(passport.signed_attributes, document.SIGNED_ATTRIBUTES_SIZE),
         "e_content": document.pad(passport.e_content, document.ECONTENT_SIZE),
     }
-    inputs.update(_public_key("dsc_pubkey", passport.dsc_key))
+    inputs.update(_public_key("dsc_pubkey", passport.dsc_key, passport.profile.sod_hash))
     if not isinstance(passport.dsc_key, ec.EcKey):
         inputs["exponent"] = passport.dsc_key.e
     return inputs
@@ -176,20 +203,27 @@ def request_noaa(passport, leaf_salt, leaves, leaf_index, scope_id, binding, cur
     return inputs
 
 
-def request_aa_rsa(passport, leaf_salt, leaves, leaf_index, scope_id, binding, current_date, mask, min_age):
-    """Inputs of `request_aa_rsa`: the chip signs the challenge of `binding`."""
+def request_aa_circuit(passport):
+    """The id of the request circuit that checks this document's Active Authentication signature."""
+    key = passport.aa_key
+    return "request_aa_ecdsa_" + _curve_name(key.curve) if isinstance(key, ec.EcKey) else "request_aa_rsa"
+
+
+def request_aa(passport, leaf_salt, leaves, leaf_index, scope_id, binding, current_date, mask, min_age):
+    """Inputs of the document's `request_aa_*` circuit: the chip signs the challenge of `binding`."""
     inputs = _request(passport, leaf_salt, leaves, leaf_index, scope_id, binding, current_date, mask, min_age)
+    inputs["dg15"] = document.pad(passport.files[15], document.DG15_SIZE)
+    inputs["dg15_len"] = len(passport.files[15])
     key = passport.aa_key
     signature = passport.active_authentication(request.aa_challenge(binding))
-    # The circuit computes modulo the modulus shifted up to 2048 bits (circuits/lib/aa).
-    shifted_modulus = key.n << (8 * (AA_KEY_SIZE - key.size))
-    inputs.update(
-        {
-            "dg15": document.pad(passport.files[15], document.DG15_SIZE),
-            "dg15_len": len(passport.files[15]),
-            "aa_signature": signature.rjust(AA_KEY_SIZE, b"\0"),
-            "aa_redc_param": _redc_param(shifted_modulus, AA_KEY_SIZE),
-        }
-    )
+    if isinstance(key, ec.EcKey):
+        r, s = (int.from_bytes(half, "big") for half in (signature[: key.size], signature[key.size :]))
+        inputs["aa_signature"] = _lower_s(r, s, key.curve)
+        inputs["aa_hash_size"] = len(digest(passport.profile.aa.hash_name, b""))
+    else:
+        # The circuit computes modulo the modulus shifted up to 2048 bits (circuits/lib/aa).
+        shifted_modulus = key.n << (8 * (AA_KEY_SIZE - key.size))
+        inputs["aa_signature"] = signature.rjust(AA_KEY_SIZE, b"\0")
+        inputs["aa_redc_param"] = _redc_param(shifted_modulus, AA_KEY_SIZE)
     return inputs
 

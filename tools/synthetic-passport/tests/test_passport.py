@@ -1,4 +1,4 @@
-"""The generated documents, checked with OpenSSL as an independent implementation of X.509, CMS and RSA."""
+"""The generated documents, checked with OpenSSL as an independent implementation of X.509, CMS, RSA and ECDSA."""
 import hashlib
 import json
 import pathlib
@@ -6,8 +6,12 @@ import subprocess
 
 import pytest
 
+from ipp_crypto import document
+from synthetic_passport import der, ec
 from synthetic_passport.__main__ import main
 from synthetic_passport.hashes import digest
+from synthetic_passport.passport import Passport
+from synthetic_passport.profiles import PROFILES
 
 DOCUMENTS = pathlib.Path(__file__).resolve().parents[1] / "documents"
 
@@ -29,16 +33,30 @@ def test_openssl_verifies_the_sod_up_to_the_csca(passport, tmp_path):
     (tmp_path / "csca.der").write_bytes(passport.csca.der)
     (tmp_path / "sod.der").write_bytes(der_content(passport.ef_sod))
     openssl("x509", "-inform", "DER", "-in", str(tmp_path / "csca.der"), "-out", str(tmp_path / "csca.pem"))
-    signed_content = openssl(
-        "cms", "-verify", "-inform", "DER", "-in", str(tmp_path / "sod.der"),
-        "-CAfile", str(tmp_path / "csca.pem"), "-purpose", "any", "-binary",
-    )  # fmt: skip
+    verify_sod = ["cms", "-verify", "-inform", "DER", "-in", str(tmp_path / "sod.der"), "-binary"]
+    profile = passport.profile
+    if "ec-explicit" not in (profile.csca_key[0], profile.dsc_key[0]):
+        signed_content = openssl(*verify_sod, "-CAfile", str(tmp_path / "csca.pem"), "-purpose", "any")
+    else:
+        # OpenSSL refuses a chain with a key that spells its curve out ("explicit ECC parameters"), as real
+        # passport certificates do. It still checks both signatures: the document signer's on the SOD, and
+        # the CSCA's on the document signer's certificate.
+        signed_content = openssl(*verify_sod, "-noverify")
+        (tmp_path / "csca_key.pem").write_bytes(openssl("x509", "-in", str(tmp_path / "csca.pem"), "-pubkey", "-noout"))
+        (tmp_path / "tbs").write_bytes(passport.dsc.tbs)
+        (tmp_path / "signature").write_bytes(passport.dsc.signature)
+        verdict = openssl(
+            "dgst", "-" + profile.csca_hash, "-verify", str(tmp_path / "csca_key.pem"),
+            "-signature", str(tmp_path / "signature"), str(tmp_path / "tbs"),
+        )  # fmt: skip
+        assert verdict.strip() == b"Verified OK"
     assert signed_content == passport.e_content
 
 
 def test_security_object_lists_the_hash_of_every_file(passport):
     for number, content in passport.files.items():
-        entry = bytes([0x30, 0x25, 0x02, 0x01, number, 0x04, 0x20]) + hashlib.sha256(content).digest()
+        file_hash = digest(passport.profile.sod_hash, content)
+        entry = bytes([0x30, len(file_hash) + 5, 0x02, 0x01, number, 0x04, len(file_hash)]) + file_hash
         assert passport.e_content.count(entry) == 1
     assert (15 in passport.files) == (passport.aa_key is not None)
 
@@ -49,8 +67,8 @@ def test_signed_attributes_carry_the_hash_of_the_security_object(passport):
 
 
 def test_everything_fits_the_circuits(passport):
-    assert len(passport.dsc.tbs) <= 700
-    assert len(passport.e_content) <= 700
+    assert len(passport.dsc.tbs) <= document.TBS_CERTIFICATE_SIZE
+    assert len(passport.e_content) <= document.ECONTENT_SIZE
     assert len(passport.signed_attributes) <= 256
     assert len(passport.files[1]) == 93
     assert len(passport.files.get(15, b"")) <= 640
@@ -58,7 +76,7 @@ def test_everything_fits_the_circuits(passport):
 
 def test_ef_com_lists_the_data_groups(passport):
     tags = der_content(passport.ef_com)[-len(passport.files) :]
-    assert tags == bytes({1: 0x61, 2: 0x75, 15: 0x6F}[number] for number in sorted(passport.files))
+    assert tags == bytes({1: 0x61, 2: 0x75, 14: 0x6E, 15: 0x6F}[number] for number in sorted(passport.files))
 
 
 def test_dg15_is_the_active_authentication_key(rsa_aa, tmp_path):
@@ -79,6 +97,32 @@ def test_active_authentication_answer_is_iso_9796_2(rsa_aa, tmp_path):
     # 6A || M1 (106 bytes) || SHA-1(M1 || challenge) || BC
     assert len(block) == 128 and block[0] == 0x6A and block[-1] == 0xBC
     assert block[107:127] == hashlib.sha1(block[1:107] + challenge).digest()
+
+
+@pytest.mark.parametrize("profile", ["ecdsa_aa", "brainpool_aa"])
+def test_ecdsa_active_authentication_answer_verifies_under_dg15(profile, tmp_path):
+    passport = Passport(PROFILES[profile])
+    challenge = bytes.fromhex("0102030405060708")
+    answer = passport.active_authentication(challenge)
+    size = passport.aa_key.size
+    assert len(answer) == 2 * size
+    r, s = int.from_bytes(answer[:size], "big"), int.from_bytes(answer[size:], "big")
+    (tmp_path / "aa.der").write_bytes(der_content(passport.files[15]))
+    (tmp_path / "challenge").write_bytes(challenge)
+    (tmp_path / "signature").write_bytes(der.sequence(der.integer(r), der.integer(s)))
+    verdict = openssl(
+        "dgst", "-sha256", "-verify", str(tmp_path / "aa.der"), "-keyform", "DER",
+        "-signature", str(tmp_path / "signature"), str(tmp_path / "challenge"),
+    )  # fmt: skip
+    assert verdict.strip() == b"Verified OK"
+
+
+def test_dg14_names_the_hash_of_an_ecdsa_active_authentication_key(passport):
+    assert (14 in passport.files) == isinstance(passport.aa_key, ec.EcKey)
+    if 14 in passport.files:
+        # ActiveAuthenticationInfo { id-AA, version 1, ecdsa-plain-SHA256 }
+        info = "3017" + "0606678108010105" + "020101" + "060a04007f00070101040103"
+        assert passport.files[14].hex() == "6e1b" + "3119" + info
 
 
 def test_active_authentication_depends_on_the_challenge(rsa_aa):
