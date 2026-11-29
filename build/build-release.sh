@@ -50,7 +50,7 @@ prepare_source() {
   [ -z "$(source_git --no-optional-locks status --porcelain)" ] || fail "the checkout has uncommitted changes; only commits are built"
   [ -z "$(ls -A "$OUT")" ] || fail "$OUT is not empty"
   # Nothing from an earlier run in this directory may reach this one.
-  rm -rf "$SRC" "$WORK/home" "$WORK/native-sources"
+  rm -rf "$SRC" "${WORK:?}/home" "${WORK:?}/native-sources"
   mkdir -p "$SRC" "$WORK/home"
   export HOME="$WORK/home" CARGO_HOME="$WORK/home/.cargo" GRADLE_USER_HOME="$WORK/home/.gradle"
   source_git archive --format=tar HEAD | tar -x -C "$SRC"

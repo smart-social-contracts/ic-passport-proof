@@ -5,4 +5,7 @@ an Android app that proves on the phone, and canisters that verify on chain. Ope
 
 **Status:** planning. Start with [BRIEF.md](BRIEF.md).
 
+Rebuild a release from source and check it against the published APK with one command:
+[docs/REBUILDING.md](docs/REBUILDING.md). How releases are made and signed: [docs/RELEASING.md](docs/RELEASING.md).
+
 Licence: Apache-2.0.
