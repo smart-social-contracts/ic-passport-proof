@@ -23,10 +23,54 @@ interface DocumentStorage {
     fun deleteAll()
 }
 
+/**
+ * The one document version 0.1.0-rc.1 could remember: a single opening with DG1 in it, sealed under a key that asked
+ * for nothing. The list takes it over the first time it is unlocked; where it cannot, the document is deleted.
+ */
+interface FirstVersionDocument {
+    fun exists(): Boolean
+
+    /** Null if it can no longer be opened. */
+    fun read(): DocumentOpening?
+
+    /** Deletes it and the key that sealed it. */
+    fun delete()
+}
+
 /** The user's list of remembered documents. Nothing gets into it unless the user asks ([remember]). */
-class Documents(private val storage: DocumentStorage, private val clock: () -> Long = System::currentTimeMillis, private val random: SecureRandom = SecureRandom()) {
-    /** How many documents are remembered. Needs no authentication: the list's size is not secret from the phone's holder. */
-    val count get() = storage.ids().size
+class Documents(
+    private val storage: DocumentStorage,
+    private val firstVersion: FirstVersionDocument,
+    private val clock: () -> Long = System::currentTimeMillis,
+    private val random: SecureRandom = SecureRandom(),
+) {
+    /**
+     * How many documents are kept, counting records that can no longer be opened and the one a first version of the app
+     * may have left: whatever "delete all" would remove. Needs no authentication.
+     */
+    val count get() = storage.ids().size + if (firstVersion.exists()) 1 else 0
+
+    /**
+     * Moves the document version 0.1.0-rc.1 kept into the list, without a nickname and without the holder's name, and
+     * deletes the old file. Writing to the list needs the screen lock, so this is for the moment the list was unlocked.
+     * If the old file cannot be opened any more there is nothing to move, and it goes as well.
+     */
+    fun moveFirstVersion() {
+        if (!firstVersion.exists()) return
+        firstVersion.read()?.let { remember(it, nickname = "", showName = false) }
+        firstVersion.delete()
+    }
+
+    /**
+     * Deletes the document version 0.1.0-rc.1 kept, for a phone on which the list cannot be used (it has no screen
+     * lock): that file holds DG1 under a key that asks for nothing, and there is nowhere better to move it. True if
+     * there was one.
+     */
+    fun dropFirstVersion(): Boolean {
+        if (!firstVersion.exists()) return false
+        firstVersion.delete()
+        return true
+    }
 
     fun all(): List<RememberedDocument> = storage.ids().mapNotNull { id ->
         storage.read(id)?.let { record ->
@@ -62,7 +106,11 @@ class Documents(private val storage: DocumentStorage, private val clock: () -> L
 
     fun delete(document: RememberedDocument) = storage.delete(document.id)
 
-    fun deleteAll() = storage.deleteAll()
+    /** Deletes everything [count] counts: the records, their key, and what a first version left. */
+    fun deleteAll() {
+        storage.deleteAll()
+        firstVersion.delete()
+    }
 
     private fun save(document: RememberedDocument) = storage.write(document.id, document.encode())
 

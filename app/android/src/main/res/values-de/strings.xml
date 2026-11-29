@@ -267,6 +267,8 @@
     <string name="documents_unlock_text">Bestätigen Sie Ihre Bildschirmsperre, um die auf diesem Smartphone gemerkten Dokumente zu öffnen.</string>
     <string name="documents_locked">Meine Dokumente blieben gesperrt.</string>
     <string name="documents_no_lock">Richten Sie auf diesem Smartphone eine Bildschirmsperre ein, um Meine Dokumente zu nutzen.</string>
+    <string name="documents_first_version_deleted">Das Dokument, das sich eine frühere Version der App gemerkt hatte, wurde gelöscht. Um sich ein Dokument zu merken, braucht die App jetzt eine Bildschirmsperre auf diesem Smartphone.</string>
+    <string name="documents_unreadable">Einige gemerkte Dokumente lassen sich nicht mehr öffnen, weil die Bildschirmsperre dieses Smartphones entfernt oder geändert wurde. Sie können nur noch gelöscht werden.</string>
     <string name="documents_which">Welches Dokument?</string>
     <string name="document_unnamed">Dokument</string>
     <string name="document_number_ends">Nummer endet auf %s</string>

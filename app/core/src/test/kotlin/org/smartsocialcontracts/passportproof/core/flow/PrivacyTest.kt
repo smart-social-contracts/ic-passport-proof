@@ -135,7 +135,7 @@ class PrivacyTest {
     @Test
     fun everyRequestUsesTheRegistrysLatestRootNotAnEarlierOne() {
         val registry = FakeRegistry()
-        val documents = Documents(MemoryDocumentStorage())
+        val documents = Documents(MemoryDocumentStorage(), MemoryFirstVersion())
         val roots = mutableListOf<BigInteger>()
         for (id in 1L..4L) {
             answer(registry, documents, id)
@@ -165,7 +165,7 @@ class PrivacyTest {
         // What is remembered on the phone is what opens the leaf, never a root or the leaves.
         val storage = MemoryDocumentStorage()
         val registry = FakeRegistry()
-        answer(registry, Documents(storage), 1)
+        answer(registry, Documents(storage, MemoryFirstVersion()), 1)
         val remembered = BigInteger(1, storage.records.values.single())
         for (root in registry.leaves + listOf(BigInteger(1, registry.documentTree().root))) {
             assertTrue("the remembered document does not contain the root or a leaf", !remembered.toString(16).contains(root.toString(16).padStart(8, '0')))

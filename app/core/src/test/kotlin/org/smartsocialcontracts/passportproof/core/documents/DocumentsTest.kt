@@ -11,6 +11,7 @@ import org.smartsocialcontracts.passportproof.core.chip.ReplayChipReader
 import org.smartsocialcontracts.passportproof.core.chip.ToolPassport
 import org.smartsocialcontracts.passportproof.core.flow.DocumentOpening
 import org.smartsocialcontracts.passportproof.core.flow.MemoryDocumentStorage
+import org.smartsocialcontracts.passportproof.core.flow.MemoryFirstVersion
 import org.smartsocialcontracts.passportproof.core.flow.asKeptByTheFirstVersion
 import org.smartsocialcontracts.passportproof.core.ic.toHex
 
@@ -21,7 +22,8 @@ class DocumentsTest {
     private val second = read(ToolPassport.noAa())
     private val storage = MemoryDocumentStorage()
     private var now = 1_000L
-    private val documents = Documents(storage, clock = { now++ })
+    private val firstVersion = MemoryFirstVersion()
+    private val documents = Documents(storage, firstVersion, clock = { now++ })
 
     @Test
     fun severalDocumentsAreKeptAndEachIsFoundByItsChip() {
@@ -31,7 +33,7 @@ class DocumentsTest {
         assertEquals(2, documents.count)
 
         // A new list over the same storage reads them back, in the order they were remembered.
-        val again = Documents(storage).all()
+        val again = Documents(storage, MemoryFirstVersion()).all()
         assertEquals(listOf("Mine", "Second passport"), again.map { it.nickname })
         assertEquals(listOf(a.id, b.id), again.map { it.id })
         assertEquals(a.salt, again[0].salt)
@@ -116,16 +118,79 @@ class DocumentsTest {
     }
 
     @Test
-    fun theSingleOpeningOfTheFirstVersionMovesIntoTheList() {
+    fun theSingleOpeningOfTheFirstVersionMovesIntoTheListWhenItIsUnlocked() {
         // What version 0.1.0-rc.1 kept: one encoded opening, with DG1 in it.
         val old = DocumentOpening.from(first)
-        val kept = old.asKeptByTheFirstVersion()
+        firstVersion.kept = old.asKeptByTheFirstVersion()
+        assertEquals("it counts as a kept document before it is moved", 1, documents.count)
 
-        val moved = documents.remember(DocumentOpening.decode(kept), nickname = "", showName = false)
+        documents.moveFirstVersion()
+        assertNull("the old file is gone", firstVersion.kept)
+        assertEquals(1, documents.count)
+        val moved = documents.all().single()
         assertEquals("the document is still registered under the same leaf", old.leaf, documents.find(first)!!.opening(first).leaf)
         assertEquals("UTO", moved.country)
+        assertEquals("", moved.nickname)
         assertNull("the name in the old opening's DG1 is not carried over", moved.name)
         assertTrue(!String(storage.records.values.single(), Charsets.ISO_8859_1).contains("SPECIMEN"))
+
+        documents.moveFirstVersion()
+        assertEquals("moving again moves nothing", 1, documents.all().size)
+    }
+
+    @Test
+    fun aFirstVersionFileThatCannotBeOpenedIsDeletedNotMoved() {
+        firstVersion.kept = byteArrayOf(9, 9, 9)
+        documents.moveFirstVersion()
+        assertNull(firstVersion.kept)
+        assertEquals(0, documents.count)
+    }
+
+    @Test
+    fun whenTheListCannotBeWrittenTheFirstVersionFileStays() {
+        // The key of the list refuses (the screen lock was not confirmed in time): nothing may be lost.
+        val refusing = object : DocumentStorage by storage {
+            override fun write(id: String, record: ByteArray): Unit = throw IllegalStateException("locked")
+        }
+        val kept = DocumentOpening.from(first).asKeptByTheFirstVersion()
+        firstVersion.kept = kept
+        assertThrows(IllegalStateException::class.java) { Documents(refusing, firstVersion).moveFirstVersion() }
+        assertTrue(kept.contentEquals(firstVersion.kept))
+    }
+
+    @Test
+    fun onAPhoneWithoutAScreenLockTheFirstVersionFileIsDeleted() {
+        // It holds DG1 under a key that asks for nothing, and the list, which needs a screen lock, cannot take it.
+        firstVersion.kept = DocumentOpening.from(first).asKeptByTheFirstVersion()
+        assertTrue(documents.dropFirstVersion())
+        assertNull(firstVersion.kept)
+        assertEquals(0, documents.count)
+        assertTrue("nothing to drop the second time", !documents.dropFirstVersion())
+        assertTrue("it was not moved into the list either", storage.records.isEmpty())
+    }
+
+    @Test
+    fun deleteAllRemovesWhatCanNoLongerBeOpenedAndWhatTheFirstVersionLeft() {
+        documents.remember(DocumentOpening.from(first), "Mine", showName = false)
+        // A record whose key is gone (the screen lock was removed) cannot be listed, but it is still there to delete.
+        storage.records["0000000009999-unreadable"] = byteArrayOf(9, 9, 9)
+        firstVersion.kept = DocumentOpening.from(second).asKeptByTheFirstVersion()
+        assertEquals("one document can be listed", 1, documents.all().size)
+        assertEquals("three things are kept", 3, documents.count)
+
+        documents.deleteAll()
+        assertEquals(0, documents.count)
+        assertTrue(storage.records.isEmpty())
+        assertNull(firstVersion.kept)
+    }
+
+    @Test
+    fun theSameDocumentRememberedTwiceLeavesTwoRecordsThatDoNotLookAlike() {
+        // The hash that recognises the chip is salted with the record's own salt.
+        val a = documents.remember(DocumentOpening.from(first), "One", showName = false)
+        val b = documents.remember(DocumentOpening.from(first), "Two", showName = false)
+        assertTrue(a.isFor(first) && b.isFor(first))
+        assertTrue(!a.fingerprint.contentEquals(b.fingerprint))
     }
 
     @Test

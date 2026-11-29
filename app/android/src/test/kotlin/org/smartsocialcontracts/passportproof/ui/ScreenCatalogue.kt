@@ -56,6 +56,7 @@ class ScreenCatalogue(private val context: Context) {
     private val homeActions = HomeActions({}, {}, {}, {}, {})
     private val mrzActions = MrzActions({}, {}, {}, {}, {}, {})
     private val scanActions = ScanActions({}, {}, {}, {}, {})
+    private val documentActions = DocumentActions({ _, _ -> }, {}, {}, {}, {})
     private val antenna = AntennaSpot.of(deviceWidthMm = 71, deviceHeightMm = 152, antennaXMm = 36, antennaYMm = 40)
 
     private val history = listOf(
@@ -156,8 +157,9 @@ class ScreenCatalogue(private val context: Context) {
         },
         Shot("history") { historyScreen(ui, words, on = true, entries = history, actions = HistoryActions({}, {}, {}, {})) },
         Shot("history-off") { historyScreen(ui, words, on = false, entries = emptyList(), actions = HistoryActions({}, {}, {}, {})) },
-        Shot("documents") { documentsScreen(ui, words, listOf(mine, second, unnamed), usable = true, actions = DocumentActions({ _, _ -> }, {}, {}, {}, {})) },
-        Shot("documents-none-no-screen-lock") { documentsScreen(ui, words, emptyList(), usable = false, actions = DocumentActions({ _, _ -> }, {}, {}, {}, {})) },
+        Shot("documents") { documentsScreen(ui, words, listOf(mine, second, unnamed), usable = true, kept = 3, actions = documentActions) },
+        Shot("documents-none-no-screen-lock") { documentsScreen(ui, words, emptyList(), usable = false, kept = 0, actions = documentActions) },
+        Shot("documents-unreadable-no-screen-lock") { documentsScreen(ui, words, emptyList(), usable = false, kept = 2, actions = documentActions) },
         Shot("documents-choose") { documentPickerScreen(ui, words, listOf(mine, second), {}, {}) },
         Shot("documents-rename") { renameScreen(ui, mine, {}, {}) },
         Shot("licences") {

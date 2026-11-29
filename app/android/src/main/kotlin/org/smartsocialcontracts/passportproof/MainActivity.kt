@@ -111,8 +111,7 @@ class MainActivity : Activity() {
     private var scanning = false
     private val settings by lazy { Settings(this) }
     private val history by lazy { HistoryStore(this) }
-    private val documents by lazy { Documents(DocumentFiles(this)) }
-    private val firstVersion by lazy { FirstVersionOpening(this) }
+    private val documents by lazy { Documents(DocumentFiles(this), FirstVersionOpening(this)) }
     private val auth by lazy { DeviceAuth(this) }
 
     /** The remembered documents while they are open: from the user's confirming the screen lock until the home screen. */
@@ -216,7 +215,11 @@ class MainActivity : Activity() {
             history = ::showHistory,
             about = { showLicences() },
         )
-        val view = homeScreen(ui, typed, problem, remark, rememberedCount(), settings.historyOn, version(), actions)
+        // A phone without a screen lock cannot have the list, so what a first version of the app left cannot move into
+        // it. That file holds DG1 under a key that asks for nothing: it is deleted, and the user is told.
+        val deleted = !auth.available && documents.dropFirstVersion()
+        val said = remark ?: getString(R.string.documents_first_version_deleted).takeIf { deleted }
+        val view = homeScreen(ui, typed, problem, said, documents.count, settings.historyOn, version(), actions)
         show(view)
         problem?.let { view.announceForAccessibility(it.text) }
     }
@@ -258,9 +261,6 @@ class MainActivity : Activity() {
 
     // My documents: the documents the user chose to remember, behind the phone's screen lock.
 
-    /** How many documents are remembered, counting the one a first version of the app may have left. Needs no unlocking. */
-    private fun rememberedCount() = documents.count + if (firstVersion.exists()) 1 else 0
-
     /**
      * Asks for the screen lock and opens the remembered documents. The first time after an update from the first
      * version, the one document that version kept moves into the list.
@@ -269,10 +269,7 @@ class MainActivity : Activity() {
         auth.ask(getString(R.string.documents_unlock), getString(R.string.documents_unlock_text)) { confirmed ->
             if (!confirmed) return@ask onLocked()
             try {
-                if (firstVersion.exists()) {
-                    firstVersion.read()?.let { documents.remember(it, nickname = "", showName = false) }
-                    firstVersion.delete()
-                }
+                documents.moveFirstVersion()
                 unlocked = documents.all()
                 onOpen()
             } catch (e: GeneralSecurityException) {
@@ -300,13 +297,12 @@ class MainActivity : Activity() {
             },
             deleteAll = {
                 documents.deleteAll()
-                firstVersion.delete()
                 unlocked = emptyList()
                 showDocuments()
             },
             back = ::showHome,
         )
-        show(documentsScreen(ui, words, unlocked.orEmpty(), auth.available, actions), back = ::showHome)
+        show(documentsScreen(ui, words, unlocked.orEmpty(), auth.available, kept = documents.count, actions = actions), back = ::showHome)
     }
 
     /**
@@ -367,7 +363,7 @@ class MainActivity : Activity() {
             },
             camera = { withCamera({ showZoneCamera(info) }) { showMrz(info, problem = getString(R.string.camera_zone_denied)) } },
             otherWay = { showMrz(info, !zoneMode) },
-            choose = if (chosen == null && rememberedCount() > 0 && auth.available) { { chooseDocument(info) } } else null,
+            choose = if (chosen == null && documents.count > 0 && auth.available) { { chooseDocument(info) } } else null,
             cancel = ::showHome,
             back = { showConsent(info) },
         )
@@ -541,7 +537,7 @@ class MainActivity : Activity() {
 
     /** Opens My documents first if this request needs them: to find the document that was read, or to add it. */
     private fun start(info: RequestInfo, chip: ChipData, remember: Remember?) {
-        val needed = unlocked == null && auth.available && (remember != null || rememberedCount() > 0)
+        val needed = unlocked == null && auth.available && (remember != null || documents.count > 0)
         if (!needed) return begin(info, chip, remember)
         unlockDocuments(onOpen = { begin(info, chip, remember) }, onLocked = { showProve(info, chip, locked = true) })
     }

@@ -275,6 +275,8 @@
     <string name="documents_unlock_text">Confirm your screen lock to open the documents remembered on this phone.</string>
     <string name="documents_locked">My documents stayed locked.</string>
     <string name="documents_no_lock">Set a screen lock on this phone to use My documents.</string>
+    <string name="documents_first_version_deleted">The document an earlier version of the app remembered was deleted. Remembering a document now needs a screen lock on this phone.</string>
+    <string name="documents_unreadable">Some remembered documents can no longer be opened, because the screen lock of this phone was removed or changed. They can only be deleted.</string>
     <string name="documents_which">Which document?</string>
     <string name="document_unnamed">Document</string>
     <string name="document_number_ends">Number ending in %s</string>

@@ -4,6 +4,7 @@ import android.content.Context
 import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.UserNotAuthenticatedException
 import org.smartsocialcontracts.passportproof.core.documents.DocumentStorage
+import org.smartsocialcontracts.passportproof.core.documents.FirstVersionDocument
 import org.smartsocialcontracts.passportproof.core.flow.DocumentOpening
 import java.io.File
 import java.security.GeneralSecurityException
@@ -12,11 +13,12 @@ import java.security.GeneralSecurityException
  * The remembered documents on the phone (R1): one file per document in a folder the system does not back up, each
  * sealed with a Keystore key that works only shortly after the user proved who they are to the phone. Reading and
  * writing therefore throw [UserNotAuthenticatedException] until the app has asked ([DeviceAuth]); counting and
- * deleting never need it. If the phone's screen lock was removed the key is gone for good, and the files with it.
+ * deleting never need it. If the phone's screen lock was removed the key is dead for good, and what it sealed with it:
+ * those files can only be deleted.
  */
 class DocumentFiles(context: Context) : DocumentStorage {
     private val folder = File(context.filesDir, "documents")
-    private val key = KeystoreKey("ipp-documents-v1", unlockedForSeconds = UNLOCKED_SECONDS)
+    private val key = KeystoreKey("ipp-documents-v1", behindScreenLock = true)
 
     override fun ids(): List<String> = folder.list().orEmpty().sorted()
 
@@ -35,8 +37,15 @@ class DocumentFiles(context: Context) : DocumentStorage {
     }
 
     override fun write(id: String, record: ByteArray) {
+        val sealed = try {
+            key.seal(record)
+        } catch (e: KeyPermanentlyInvalidatedException) {
+            // The screen lock was removed and set again: the old key is dead, and so is what it sealed. Start over.
+            deleteAll()
+            key.seal(record)
+        }
         folder.mkdirs()
-        File(folder, id).writeBytes(key.seal(record))
+        File(folder, id).writeBytes(sealed)
     }
 
     override fun delete(id: String) {
@@ -47,25 +56,20 @@ class DocumentFiles(context: Context) : DocumentStorage {
         folder.deleteRecursively()
         key.delete()
     }
-
-    private companion object {
-        /** Long enough to open the list and write to it right after the user was asked, and no longer. */
-        const val UNLOCKED_SECONDS = 30
-    }
 }
 
 /**
- * The one document that version 0.1.0-rc.1 could remember: a single sealed opening, with DG1 in it, under a key that
- * asked for nothing. It is read once, to move the document into the list, and then deleted with its key.
+ * The one document that version 0.1.0-rc.1 could remember, as it is on the phone: a single sealed opening, with DG1 in
+ * it, under a key that asked for nothing. It is read once, to move the document into the list, and then deleted with
+ * its key.
  */
-class FirstVersionOpening(context: Context) {
+class FirstVersionOpening(context: Context) : FirstVersionDocument {
     private val file = File(context.filesDir, "opening.v1")
     private val key = KeystoreKey("ipp-opening-v1")
 
-    fun exists() = file.isFile
+    override fun exists() = file.isFile
 
-    /** Null if it cannot be opened any more: then there is nothing to move. */
-    fun read(): DocumentOpening? = try {
+    override fun read(): DocumentOpening? = try {
         DocumentOpening.decode(key.open(file.readBytes()))
     } catch (e: GeneralSecurityException) {
         null
@@ -73,7 +77,7 @@ class FirstVersionOpening(context: Context) {
         null
     }
 
-    fun delete() {
+    override fun delete() {
         file.delete()
         key.delete()
     }

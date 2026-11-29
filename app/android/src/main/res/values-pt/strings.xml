@@ -267,6 +267,8 @@
     <string name="documents_unlock_text">Confirme o seu bloqueio de tela para abrir os documentos guardados neste telefone.</string>
     <string name="documents_locked">Meus documentos continuaram bloqueados.</string>
     <string name="documents_no_lock">Defina um bloqueio de tela neste telefone para usar Meus documentos.</string>
+    <string name="documents_first_version_deleted">O documento guardado por uma versão anterior do app foi excluído. Guardar um documento agora exige um bloqueio de tela neste telefone.</string>
+    <string name="documents_unreadable">Alguns documentos guardados não podem mais ser abertos, porque o bloqueio de tela deste telefone foi removido ou alterado. Só é possível excluí-los.</string>
     <string name="documents_which">Qual documento?</string>
     <string name="document_unnamed">Documento</string>
     <string name="document_number_ends">Número terminado em %s</string>

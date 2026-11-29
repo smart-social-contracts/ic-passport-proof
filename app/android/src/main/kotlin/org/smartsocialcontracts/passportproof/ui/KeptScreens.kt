@@ -60,12 +60,15 @@ class DocumentActions(
 /**
  * The remembered documents, shown only after the user confirmed the screen lock. Each shows its nickname, the issuing
  * country, the expiry date and the end of the number, and the holder's name only where the user turned that on.
- * [usable] is false on a phone without a screen lock.
+ * [usable] is false on a phone without a screen lock. [kept] counts everything that is stored, which can be more than
+ * can be shown: a record whose key went with a removed screen lock cannot be opened any more, but it can be deleted,
+ * so "Delete all" is offered whenever anything is kept.
  */
-fun documentsScreen(ui: Ui, words: Words, documents: List<RememberedDocument>, usable: Boolean, actions: DocumentActions): View {
+fun documentsScreen(ui: Ui, words: Words, documents: List<RememberedDocument>, usable: Boolean, kept: Int, actions: DocumentActions): View {
     val content = mutableListOf<View>(ui.title(ui.text(R.string.home_documents)), ui.lead(ui.text(R.string.documents_lead)))
     if (!usable) content.add(ui.alert(ui.text(R.string.documents_no_lock)))
-    if (documents.isEmpty()) content.add(ui.note(ui.text(R.string.documents_empty)))
+    if (kept > documents.size) content.add(ui.alert(ui.text(R.string.documents_unreadable)))
+    if (kept == 0) content.add(ui.note(ui.text(R.string.documents_empty)))
     documents.forEach { document ->
         val name = nameOf(ui, document)
         val line = listOfNotNull(
@@ -79,7 +82,7 @@ fun documentsScreen(ui: Ui, words: Words, documents: List<RememberedDocument>, u
         )
         content.add(ui.card(summary(ui, words, document), *line.toTypedArray()))
     }
-    val buttons = if (documents.isEmpty()) emptyList() else listOf(ui.secondaryButton(ui.text(R.string.delete_all), actions.deleteAll))
+    val buttons = if (kept == 0) emptyList() else listOf(ui.secondaryButton(ui.text(R.string.delete_all), actions.deleteAll))
     return ui.screen(ui.text(R.string.home_documents), actions.back, content, buttons)
 }
 

@@ -3,6 +3,7 @@ package org.smartsocialcontracts.passportproof.core.flow
 import org.smartsocialcontracts.passportproof.core.chip.ChipData
 import org.smartsocialcontracts.passportproof.core.crypto.MerkleTree
 import org.smartsocialcontracts.passportproof.core.documents.DocumentStorage
+import org.smartsocialcontracts.passportproof.core.documents.FirstVersionDocument
 import org.smartsocialcontracts.passportproof.core.crypto.PublicInputs
 import org.smartsocialcontracts.passportproof.core.ic.Candid
 import org.smartsocialcontracts.passportproof.core.ic.CandidValue
@@ -120,6 +121,19 @@ class MemoryDocumentStorage : DocumentStorage {
     override fun write(id: String, record: ByteArray) { records[id] = record }
     override fun delete(id: String) { records.remove(id) }
     override fun deleteAll() = records.clear()
+}
+
+/** What version 0.1.0-rc.1 left on the phone, if anything: [kept] is the sealed file's content, as that version wrote it. */
+class MemoryFirstVersion(var kept: ByteArray? = null) : FirstVersionDocument {
+    override fun exists() = kept != null
+
+    override fun read(): DocumentOpening? = try {
+        DocumentOpening.decode(kept!!)
+    } catch (e: IllegalArgumentException) {
+        null
+    }
+
+    override fun delete() { kept = null }
 }
 
 /**

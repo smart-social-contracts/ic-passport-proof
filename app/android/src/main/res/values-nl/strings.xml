@@ -267,6 +267,8 @@
     <string name="documents_unlock_text">Bevestig je schermvergrendeling om de documenten te openen die op deze telefoon zijn onthouden.</string>
     <string name="documents_locked">Mijn documenten bleef vergrendeld.</string>
     <string name="documents_no_lock">Stel een schermvergrendeling in op deze telefoon om Mijn documenten te gebruiken.</string>
+    <string name="documents_first_version_deleted">Het document dat een eerdere versie van de app had onthouden, is verwijderd. Om een document te onthouden is nu een schermvergrendeling op deze telefoon nodig.</string>
+    <string name="documents_unreadable">Sommige onthouden documenten kunnen niet meer worden geopend, omdat de schermvergrendeling van deze telefoon is verwijderd of gewijzigd. Je kunt ze alleen nog verwijderen.</string>
     <string name="documents_which">Welk document?</string>
     <string name="document_unnamed">Document</string>
     <string name="document_number_ends">Nummer eindigend op %s</string>

@@ -1,15 +1,19 @@
 package org.smartsocialcontracts.passportproof.ui
 
 import android.view.View
+import android.view.ViewGroup
+import android.widget.Button
 import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
 import com.android.resources.Density
 import com.android.resources.NightMode
 import com.android.resources.ScreenOrientation
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.smartsocialcontracts.passportproof.R
 
 /**
  * Draws every screen of the app on the JVM, in light and dark, with text twice as large and in German, and checks each
@@ -70,6 +74,29 @@ class ScreensTest {
     @Test
     fun theScreensOfTheReadmeAsAPhoneShowsThem() =
         draw("readme", PHONE, wholeLength = false, only = setOf("home", "consent", "chip-waiting-antenna-known", "proving-new-document", "done"))
+
+    /**
+     * What is kept can be more than can be shown: records whose key went with a removed screen lock. "Delete all" must
+     * be there for them too, or they could never be removed.
+     */
+    @Test
+    fun deleteAllIsOfferedWheneverAnythingIsKeptEvenIfNothingCanBeShown() {
+        val ui = Ui(paparazzi.context)
+        var deleted = false
+        val actions = DocumentActions({ _, _ -> }, {}, {}, deleteAll = { deleted = true }, back = {})
+        fun deleteAll(kept: Int) = buttons(documentsScreen(ui, Words(paparazzi.context), emptyList(), usable = false, kept = kept, actions = actions))
+            .singleOrNull { it.text == ui.text(R.string.delete_all) }
+
+        assertNull("nothing is kept, nothing to delete", deleteAll(kept = 0))
+        deleteAll(kept = 1)!!.performClick()
+        assertTrue(deleted)
+    }
+
+    private fun buttons(view: View): List<Button> = when (view) {
+        is Button -> listOf(view)
+        is ViewGroup -> (0 until view.childCount).flatMap { buttons(view.getChildAt(it)) }
+        else -> emptyList()
+    }
 
     @Test
     fun theCatalogueNamesEachScreenOnce() {

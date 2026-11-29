@@ -37,7 +37,7 @@ class DocumentFacts(val country: String, val expiry: String, val numberTail: Str
  * A document the user chose to remember (R1, as the maintainer decided on 29 Nov 2026). It holds what skips registering
  * the document again (the leaf salt and the private nullifier) and what the list shows: a nickname the user chose, the
  * issuing country, the expiry date and the last three characters of the document number. The holder's name is kept only
- * while [showName] is on. DG1 itself is not kept: the chip is recognised by [fingerprint], a hash of its files.
+ * while [showName] is on. DG1 itself is not kept: the chip is recognised by [fingerprint], a salted hash of its files.
  */
 class RememberedDocument(
     val id: String,
@@ -57,7 +57,7 @@ class RememberedDocument(
     val fingerprint: ByteArray,
 ) {
     /** True if this is the document that was just read. */
-    fun isFor(chip: ChipData): Boolean = fingerprint.contentEquals(fingerprintOf(chip.dg1, chip.dg15))
+    fun isFor(chip: ChipData): Boolean = fingerprint.contentEquals(fingerprintOf(salt, chip.dg1, chip.dg15))
 
     /** The opening of the document's leaf, with the chip's own files in the place of the ones that are not kept. */
     fun opening(chip: ChipData): DocumentOpening {
@@ -92,7 +92,7 @@ class RememberedDocument(
             val facts = DocumentFacts.of(opening.dg1)
             return RememberedDocument(
                 id, nickname, facts.country, facts.expiry, facts.numberTail, showName, facts.name.takeIf { showName }, photo = null,
-                opening.salt, opening.privateNullifier, fingerprintOf(opening.dg1, opening.dg15),
+                opening.salt, opening.privateNullifier, fingerprintOf(opening.salt, opening.dg1, opening.dg15),
             )
         }
 
@@ -117,9 +117,14 @@ class RememberedDocument(
             throw IllegalArgumentException("Truncated document", e)
         }
 
-        /** SHA-256 over DG1 and DG15, each with its length in front: recognises a chip without keeping what it says. */
-        private fun fingerprintOf(dg1: ByteArray, dg15: ByteArray?): ByteArray {
+        /**
+         * SHA-256 over the record's salt, then DG1 and DG15, each with its length in front: recognises a chip without
+         * keeping what it says. The salt is random and secret, so the hash cannot be tested against guessed passport
+         * data, and two records of one document do not show that they are the same.
+         */
+        private fun fingerprintOf(salt: BigInteger, dg1: ByteArray, dg15: ByteArray?): ByteArray {
             val digest = MessageDigest.getInstance("SHA-256")
+            digest.update(fixed(salt))
             for (file in listOf(dg1, dg15 ?: ByteArray(0))) {
                 digest.update(ByteBuffer.allocate(4).putInt(file.size).array())
                 digest.update(file)

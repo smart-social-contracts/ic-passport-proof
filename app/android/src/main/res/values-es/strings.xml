@@ -267,6 +267,8 @@
     <string name="documents_unlock_text">Confirma tu bloqueo de pantalla para abrir los documentos recordados en este teléfono.</string>
     <string name="documents_locked">Mis documentos siguieron bloqueados.</string>
     <string name="documents_no_lock">Configura un bloqueo de pantalla en este teléfono para usar Mis documentos.</string>
+    <string name="documents_first_version_deleted">Se eliminó el documento que recordaba una versión anterior de la app. Recordar un documento ahora requiere un bloqueo de pantalla en este teléfono.</string>
+    <string name="documents_unreadable">Algunos documentos recordados ya no se pueden abrir, porque se quitó o se cambió el bloqueo de pantalla de este teléfono. Solo se pueden eliminar.</string>
     <string name="documents_which">¿Qué documento?</string>
     <string name="document_unnamed">Documento</string>
     <string name="document_number_ends">Número que termina en %s</string>
