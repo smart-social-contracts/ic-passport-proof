@@ -3,11 +3,11 @@
 
     circuits/scripts/generate-circuits        (then `nargo fmt --check` in circuits/)
 
-A variant is one line of REG_DSC, REG_SOD, REG_DG or REQUEST_AA_ECDSA below: add the line, run this script and
-commit bin/<circuit_id>/. The files it writes say so in their first line; request_noaa and request_aa_rsa are
-written by hand. The combinations follow upstream's src/ts/scripts/circuit-builder.ts (zkpassport/circuits, the
-commit of circuits/vendor/zkpassport): RSA of 1024 to 4096 bits with PKCS#1 v1.5 or PSS, ECDSA on the NIST and
-brainpool r1 curves, SHA-1, SHA-256, SHA-384 and SHA-512.
+A variant is one line of REG_DSC, REG_SOD or REQUEST_AA_ECDSA below, or a hash in DOCUMENT_HASHES, which makes
+the pairs of REG_DG: add it, run this script and commit bin/<circuit_id>/. The files it writes say so in their
+first line; request_noaa and request_aa_rsa are written by hand. The combinations follow upstream's
+src/ts/scripts/circuit-builder.ts (zkpassport/circuits, the commit of circuits/vendor/zkpassport): RSA of 1024 to
+4096 bits with PKCS#1 v1.5 or PSS, ECDSA on the NIST and brainpool r1 curves, SHA-1, SHA-256, SHA-384 and SHA-512.
 
 To drop a variant, delete its line and its directory: the script refuses to run while a directory it once wrote
 has no line.
@@ -63,8 +63,11 @@ REG_SOD = [
     ("brainpoolp512r1", "sha512"),
 ]
 
-# SOD -> data groups: the hash of the data groups and of the eContent
-REG_DG = ["sha1", "sha256", "sha384", "sha512"]
+# SOD -> data groups: (the hash of the data groups, the hash of the eContent). The first is the LDS Security
+# Object's hashAlgorithm. The second is the SignerInfo's digestAlgorithm, the hash the signed attributes hold. Most
+# documents use one hash for both, and some use another for the data groups: every pair has a circuit.
+DOCUMENT_HASHES = ["sha1", "sha256", "sha384", "sha512"]
+REG_DG = [(data_group, e_content) for data_group in DOCUMENT_HASHES for e_content in DOCUMENT_HASHES]
 
 # Active Authentication with ECDSA: the curve of the chip's key
 REQUEST_AA_ECDSA = ["p256", "brainpoolp256r1"]
@@ -335,16 +338,16 @@ fn main(
 """
 
 DG_SOURCE = """// Registration, step 3 (protocol section 6): the data of comm_2 is consistent, and here is its leaf.
-// Signed attributes and data groups hashed with $hash.
-// Adapted from ZKPassport's data_check_integrity_sa_${hash_name}_dg_$hash_name; see registration::commit_to_leaf.
+// Data groups hashed with $data_group_hash, the eContent (so the signed attributes) with $e_content_hash.
+// Adapted from ZKPassport's data_check_integrity_sa_${e_content_name}_dg_$data_group_name; see registration::commit_to_leaf.
 use data_check_integrity::get_checked_dg1_size;
 use ipp::DG15_MAX_LENGTH;
 use registration::commit_to_leaf;
-use $hash_import;
+$hash_imports
 use utils::types::{DG1Data, EContentData, SignedAttrsData};
 
-// OBJECT IDENTIFIER $oid (id-$hash_name)
-global ${hash_upper}_OID: [u8; $oid_size] = [$oid_bytes];
+// OBJECT IDENTIFIER $oid (id-$data_group_name): the hashAlgorithm the LDS Security Object must name
+global ${data_group_upper}_OID: [u8; $oid_size] = [$oid_bytes];
 
 fn main(
     comm_2: pub Field,
@@ -376,7 +379,7 @@ fn main(
         dg15,
         dg15_len,
         leaf_salt,
-        ${hash_upper}_OID,
+        ${data_group_upper}_OID,
         $hash_dg1,
         $hash_dg15,
         $hash_e_content,
@@ -491,48 +494,60 @@ def signature_circuit(rsa_template, ecdsa_template, key, hash_name):
     return fill(ecdsa_template, **ecdsa_values(key, hash_name)), ["sig_check_common", "sig_check_ecdsa"]
 
 
-def reg_dg(hash_name):
-    title, _, oid, oid_der, hash_import, call = HASHES[hash_name]
+def reg_dg_id(data_group_name, e_content_name):
+    """`reg_dg_<hash>` for a document with one hash, `reg_dg_<data group hash>_sa_<eContent hash>` for one with two."""
+    if data_group_name == e_content_name:
+        return "reg_dg_" + data_group_name
+    return "reg_dg_%s_sa_%s" % (data_group_name, e_content_name)
+
+
+def reg_dg(data_group_name, e_content_name):
+    data_group_title, _, oid, oid_der, data_group_import, data_group_call = HASHES[data_group_name]
+    e_content_title, _, _, _, e_content_import, e_content_call = HASHES[e_content_name]
     oid_bytes = ["0x" + byte for byte in oid_der.split()]
     return fill(
         DG_SOURCE,
-        hash=title,
-        hash_name=hash_name,
-        hash_upper=hash_name.upper(),
-        hash_import=hash_import,
+        data_group_hash=data_group_title,
+        data_group_name=data_group_name,
+        data_group_upper=data_group_name.upper(),
+        e_content_hash=e_content_title,
+        e_content_name=e_content_name,
+        hash_imports="\n".join("use %s;" % path for path in sorted({data_group_import, e_content_import})),
         oid=oid,
         oid_size=len(oid_bytes),
         oid_bytes=", ".join(oid_bytes),
-        hash_dg1=call.format(data="dg1", size="get_checked_dg1_size(dg1)"),
-        hash_dg15=call.format(data="dg15", size="dg15_len"),
-        hash_e_content=call.format(data="e_content", size="e_content_size"),
+        hash_dg1=data_group_call.format(data="dg1", size="get_checked_dg1_size(dg1)"),
+        hash_dg15=data_group_call.format(data="dg15", size="dg15_len"),
+        hash_e_content=e_content_call.format(data="e_content", size="e_content_size"),
     )
 
 
 def circuits():
-    """{circuit_id: (main.nr without the first line, local packages, Nargo.toml line of a git package or None)}."""
+    """{circuit_id: (main.nr without the first line, local packages, Nargo.toml lines of the git packages)}."""
     out = {}
     for key, hash_name in REG_DSC:
         source, packages = signature_circuit(DSC_RSA_SOURCE, DSC_ECDSA_SOURCE, key, hash_name)
-        out["reg_dsc_%s_%s" % (key, hash_name)] = (source, ["registration", "utils"] + packages, None)
+        out["reg_dsc_%s_%s" % (key, hash_name)] = (source, ["registration", "utils"] + packages, [])
     for key, hash_name in REG_SOD:
         source, packages = signature_circuit(SOD_RSA_SOURCE, SOD_ECDSA_SOURCE, key, hash_name)
         packages += ["commitment", "data_check_tbs_pubkey", "utils"]
-        out["reg_sod_%s_%s" % (key, hash_name)] = (source, packages, None)
-    for hash_name in REG_DG:
+        out["reg_sod_%s_%s" % (key, hash_name)] = (source, packages, [])
+    for data_group_name, e_content_name in REG_DG:
         packages = ["data_check_integrity", "ipp", "registration", "utils"]
-        out["reg_dg_" + hash_name] = (reg_dg(hash_name), packages, HASH_PACKAGES[hash_name])
+        git_packages = sorted({HASH_PACKAGES[data_group_name], HASH_PACKAGES[e_content_name]})
+        source = reg_dg(data_group_name, e_content_name)
+        out[reg_dg_id(data_group_name, e_content_name)] = (source, packages, git_packages)
     for curve in REQUEST_AA_ECDSA:
         source = fill(AA_ECDSA_SOURCE, **ecdsa_values(curve, "sha256"))
-        out["request_aa_ecdsa_" + curve] = (source, ["aa", "ipp", "request", "sig_check_ecdsa", "utils"], None)
+        out["request_aa_ecdsa_" + curve] = (source, ["aa", "ipp", "request", "sig_check_ecdsa", "utils"], [])
     return out
 
 
-def write(circuit_id, source, packages, git_package):
+def write(circuit_id, source, packages, git_packages):
     directory = CIRCUITS / "bin" / circuit_id
     (directory / "src").mkdir(parents=True, exist_ok=True)
     dependencies = ['%s = { path = "../../%s" }' % (name, LOCAL_PACKAGES[name]) for name in packages]
-    dependencies = sorted(dependencies + ([git_package] if git_package else []))
+    dependencies = sorted(dependencies + git_packages)
     (directory / "Nargo.toml").write_text(fill(PACKAGE_SOURCE, name=circuit_id, dependencies="\n".join(dependencies)))
     (directory / "src" / "main.nr").write_text(MARK + source)
 

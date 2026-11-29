@@ -84,3 +84,7 @@ def test_registration_circuits_follow_the_profile():
         "reg_dg_sha512",
     )
     assert names["p384"] == ("reg_dsc_p256_sha256", "reg_sod_p384_sha384", "reg_dg_sha384")
+    # a document that hashes its data groups and its signed attributes differently: the data group hash comes first
+    assert names["dg_sha1_sa_sha256"] == ("reg_dsc_p256_sha256", "reg_sod_p256_sha256", "reg_dg_sha1_sa_sha256")
+    assert names["dg_sha256_sa_sha1"] == ("reg_dsc_p256_sha256", "reg_sod_rsa2048_sha1", "reg_dg_sha256_sa_sha1")
+    assert names["dg_sha1_sa_sha512"] == ("reg_dsc_p256_sha256", "reg_sod_p521_sha512", "reg_dg_sha1_sa_sha512")

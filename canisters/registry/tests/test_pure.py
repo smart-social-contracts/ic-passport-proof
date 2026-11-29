@@ -50,6 +50,7 @@ class Protocol(unittest.TestCase):
 
     def test_parse_words(self):
         self.assertEqual(P.named_inputs("reg_dg_sha256", H.words(1, 2)), {"comm_2": 1, "leaf": 2})
+        self.assertEqual(P.named_inputs("reg_dg_sha1_sa_sha256", H.words(1, 2)), {"comm_2": 1, "leaf": 2})
         for bad in (H.words(1), H.words(1, 2, 3), H.words(1)[:-1] + H.words(2), P.u256be(P.R) + H.words(1)):
             with self.assertRaises(ValueError):
                 P.named_inputs("reg_dg_sha256", bad)

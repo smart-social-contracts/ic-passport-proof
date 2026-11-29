@@ -13,7 +13,7 @@ from synthetic_passport.profiles import PROFILES
 def main(arguments):
     if arguments == ["profiles"]:
         for profile in PROFILES.values():
-            print("%-12s %s" % (profile.name, profile.summary))
+            print("%-20s %s" % (profile.name, profile.summary))
     elif len(arguments) == 3 and arguments[0] == "generate" and arguments[1] in PROFILES:
         Passport(PROFILES[arguments[1]]).write(arguments[2])
     elif len(arguments) == 3 and arguments[0] == "aa" and arguments[1] in PROFILES:

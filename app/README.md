@@ -155,7 +155,7 @@ the user to check with the requester before trying again, because a request is a
 `"production"` as a test: the consent screen and the result screen start with a red strip, "Test registry: not a
 real verification", and the result is titled "Proof accepted by a test registry".
 
-**Witness builder.** `NoirWitnessBuilder` builds the inputs of all 36 circuits of `circuits/bin` as the JSON the native prover
+**Witness builder.** `NoirWitnessBuilder` builds the inputs of all 48 circuits of `circuits/bin` as the JSON the native prover
 reads (Noir's ABI input format: an object of the circuit's `main` parameters; integers and fields as decimal strings, byte
 arrays as arrays of numbers, arrays of fields as arrays of strings, `country` as a string; compact, in the parameter order of
 the reference). It is a port of `tools/synthetic-passport/synthetic_passport/circuit_inputs.py`. Which circuits a document
@@ -170,7 +170,7 @@ Two tests hold the builder to the reference. `WitnessFixturesTest` rebuilds the 
 (`rsa_aa`, `ecdsa_noaa`) from the chip files (`tools/synthetic-passport/documents`), the trust anchors of the scenario and the
 fixtures' manifests, and compares them with the reference's own `Prover.toml` files in `circuits/fixtures`, converted to the same
 JSON (the reference writes TOML, not JSON, so the format of the text itself is the app's). `WitnessVectorsTest` does the same
-for **every one of the 18 synthetic profiles**, against `app/core/src/test/vectors/witness`: the `Prover.toml` of each circuit
+for **every one of the 30 synthetic profiles**, against `app/core/src/test/vectors/witness`: the `Prover.toml` of each circuit
 run, written by `app/tools/make-witness-vectors` from the reference (a registry that trusts the profile's CSCA alone, fixed
 salts, two requests). CI runs that script again and fails if the committed files differ. In both, every parameter has the same
 value in the same order, for all three registration proofs and every request proof; for an ECDSA chip key, the answer's other
@@ -188,7 +188,7 @@ synthetic profile and against `circuits/bin`, so a new circuit fails the test un
 |---|---|---|
 | CSCA signed the DSC certificate (`reg_dsc_*`) | the certificate's signature algorithm and hash, and the CSCA's key size, curve and exponent as found in the registry | RSA-3072: PKCS#1 v1.5 or PSS with SHA-256 (exponent 65537), PSS with exponent 3. RSA-4096: PKCS#1 v1.5 with SHA-1 or SHA-256, PSS with SHA-256 (65537); with exponent 3, PKCS#1 v1.5 with SHA-1 and PSS with SHA-256. ECDSA: P-256 with SHA-256, P-384 with SHA-256 or SHA-384, P-521 with SHA-512, brainpoolP256r1 with SHA-256, brainpoolP384r1 with SHA-384, brainpoolP512r1 with SHA-512 |
 | DSC signed the SOD (`reg_sod_*`) | the SignerInfo's signature algorithm and hash, and the DSC key | RSA-2048: PKCS#1 v1.5 with SHA-1 or SHA-256, PSS with SHA-256. RSA-3072 and RSA-4096: PKCS#1 v1.5 or PSS with SHA-256. Any exponent (read from the certificate). ECDSA: P-256 with SHA-256, P-384 with SHA-384, P-521 with SHA-512, brainpoolP256r1 with SHA-256, brainpoolP384r1 with SHA-384, brainpoolP512r1 with SHA-512 |
-| Data groups (`reg_dg_*`) | the hash of the LDS Security Object, which must be the hash of the signed attributes | SHA-1, SHA-256, SHA-384, SHA-512 |
+| Data groups (`reg_dg_*`) | the hash of the LDS Security Object, and the SignerInfo's digest algorithm, the hash of the signed attributes | SHA-1, SHA-256, SHA-384 or SHA-512 for each: all 16 pairs, `reg_dg_<hash>` when the two are the same and `reg_dg_<data groups>_sa_<signed attributes>` when not |
 | Request (`request_*`) | the DG15 key and, for ECDSA, the chip's answer | no DG15, or no chip proof asked: `request_noaa`. RSA key of 1024, 1536 or 2048 bits, exponent 65537 or 3: `request_aa_rsa`. ECDSA key on P-256 or brainpoolP256r1, an answer that verifies under SHA-1 or SHA-256: `request_aa_ecdsa_p256`, `request_aa_ecdsa_brainpoolp256r1` |
 
 A curve may be named in the key or spelled out (most CSCAs and some document signers do): the app compares the field, the
@@ -197,7 +197,7 @@ it is. Limits of the circuits: the DSC certificate (TBS) is at most 1200 bytes, 
 
 Anything else is refused before any work, with a message that names it: SHA-224, RSA-1024 or RSA-1536 certificate keys, a
 brainpoolP224r1, brainpoolP320r1 or P-224 key (or any other curve), a certificate over 1200 bytes, a chip whose answer verifies
-with neither SHA-1 nor SHA-256, data groups and signed attributes hashed differently, a PSS signature with a different MGF1 hash or a
+with neither SHA-1 nor SHA-256, a PSS signature with a different MGF1 hash or a
 salt over 64 bytes, and any combination that no circuit covers (for example ECDSA P-384 with SHA-1). It never uses another circuit
 in its place. The one exception is by design: a chip key that no circuit covers does not stop a request that does not ask for the
 chip's signature; it is answered with `request_noaa` (`chip_auth` `aa_skipped`). A request that does ask for it is refused with

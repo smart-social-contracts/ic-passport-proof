@@ -55,7 +55,7 @@ def test_openssl_verifies_the_sod_up_to_the_csca(passport, tmp_path):
 
 def test_security_object_lists_the_hash_of_every_file(passport):
     for number, content in passport.files.items():
-        file_hash = digest(passport.profile.sod_hash, content)
+        file_hash = digest(passport.profile.data_group_hash, content)
         entry = bytes([0x30, len(file_hash) + 5, 0x02, 0x01, number, 0x04, len(file_hash)]) + file_hash
         assert passport.e_content.count(entry) == 1
     assert (15 in passport.files) == (passport.aa_key is not None)

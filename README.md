@@ -30,7 +30,7 @@ against in [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md).
 
 | Path | What |
 |---|---|
-| [circuits/](circuits/README.md) | Noir circuits (36: registration per algorithm, requests with and without AA), proven with Barretenberg 5.2.1 |
+| [circuits/](circuits/README.md) | Noir circuits (48: registration per algorithm, requests with and without AA), proven with Barretenberg 5.2.1 |
 | [canisters/](canisters/README.md) | The registry (Basilisk, Python) and the verifier (Rust); PocketIC tests; `scripts/deploy-local.sh` |
 | [app/](app/README.md) | The Android app (Kotlin, JMRTD), its IC client, and the on-device prover built from source ([app/prover-native](app/prover-native/README.md)) |
 | [crypto-py/](crypto-py/README.md) | Reference encodings (Poseidon2, trees, leaves, identifiers) shared by the registry and the tests |

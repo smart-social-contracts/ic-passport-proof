@@ -31,6 +31,7 @@ def test_request_layout_is_the_protocol_order():
         ("reg_dsc_rsa4096_sha256", ("csca_root", "comm_1")),
         ("reg_sod_p256_sha256", ("comm_1", "comm_2")),
         ("reg_dg_sha256", ("comm_2", "leaf")),
+        ("reg_dg_sha1_sa_sha256", ("comm_2", "leaf")),
     ],
 )
 def test_registration_layouts(circuit_id, names):

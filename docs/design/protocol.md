@@ -111,7 +111,7 @@ The leaf therefore commits to whether the SOD contains DG15 and, if so, to the D
 |---|---|---|
 | CSCA→DSC (`reg_dsc_<alg>`) | `csca_root`, `comm_1` | `csca_root` is a current or recent (last 8) trust-anchor root |
 | DSC→SOD (`reg_sod_<alg>`) | `comm_1`, `comm_2` | `comm_1` equals the previous proof's |
-| SOD→DGs (`reg_dg_<hash>`) | `comm_2`, `leaf` | `comm_2` equals the previous proof's; `leaf` not already in the tree |
+| SOD→DGs (`reg_dg_<hash>`, `reg_dg_<dg hash>_sa_<eContent hash>`) | `comm_2`, `leaf` | `comm_2` equals the previous proof's; `leaf` not already in the tree |
 
 Each RSA CSCA circuit hard-codes its exponent, because the trust-anchor leaf does not commit to it: 65537, or 3 in the
 `_e3` circuits. The registry and `tools/csca-update` refuse RSA CSCAs with any other exponent (review finding 1,
@@ -130,8 +130,11 @@ from the compiled circuits. That file and `ipp_crypto` are the source of truth f
   tree has depth 24. `country` is the MRZ issuing-state code, mapped from the certificate's `C` by
   `ipp_crypto.countries.issuing_state`. Germany is the one exception: its MRZs say `D<<`, the circuits convert that
   before comparing, and so its leaves say `DEU`.
-- **Circuit ids:** `reg_dsc_<alg>_<hash>`, `reg_sod_<alg>_<hash>`, `reg_dg_<hash>`, `request_noaa`, `request_aa_rsa`,
-  `request_aa_ecdsa_<curve>`.
+- **Circuit ids:** `reg_dsc_<alg>_<hash>`, `reg_sod_<alg>_<hash>`, `reg_dg_<hash>`, `reg_dg_<dg hash>_sa_<eContent hash>`,
+  `request_noaa`, `request_aa_rsa`, `request_aa_ecdsa_<curve>`. `reg_dg_<hash>` is for a SOD that hashes the data groups
+  and, in its SignerInfo, the eContent with one hash. The other twelve pairs of SHA-1, SHA-256, SHA-384 and SHA-512 have
+  `reg_dg_<dg hash>_sa_<eContent hash>` (`sa` for the signed attributes, which hold the eContent's digest). The registry
+  tells them apart by the `reg_dg_` prefix alone, and the verifier holds one key per id.
 
 ## 7. Trust anchors (R16)
 
