@@ -157,7 +157,11 @@ real passport test.
   document, nothing was sent), what the user can do, the app's finding, and "Copy technical details". What is copied is
   shown in full on the screen: `TechnicalDetails` names the algorithms the document uses with their object identifiers,
   the sizes of its keys, and the app's version, **and nothing else**. It never reads DG1 and quotes no names, dates,
-  serial numbers, key values or signatures; `TechnicalDetailsTest` checks that for every synthetic document.
+  serial numbers, key values or signatures; an RSA exponent is named only if it is 3 or 65537, because any other one
+  would point at the key. `TechnicalDetailsTest` checks that for every synthetic document: besides the words of the
+  machine readable zone it fails on any row of nine or more digits or hex digits outside an object identifier, and on
+  the document's own keys, signatures and certificate serial number in decimal or hex. One of its tests plants each of
+  these in the text and expects the check to object, so that the check cannot go blind unnoticed.
 - After a proof the app says "Done. You can go back to <the requester's label> now", what the requester can now see,
   and what level of chip proof the passport gave (`aa_fresh`, `aa_skipped`, `none_unsupported`) in plain words. A
   request carries no return link yet (it needs a change of the registry's API): `doneScreen` takes the action for a "go
@@ -330,25 +334,31 @@ up, sealed with AES-256-GCM keys that live in the Android Keystore (`store/Keyst
   the next time it is read, and it is listed under "My documents" with a nickname the user chose, the issuing country,
   the expiry date and the last three characters of the document number. The holder's name is kept only while the user
   has "Show name" on for that document; turning it off deletes the stored name. What is stored per document is the
-  leaf salt and the private nullifier (what links the phone to the registration), a SHA-256 over DG1 and DG15 by which
-  the chip is recognised, and those few facts; **not DG1**, so the name, the full number and the date of birth are not
-  on the phone unless the name was asked for. Because DG1 is not kept, a name switched on later appears the next time
-  the document is read. There is one file per document; "Delete" removes one, "Delete all" removes the files and the
-  key. The photo is not read (R9): the list shows a plain figure in its place, and `RememberedDocument.photo` is always
-  empty until a later change reads DG2.
+  leaf salt and the private nullifier (what links the phone to the registration), a SHA-256 over that salt, DG1 and DG15
+  by which the chip is recognised, and those few facts; **not DG1**, so the name, the full number and the date of
+  birth are not on the phone unless the name was asked for. Because DG1 is not kept, a name switched on later appears
+  the next time the document is read. There is one file per document; "Delete" removes one, "Delete all" removes the
+  files and the key. "Delete all" is offered whenever anything is kept, also when nothing can be shown: a record whose
+  key is dead can still be deleted. The photo is not read (R9): the list shows a plain figure in its place, and
+  `RememberedDocument.photo` is always empty until a later change reads DG2.
 - The key of My documents works only for 30 seconds after the user confirmed the phone's screen lock or fingerprint
   (`setUserAuthenticationRequired`). The app asks with the system's own confirm screen
   (`KeyguardManager.createConfirmDeviceCredentialIntent`, `store/DeviceAuth`) whenever the list is opened, and again if
   a change comes after the 30 seconds. That screen needs no permission; the newer `BiometricPrompt` would need
-  `USE_BIOMETRIC`, and the app's permissions are NFC, INTERNET and CAMERA only (R7). On a phone without a screen lock
-  nothing can be remembered, and removing the screen lock destroys the key and with it the list.
+  `USE_BIOMETRIC`, and the app's permissions are NFC, INTERNET and CAMERA only (R7). The key is made in the phone's
+  StrongBox where there is one, and from Android 15 it also refuses while the phone is locked
+  (`setUnlockedDeviceRequired`; not on older versions, where such a key stayed unusable after an unlock by face or by
+  a trusted device). On a phone without a screen lock nothing can be remembered, and removing the screen lock kills
+  the key: what it sealed can then only be deleted, and the list says so.
 - In a request the user can say which remembered document they are about to read ("Choose from My documents"): its
   expiry date is filled in, and the app says so if another document is then read. The chip is always read; the
   document number and the date of birth are never stored, so they are typed or read by the camera each time. The
   document that was read is matched to the list by its chip, whichever was chosen. A document remembered for a
   request that then fails to register is forgotten again.
 - A document remembered by version 0.1.0-rc.1 (one opening, with DG1 in it, under a key that asked for nothing) moves
-  into the list the first time My documents is unlocked; the old file and its key are deleted (`FirstVersionOpening`).
+  into the list the first time My documents is unlocked; the old file and its key are deleted
+  (`Documents.moveFirstVersion`, `FirstVersionOpening`). On a phone without a screen lock it cannot move, and a file
+  with DG1 under such a key is not left lying: the app deletes it when it next shows the home screen and says so.
 - **History** (`core/.../history`, `store/HistoryStore`): if the user turns it on, each proof that left the phone is
   noted: the requester's principal, the registry canister, the requester's label, what was asked (the mask and the
   minimum age, never what the passport answered), the time, and what became of it (accepted, refused by the registry,
@@ -358,9 +368,12 @@ up, sealed with AES-256-GCM keys that live in the Android Keystore (`store/Keyst
   Turning it off stops the noting and leaves what is there until the user deletes it.
 - The phone's proving speed: one number in the app's preferences (see "Proving").
 
-**Not run on a phone**: the Keystore keys, the confirm screen and the 30 seconds are as the platform documents them
-and are untested; the records, the list's rules and the move from the first version are unit tested with the storage
-replaced (`DocumentsTest`, `HistoryTest`).
+**Not run on a phone**: the Keystore keys (the 30 seconds, StrongBox, the locked phone), the confirm screen and the
+two sealed files of `FirstVersionOpening` are as the platform documents them and are untested. Unit tested with the
+storage replaced (`DocumentsTest`, `HistoryTest`): the records, the list's rules, and what happens to the first
+version's document (moved when the list is unlocked, kept if the list cannot be written, deleted when it cannot be
+opened or the phone has no screen lock). `MainActivity` only calls these at the right moments; those calls are not
+tested.
 
 ## The screens (`android/.../ui`)
 
@@ -378,7 +391,9 @@ in `ui/` that takes what to show and what its buttons do, and returns a View: `H
   the bottom.
 
 Plain framework Views, drawables and one theme on `android:Theme.Material` (part of Android, not the Material
-Components library): no AndroidX, no Material Components, no XML layouts (R3, R12).
+Components library): no AndroidX, no Material Components, no XML layouts (R3, R12). Every text field turns off the
+keyboard's suggestions, asks the keyboard not to learn from what is typed (`IME_FLAG_NO_PERSONALIZED_LEARNING`, which a
+keyboard may ignore) and is not offered to the autofill service.
 
 **Words.** Every sentence the app shows is in `res/values/strings.xml`. The core reports what happened as codes
 (`ChipFailure`, `ChipProblem`, `MrzProblem`, `FlowFailure`, `Blocked`), and `ui/Words` says it in the user's language.
