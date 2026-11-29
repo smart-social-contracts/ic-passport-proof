@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+"""Build the circuit files the app ships (its assets/circuits/).
+
+    circuits/scripts/build-app-assets <out-dir>      (needs the pinned nargo and bb on PATH)
+
+Writes, for every circuit in circuits/bin:
+
+    <circuit_id>.json   the compiled program: Noir version, ABI and bytecode (what the prover needs)
+    <circuit_id>.vk     its verification key (`bb write_vk -t evm`), the one the verifier canister must hold
+    manifest.json       the toolchain versions and the sha256 of every file
+
+The output must be reproducible: everything is compiled from scratch twice and the script fails if the two
+results differ. The program files leave out the debug symbols and file map of nargo's artifact, which hold the
+paths of the machine that compiled them. circuits/app-assets.manifest.json is the committed manifest; CI builds
+the assets again and compares.
+"""
+import hashlib
+import json
+import pathlib
+import subprocess
+import sys
+
+import noir
+
+# The parts of nargo's artifact that the witness generator and the prover read
+PROGRAM_PARTS = ("noir_version", "abi", "bytecode")
+
+
+def tool_version(command, pattern_start):
+    lines = subprocess.run(command, check=True, capture_output=True, text=True).stdout.splitlines()
+    return next(line for line in lines if line.startswith(pattern_start))[len(pattern_start) :].strip()
+
+
+def check_toolchain():
+    """The versions of nargo and bb on PATH, which must be the ones of circuits/TOOLCHAIN."""
+    pinned = dict(
+        line.split("=", 1)
+        for line in (noir.CIRCUITS / "TOOLCHAIN").read_text().splitlines()
+        if "=" in line and not line.startswith("#")
+    )
+    versions = {"nargo": tool_version(["nargo", "--version"], "nargo version = "), "bb": tool_version(["bb", "--version"], "")}
+    if versions != {"nargo": pinned["NARGO_VERSION"], "bb": pinned["BB_VERSION"]}:
+        sys.exit("build-app-assets: nargo and bb on PATH are %s, not the pinned toolchain" % versions)
+    return versions
+
+
+def compile_programs():
+    """Compile every circuit from scratch and return {circuit_id: program file content}."""
+    done = subprocess.run(["nargo", "compile", "--workspace", "--force"], cwd=noir.CIRCUITS, capture_output=True, text=True)
+    if done.returncode != 0:
+        sys.exit("build-app-assets: nargo compile failed:\n" + done.stderr)
+    programs = {}
+    for circuit_id in noir.circuit_ids():
+        artifact = json.loads((noir.TARGET / (circuit_id + ".json")).read_text())
+        program = {part: artifact[part] for part in PROGRAM_PARTS}
+        programs[circuit_id] = json.dumps(program, sort_keys=True, separators=(",", ":")).encode() + b"\n"
+    return programs
+
+
+def main(arguments):
+    if len(arguments) != 1:
+        sys.exit(__doc__)
+    out = pathlib.Path(arguments[0])
+    versions = check_toolchain()
+
+    programs = compile_programs()
+    if compile_programs() != programs:
+        sys.exit("build-app-assets: two compilations gave different programs")
+
+    out.mkdir(parents=True, exist_ok=True)
+    files = {}
+    for circuit_id, program in programs.items():
+        files[circuit_id + ".json"] = program
+        files[circuit_id + ".vk"] = noir.verification_key(circuit_id).read_bytes()
+    for name, content in files.items():
+        (out / name).write_bytes(content)
+    manifest = {
+        "nargo": versions["nargo"],
+        "bb": versions["bb"],
+        "sha256": {name: hashlib.sha256(content).hexdigest() for name, content in sorted(files.items())},
+    }
+    (out / "manifest.json").write_text(json.dumps(manifest, indent=1) + "\n")
+    print("wrote %d circuits to %s" % (len(programs), out))
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

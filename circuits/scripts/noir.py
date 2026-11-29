@@ -11,6 +11,12 @@ class CircuitRejected(Exception):
     """The inputs do not satisfy the circuit. The message is nargo's, with the failed assertion."""
 
 
+def circuit_ids():
+    """The circuits of this workspace: the packages under bin/, sorted."""
+    workspace = (CIRCUITS / "Nargo.toml").read_text()
+    return sorted(path.name for path in (CIRCUITS / "bin").iterdir() if '"bin/%s"' % path.name in workspace)
+
+
 def _run(command):
     return subprocess.run(command, cwd=CIRCUITS, capture_output=True, text=True)
 
