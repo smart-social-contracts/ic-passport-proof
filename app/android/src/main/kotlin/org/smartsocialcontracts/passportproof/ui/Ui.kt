@@ -10,6 +10,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.view.inputmethod.EditorInfo
 import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageButton
@@ -122,8 +123,10 @@ class Ui(val context: Context) {
         val input = EditText(context).apply {
             id = View.generateViewId()
             this.hint = hint
-            // The keyboard must not learn passport data, and no suggestion bar may keep it.
+            // The keyboard must not learn passport data: no suggestion bar may keep it, the keyboard is asked not to
+            // learn from what is typed (it may ignore that), and the autofill service is not offered the field.
             inputType = type or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or (if (lines > 1) InputType.TYPE_TEXT_FLAG_MULTI_LINE else 0)
+            imeOptions = imeOptions or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
             minLines = lines
             gravity = Gravity.TOP or Gravity.START
