@@ -5,7 +5,7 @@ import org.smartsocialcontracts.passportproof.core.ic.CandidEncoder
 import org.smartsocialcontracts.passportproof.core.ic.CandidException
 import org.smartsocialcontracts.passportproof.core.ic.CandidType
 import org.smartsocialcontracts.passportproof.core.ic.CandidValue
-import org.smartsocialcontracts.passportproof.core.ic.IcAgent
+import org.smartsocialcontracts.passportproof.core.ic.CanisterCalls
 import org.smartsocialcontracts.passportproof.core.ic.Principal
 
 /** `Proof` of protocol section 8: a proof, its circuit and its public inputs (32-byte words). */
@@ -34,7 +34,17 @@ class Verified(
     val expiryChecked: Boolean,
     val chipAuth: ChipAuth,
     val verifiedAtNs: Long,
-)
+    /** "production", or "test" on a registry installed in test mode: such a result is never a real verification. */
+    val environment: String,
+) {
+    val isTestResult get() = Environment.isTest(environment)
+}
+
+/** The registry's `environment` text. Anything but "production" is treated as a test: it is the safe reading. */
+object Environment {
+    const val PRODUCTION = "production"
+    fun isTest(environment: String?) = environment != PRODUCTION
+}
 
 /** The registry refused the call (`Err(text)`): for example a replayed or rebound proof. */
 class RegistryRefusedException(message: String) : Exception(message)
@@ -55,7 +65,7 @@ interface RegistryApi {
  * and `submit_proof`) comes from certified calls. The document tree and its leaves come from plain queries: the proof
  * pins them, since its `tree_root` must be one of the registry's recent roots, so a wrong answer only fails the proof.
  */
-class RegistryClient(private val agent: IcAgent, override val canister: Principal) : RegistryApi {
+class RegistryClient(private val agent: CanisterCalls, override val canister: Principal) : RegistryApi {
     override fun requestInfo(requestId: Long): RequestInfo? {
         val arg = CandidEncoder.encode(listOf(CandidType.Nat64 to CandidValue.nat(requestId)))
         return RequestInfo.fromCandid(canister, requestId, CandidDecoder.decode(agent.call(canister, "request_info", arg)))
@@ -99,6 +109,7 @@ class RegistryClient(private val agent: IcAgent, override val canister: Principa
             expiryChecked = (ok["expiry_checked"] as? CandidValue.Bool)?.value ?: bad("expiry_checked"),
             chipAuth = chipAuth,
             verifiedAtNs = nat64(ok, "verified_at_ns"),
+            environment = (ok["environment"] as? CandidValue.Text)?.value ?: bad("environment"),
         )
     }
 

@@ -49,7 +49,7 @@ class FakeRegistry(override val canister: Principal = Principal.fromText("ryjl3-
 
     override fun submitProof(requestId: Long, proof: ProofData): Verified {
         submitted.add(requestId to proof)
-        return Verified(requestId, ByteArray(32), "UTO", 18, true, ChipAuth.AA_FRESH, 1L)
+        return Verified(requestId, ByteArray(32), "UTO", 18, true, ChipAuth.AA_FRESH, 1L, "production")
     }
 }
 
@@ -115,11 +115,12 @@ object TestRequests {
     private val requester = Principal.fromText("rrkah-fqaaa-aaaaa-aaaaq-cai")
     val expiresNs = 1_900_000_000_000_000_000L
 
-    fun build(mask: Int = 3, minAge: Int = 18, requestId: Long = 7): RequestInfo {
+    /** The fields of a consistent `request_info` record, by name. */
+    fun fields(mask: Int = 3, minAge: Int = 18, requestId: Long = 7): Map<String, CandidValue> {
         val nonce = ByteArray(32) { (it * 3).toByte() }
         val scopeId = Protocol.scopeId(registry, requester, "members")
         val binding = Protocol.binding(registry, requestId, nonce, scopeId, requester, expiresNs, Protocol.queryHash(mask, minAge))
-        val fields = mapOf(
+        return mapOf(
             "requester" to CandidValue.Principal(requester),
             "scope" to CandidValue.Text("members"),
             "mask" to CandidValue.nat(mask.toLong()),
@@ -130,8 +131,12 @@ object TestRequests {
             "binding" to CandidValue.Blob(binding),
             "aa_challenge" to CandidValue.Blob(Protocol.aaChallenge(binding)),
             "status" to CandidValue.Variant(Candid.idHash("Open"), CandidValue.Null),
+            "environment" to CandidValue.Text("production"),
         )
-        val record = CandidValue.Record(fields.mapKeys { Candid.idHash(it.key) })
+    }
+
+    fun build(mask: Int = 3, minAge: Int = 18, requestId: Long = 7): RequestInfo {
+        val record = CandidValue.Record(fields(mask, minAge, requestId).mapKeys { Candid.idHash(it.key) })
         return RequestInfo.fromCandid(registry, requestId, listOf(CandidValue.Opt(record)))!!
     }
 }

@@ -12,7 +12,7 @@ class RequestException(message: String) : Exception(message)
  *
  * Fields read from the Candid record: `requester` (principal), `scope` (text), `mask` and `min_age` (nat8),
  * `expires_at_ns` (nat64), `nonce` (blob), `scope_id` (blob, big-endian, or nat), `binding` (blob),
- * `aa_challenge` (blob) and `status` (variant). Other fields are ignored.
+ * `aa_challenge` (blob), `status` (variant) and `environment` (text). Other fields are ignored.
  */
 class RequestInfo(
     val registry: Principal,
@@ -25,11 +25,16 @@ class RequestInfo(
     val scopeId: BigInteger,
     val binding: ByteArray,
     val aaChallenge: ByteArray,
-    /** The name of the variant case, when the app knows it; otherwise null. */
-    val status: String?,
+    /** The status case: one of [statusNames]. */
+    val status: String,
+    /** "production" or "test"; see [Environment]. */
+    val environment: String,
 ) {
+    val isTestRegistry get() = Environment.isTest(environment)
+
     companion object {
-        private val statusNames = listOf("Open", "Pending", "Verifying", "Verified", "Expired", "Failed", "Closed")
+        /** The cases of `RequestStatus` in canisters/registry/registry.did; RegistryDidTest fails if they change. */
+        val statusNames = listOf("Open", "Verifying", "Verified", "Superseded", "Expired", "Failed")
 
         /** Parses and cross-checks the reply of `request_info`. Throws [RequestException] with a user-readable reason. */
         fun fromCandid(registry: Principal, requestId: Long, reply: List<CandidValue>): RequestInfo? {
@@ -52,14 +57,16 @@ class RequestInfo(
             val info = RequestInfo(
                 registry, requestId, requester, scope, Query(mask, minAge), expiresAtNs, blob("nonce"), scopeId,
                 blob("binding"), blob("aa_challenge"), statusName(record["status"]),
+                (record["environment"] as? CandidValue.Text)?.value ?: "unknown",
             )
             info.checkConsistency()
             return info
         }
 
-        private fun statusName(value: CandidValue?): String? {
-            val variant = value as? CandidValue.Variant ?: return null
+        private fun statusName(value: CandidValue?): String {
+            val variant = value as? CandidValue.Variant ?: throw RequestException("The request has no status")
             return statusNames.firstOrNull { variant.isCase(it) }
+                ?: throw RequestException("The request is in a state this version of the app does not know. Update the app")
         }
     }
 

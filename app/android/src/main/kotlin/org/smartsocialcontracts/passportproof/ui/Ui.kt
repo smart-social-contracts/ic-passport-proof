@@ -59,6 +59,16 @@ class Ui(private val context: Context) {
         setPadding(0, dp(2), 0, dp(2))
     }
 
+    /** A loud strip across the screen, for what the user must not miss: a test registry, for example. */
+    fun banner(text: String) = TextView(context).apply {
+        this.text = text
+        textSize = 16f
+        setTypeface(typeface, Typeface.BOLD)
+        setTextColor(Color.WHITE)
+        setBackgroundColor(Color.rgb(0xB0, 0x00, 0x20))
+        setPadding(dp(12), dp(10), dp(12), dp(10))
+    }
+
     fun error(text: String) = body(text).apply { setTextColor(Color.rgb(0xB0, 0x00, 0x20)) }
 
     fun note(text: String) = body(text).apply {

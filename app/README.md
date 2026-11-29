@@ -129,6 +129,21 @@ real passport test.
   `android/build.gradle.kts`; AGP does not strip it again). It is in `tools/native-allowlist.txt`, so `check-apk.sh`
   accepts it and rejects any other `.so`. Circuits are read from `assets/circuits/<circuit id>.json`.
 
+**The registry's interface** is `canisters/registry/registry.did`. `RegistryDidTest` reads that file and checks the app against it: it
+builds Candid messages from the file's own types (a small `.did` parser and encoder in the tests, independent of the
+app's), feeds them to `RegistryClient`, and compares what the client sends with what the `.did` says for each method it
+calls (`request_info`, `document_tree`, `leaves`, `csca_entries`, `register_document`, `submit_proof`). Every status
+case and every `ChipAuth` case of the `.did` must be known to the app, and every field the app reads must exist. A
+rename in the canister fails CI here instead of failing on a phone. `request_info` is called as a replicated call;
+the others that change anything are update calls; the tree, the leaves and the trust anchors are queries. `result()`
+is not used: only the requester can read it, and the app shows the outcome from the reply of `submit_proof`, which is
+a certified reply. If that reply is lost on the way back, the app says the proof may have been recorded and asks
+the user to check with the requester before trying again, because a request is answered once.
+
+**Test registries.** A registry installed in test mode answers `environment = "test"`. The app treats anything other than
+`"production"` as a test: the consent screen and the result screen start with a red strip, "Test registry: not a
+real verification", and the result is titled "Proof accepted by a test registry".
+
 **What is stubbed.** The prover (`UnavailableProver`: every call says the library is not in this build) and the witness
 builder (`PendingWitnessBuilder`): the field names and array layouts of each circuit's inputs come with the circuits'
 `main` functions, and are not guessed. Until both exist the app stops at "The proof was not made", sends nothing, and
@@ -140,6 +155,15 @@ follow protocol section 8; the registry is not on main yet, so they are not test
 in Kotlin takes about 0.6 ms per hash on a loaded laptop, so a tree of 10^4 leaves costs about 13 s and 10^5 about two
 minutes, more on a phone. Fine for the first documents; for more, cache the tree levels between runs or call
 Barretenberg's Poseidon2 through the native library.
+
+## Test documents
+
+The tests that need a chip use the documents of `tools/synthetic-passport` (`rsa_aa` and `ecdsa_noaa`), made by an
+independent implementation, through `ToolPassport` and `ReplayChipReader`. Active Authentication answers for the RSA
+profile are computed with the tool's key by ICAO's formula, in both forms ISO 9796-2 allows (F^d, and the smaller of F^d
+and n - F^d); RSA AA with every trailer hash is also checked against BouncyCastle's ISO 9796-2 signer, and ECDSA AA
+against BouncyCastle's plain ECDSA. The tests read the repository's files through the `repo.root` property, so they
+fail if the tool's `passport.json` layout changes.
 
 ## Policy tests (R2, R3, R7, R12, R13)
 
