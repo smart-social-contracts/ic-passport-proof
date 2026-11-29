@@ -125,7 +125,7 @@ jobs:
     timeout-minutes: 10
     strategy:
       matrix:
-        # 3.10 is the oldest supported version; 3.13 is what Basilisk runs
+        # 3.10 is the oldest supported version; 3.13 is the one the canisters workflow uses
         python: ["3.10", "3.13"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
