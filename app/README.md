@@ -193,9 +193,9 @@ chip's signature; it is answered with `request_noaa` (`chip_auth` `aa_skipped`).
 the chip's key named. Not checked on the phone: the trailer of an RSA Active Authentication answer (only SHA-1 and SHA-256 have a
 circuit; another one fails inside the proof).
 
-**The SRS limits what is provable.** The app ships a 2^19-point SRS. Four circuits have more gates and need 2^20: `reg_dsc` and
-`reg_sod` for `p521` and `brainpoolp512r1` (circuits/BENCHMARKS.md). The witness builder builds their inputs, but the prover
-cannot run them until the 2^20 SRS is shipped (`prover-native/srs.sh`, 64 MiB in the APK).
+**Size of the proofs.** Four circuits have more than 2^19 gates: `reg_dsc` and `reg_sod` for `p521` and `brainpoolp512r1`
+(circuits/BENCHMARKS.md). The 2^20-point SRS the app ships (see "The prover") is what lets the phone prove them; the others use
+only as many points as they have gates.
 
 **Two privacy rules** (from the circuit review), with tests in `PrivacyTest`. Every blinding value (`salt_1`, `salt_2`, the leaf
 salt) is a uniform element of the field from a `SecureRandom`, by rejection sampling: a salt that anyone can guess (a constant,
