@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <bool name="dark_icons_on_bars">true</bool>
+    <!-- One corner radius for buttons, cards and fields. -->
+    <dimen name="radius">14dp</dimen>
+    <dimen name="stroke">1dp</dimen>
+    <dimen name="stroke_strong">2dp</dimen>
+</resources>

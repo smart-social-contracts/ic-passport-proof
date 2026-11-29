@@ -37,9 +37,9 @@ class NativeProverAdapter(private val context: Context, private val threads: Int
     } catch (e: ProverException) {
         throw e
     } catch (e: LinkageError) {
-        throw ProverException("The prover library is not part of this build, so no proof can be made.")
+        throw ProverException(context.getString(R.string.prover_missing))
     } catch (e: RuntimeException) {
-        throw ProverException("The prover refused the inputs of this circuit, or could not read its files.")
+        throw ProverException(context.getString(R.string.prover_refused))
     }
 
     companion object {
@@ -69,6 +69,6 @@ class AssetCircuitSource(private val context: Context) : CircuitSource {
         require(circuitId.matches(Regex("[a-z0-9_]+"))) { "Not a circuit id: $circuitId" }
         context.assets.open("circuits/$circuitId.json").use { it.readBytes() }
     } catch (e: IOException) {
-        throw ProverException("The circuit '$circuitId' is not part of this build", e)
+        throw ProverException(context.getString(R.string.circuit_missing, circuitId), e)
     }
 }

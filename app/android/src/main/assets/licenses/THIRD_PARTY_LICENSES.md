@@ -13,6 +13,10 @@ cert-cvc 1.4.13 (org.ejbca.cvc)
 BouncyCastle 1.87 (bcprov, bcutil)
   Cryptography and the BLS12-381 pairing. MIT licence. Copyright (c) The Legion of the Bouncy Castle Inc.
 
+ZXing core 3.5.4 (com.google.zxing:core)
+  Reads the QR code of a request. Apache License 2.0 (Apache-2.0.txt). Copyright the ZXing authors. Used unmodified,
+  from Maven Central. Plain Java: it is not a Google service and talks to nothing.
+
 Kotlin standard library 2.2.21
   Apache License 2.0.
 

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The knob of a switch: the colour of the paper on the ink when on, the colour of the outline when off. The same size in both, so that nothing moves but the knob. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_checked="true">
+        <inset android:insetTop="6dp" android:insetBottom="6dp">
+            <shape android:shape="oval">
+                <size android:width="20dp" android:height="20dp" />
+                <solid android:color="@color/on_ink" />
+            </shape>
+        </inset>
+    </item>
+    <item>
+        <inset android:insetTop="6dp" android:insetBottom="6dp">
+            <shape android:shape="oval">
+                <size android:width="20dp" android:height="20dp" />
+                <solid android:color="@color/edge" />
+            </shape>
+        </inset>
+    </item>
+</selector>

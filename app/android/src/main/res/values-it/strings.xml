@@ -1,0 +1,293 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Italian. Made by a machine from values/strings.xml; awaiting review by a native speaker (app/README.md). -->
+<resources>
+    <!-- Words used on many screens -->
+    <string name="back">Indietro</string>
+    <string name="cancel">Annulla</string>
+    <string name="continue_">Continua</string>
+    <string name="home">Home</string>
+    <string name="try_again">Riprova</string>
+    <string name="delete">Elimina</string>
+    <string name="delete_all">Elimina tutto</string>
+    <string name="on">Attivo</string>
+    <string name="off">Disattivo</string>
+    <string name="test_registry">Registro di test: non è una verifica reale. Nulla di ciò che accade con questo registro vale come prova di qualcosa.</string>
+    <string name="technical_detail">Dettaglio tecnico</string>
+    <string name="requester">Richiedente</string>
+    <string name="service_canister">Canister del servizio</string>
+
+    <!-- Home -->
+    <string name="home_headline">Dimostra un dato del tuo passaporto. Non condividere altro.</string>
+    <string name="home_lead">Un servizio sull\'Internet Computer fa una richiesta. Tu approvi. Il tuo telefono crea la prova e i dati del passaporto restano sul telefono.</string>
+    <string name="home_scan">Scansiona una richiesta</string>
+    <string name="home_link">Link della richiesta</string>
+    <string name="home_link_help">Oppure apri il link di una richiesta, o incollalo qui.</string>
+    <string name="home_privacy">Niente di ciò che inserisci o leggi dal passaporto lascia questo telefono, tranne la prova che approvi. Non ci sono account né statistiche sull\'uso.</string>
+    <string name="home_documents">I miei documenti</string>
+    <string name="home_history">Cronologia</string>
+    <string name="home_about">Informazioni e licenze</string>
+    <string name="home_version">Versione %s</string>
+    <string name="home_not_a_link">Questo non è il link di una richiesta. Assomiglia a ipp://request?c=&lt;id del canister&gt;&amp;r=&lt;numero&gt;.</string>
+    <string name="home_declined">Hai rifiutato. Non è stato inviato nulla.</string>
+    <string name="home_no_request">Il registro non ha nessuna richiesta con questo numero.</string>
+    <string name="registry_none">In questa versione dell\'app non è configurato nessun registro, quindi non può ancora rispondere a nessuna richiesta. Non è stato inviato nulla.</string>
+    <string name="registry_not_listed">Questa richiesta è per il registro %s, che questa versione dell\'app non usa. Non è stato inviato nulla.</string>
+
+    <!-- Fetching the request -->
+    <string name="fetch_title">Richiesta</string>
+    <string name="fetch_status">Sto chiedendo all\'Internet Computer. La risposta viene controllata con la chiave radice della rete.</string>
+
+    <!-- Consent -->
+    <string name="consent_title">Un servizio chiede una prova</string>
+    <string name="consent_who">Chi chiede</string>
+    <string name="consent_label">Etichetta</string>
+    <string name="consent_label_note">Il richiedente ha scelto questa etichetta. L\'app non può verificarla.</string>
+    <string name="consent_what">Cosa chiede</string>
+    <string name="ask_nothing">Niente su di te. Solo che questo passaporto conta una volta per il richiedente.</string>
+    <string name="ask_nationality">La tua nazionalità: il codice di tre lettere del paese del tuo passaporto.</string>
+    <string name="ask_age">Che hai almeno %d anni. La tua data di nascita non viene condivisa.</string>
+    <string name="ask_not_expired">Che il tuo passaporto non è scaduto. La data di scadenza non viene condivisa.</string>
+    <string name="ask_chip">Che proprio il chip del tuo passaporto era presente per questa richiesta.</string>
+    <string name="consent_chip">La verifica del chip</string>
+    <string name="consent_chip_required">Questa richiesta ha bisogno del chip del tuo passaporto per mostrare che è davvero presente. Il telefono invia al chip un numero nuovo e il chip lo firma con una chiave che non si può copiare fuori dal chip. Un passaporto senza una chiave così non può rispondere a questa richiesta.</string>
+    <string name="consent_chip_optional">Questa richiesta non ha bisogno che il chip mostri di essere davvero presente. Se il chip del tuo passaporto può mostrarlo, la prova lo dice. Se non può, la prova dice anche questo.</string>
+    <string name="consent_always">Sempre condiviso</string>
+    <string name="consent_always_text">Un identificativo unico per questo richiedente, così che ogni passaporto conti una volta per lui. È lo stesso ogni volta che rispondi a questo richiedente e non si può collegare ai tuoi identificativi presso altri richiedenti.</string>
+    <string name="consent_never">Mai condivisi: il tuo nome, il numero di documento, la foto, la data di nascita, la data di scadenza o qualsiasi altro dato del chip.</string>
+    <string name="consent_valid_until">Valida fino a</string>
+    <string name="consent_approve">Approva</string>
+    <string name="consent_decline">Rifiuta</string>
+    <string name="blocked_unknown">Questa richiesta chiede qualcosa che questa versione dell\'app non conosce. Aggiorna l\'app prima di rispondere.</string>
+    <string name="blocked_expired">Questa richiesta è scaduta. Chiedi al richiedente una nuova richiesta.</string>
+    <string name="blocked_not_open">Questa richiesta ha già avuto una risposta o è stata chiusa.</string>
+
+    <!-- The details that open the chip -->
+    <string name="mrz_title">Il tuo passaporto</string>
+    <string name="mrz_lead">Questi dati aprono il chip. Restano su questo telefono e non vengono salvati.</string>
+    <string name="mrz_camera">Leggili con la fotocamera</string>
+    <string name="mrz_number">Numero di documento</string>
+    <string name="mrz_birth">Data di nascita</string>
+    <string name="mrz_expiry">Data di scadenza</string>
+    <string name="mrz_date_hint">AAMMGG</string>
+    <string name="mrz_check">Cifra di controllo</string>
+    <string name="mrz_optional">Facoltativo</string>
+    <string name="mrz_check_note">La cifra di controllo è la cifra stampata subito dopo ogni campo nella zona. Scriverla fa scoprire gli errori di battitura.</string>
+    <string name="mrz_can">Numero di accesso alla carta</string>
+    <string name="mrz_can_hint">Solo carte d\'identità, 6 cifre</string>
+    <string name="mrz_zone">Zona a lettura ottica</string>
+    <string name="mrz_zone_help">Scrivi le righe in fondo alla pagina con la foto. Le cifre di controllo al loro interno vengono verificate.</string>
+    <string name="mrz_zone_hint">Due o tre righe</string>
+    <string name="mrz_use_zone">Scrivi invece le righe della zona</string>
+    <string name="mrz_use_fields">Inserisci invece i campi</string>
+    <string name="mrz_from_camera">Letti con la fotocamera. Confronta ogni valore con il tuo documento prima di continuare.</string>
+    <string name="mrz_choose">Scegli dai miei documenti</string>
+    <string name="mrz_chosen">Hai scelto «%s». La sua data di scadenza è già inserita. Scrivi il resto.</string>
+    <string name="mrz_personal_number">Numero personale</string>
+    <string name="mrz_whole_zone">La zona per intero</string>
+    <string name="mrz_problem_number">Il numero di documento ha da 1 a 9 lettere e cifre.</string>
+    <string name="mrz_problem_can">Il numero di accesso alla carta ha 6 cifre.</string>
+    <string name="mrz_problem_date_format">%s: sei cifre, AAMMGG, come stampato nella zona.</string>
+    <string name="mrz_problem_date_invalid">%s: questa non è una data valida.</string>
+    <string name="mrz_problem_check">%s: la cifra di controllo non corrisponde. Controlla cosa hai scritto.</string>
+    <string name="mrz_problem_check_any">Una cifra di controllo non corrisponde. Controlla cosa hai scritto.</string>
+    <string name="mrz_problem_shape">Una zona ha due righe di 44 o 36 caratteri (passaporto, permesso di soggiorno) oppure tre righe di 30 (carta d\'identità).</string>
+    <string name="mrz_problem_long">I numeri di documento più lunghi di nove caratteri non sono ancora supportati.</string>
+
+    <!-- The camera, for the zone and for request codes -->
+    <string name="camera_zone_hint">Tieni nel riquadro la pagina con le righe di lettere e segni &lt; in basso. Tienila ferma e ben illuminata.</string>
+    <string name="camera_zone_picture">Immagine della fotocamera con un riquadro per la zona</string>
+    <string name="camera_type_instead">Scrivi invece i dati</string>
+    <string name="camera_zone_denied">La fotocamera non è stata autorizzata. Puoi scrivere invece i dati.</string>
+    <string name="camera_zone_failed">La lettura con la fotocamera non è riuscita. Puoi scrivere invece i dati.</string>
+    <string name="camera_none">Questo telefono non ha una fotocamera posteriore.</string>
+    <string name="camera_no_size">La fotocamera non ha una dimensione dell\'immagine utilizzabile.</string>
+    <string name="camera_not_opened">Non è stato possibile aprire la fotocamera.</string>
+    <string name="camera_not_started">La fotocamera non è riuscita ad avviarsi.</string>
+    <string name="qr_hint">Punta la fotocamera sul codice QR della richiesta.</string>
+    <string name="qr_picture">Immagine della fotocamera con un riquadro per il codice QR</string>
+    <string name="qr_other_code">Questo codice non è il link di una richiesta. Ne cerco un altro.</string>
+    <string name="qr_paste_instead">Incolla invece un link</string>
+    <string name="qr_denied">La fotocamera non è stata autorizzata. Puoi incollare invece il link.</string>
+
+    <!-- Reading the chip -->
+    <string name="scan_title">Leggi il chip</string>
+    <string name="scan_lead">Appoggia il passaporto sul retro del telefono, con la pagina della foto a contatto. Tienilo fermo finché non compare la schermata successiva. Può volerci fino a mezzo minuto.</string>
+    <string name="scan_where_known">Il segno mostra dove si trova l\'antenna NFC di questo telefono. Tieni il passaporto dietro il segno.</string>
+    <string name="scan_where_unknown">Sulla maggior parte dei telefoni l\'antenna NFC è al centro del retro, o vicino alla fotocamera. Se non succede niente, sposta lentamente il passaporto lungo il retro.</string>
+    <string name="scan_cover">Le custodie spesse o di metallo possono bloccare il segnale.</string>
+    <string name="scan_picture_known">Disegno di questo telefono. La sua antenna NFC è %s.</string>
+    <string name="scan_picture_unknown">Disegno di un telefono con un passaporto appoggiato al centro del retro.</string>
+    <string name="scan_position_top">nella parte alta del retro</string>
+    <string name="scan_position_middle">al centro del retro</string>
+    <string name="scan_position_bottom">nella parte bassa del retro</string>
+    <string name="scan_waiting">In attesa del passaporto…</string>
+    <string name="scan_connecting">Passaporto trovato. Tienilo fermo.</string>
+    <string name="scan_unlocking">Sblocco del chip…</string>
+    <string name="scan_reading_list">Lettura dell\'elenco dei file del chip…</string>
+    <string name="scan_reading_security">Lettura del file di sicurezza del chip…</string>
+    <string name="scan_reading_data">Lettura dei dati del documento…</string>
+    <string name="scan_reading_key">Lettura della chiave del chip…</string>
+    <string name="scan_checking_chip">Chiedo al chip di mostrare che è davvero presente…</string>
+    <string name="scan_done">Fatto.</string>
+    <string name="scan_retrying">La connessione si è interrotta. Tieni fermo il passaporto (tentativo %1$d di %2$d).</string>
+    <string name="scan_no_nfc">Questo telefono non ha NFC, quindi non può leggere un passaporto.</string>
+    <string name="scan_nfc_off">L\'NFC è disattivato.</string>
+    <string name="scan_nfc_settings">Apri le impostazioni NFC</string>
+    <string name="scan_change">Cambia i dati del documento</string>
+    <string name="scan_failed">Il chip non è stato letto</string>
+    <string name="scan_lost">Il passaporto si è spostato troppo presto. Tienilo fermo contro il telefono finché non compare la schermata successiva.</string>
+    <string name="scan_timeout">Il chip ha risposto troppo lentamente. Togli il passaporto dalla custodia, tienilo ben appoggiato al telefono e riprova.</string>
+    <string name="scan_denied">Il chip non ha accettato i dati del documento. Uno è sbagliato: controlla il numero e entrambe le date.</string>
+    <string name="scan_not_a_document">Questo non è un documento che l\'app può leggere. Serve il chip senza contatto di un passaporto o di una carta d\'identità.</string>
+    <string name="scan_other">La lettura del chip non è riuscita. Riprova.</string>
+    <string name="scan_check_details">Controlla i dati</string>
+    <string name="chip_problem_security_file">Non è stato possibile leggere il file di sicurezza del chip.</string>
+    <string name="chip_problem_hash">Il chip usa una funzione hash che l\'app non conosce.</string>
+    <string name="chip_problem_data">I dati del chip non corrispondono al suo file di sicurezza. La lettura può essere andata male, oppure il documento è danneggiato.</string>
+    <string name="chip_problem_key">La chiave del chip non corrisponde al suo file di sicurezza.</string>
+    <string name="chip_problem_key_missing">La chiave del chip non è stata letta.</string>
+    <string name="chip_problem_settings">Le impostazioni del chip non corrispondono al suo file di sicurezza.</string>
+    <string name="chip_problem_answer">La risposta del chip alla verifica non è valida.</string>
+
+    <!-- Before proving -->
+    <string name="prove_title">Crea la prova</string>
+    <string name="prove_read">Il passaporto è stato letto e i suoi dati sono coerenti.</string>
+    <string name="prove_chip_done">Il chip ha mostrato di essere davvero presente.</string>
+    <string name="prove_chip_no_key">Questo passaporto non ha una chiave del chip, quindi il suo chip non può mostrare di essere davvero presente.</string>
+    <string name="prove_chip_not_asked">Al chip non è stato chiesto di mostrare di essere davvero presente.</string>
+    <string name="prove_chip_no_answer">Il chip ha una chiave, ma non ha risposto alla verifica.</string>
+    <string name="prove_local">La prova viene creata su questo telefono. La prima volta il passaporto viene anche registrato, e ci vuole più tempo.</string>
+    <string name="prove_remember">Ricorda questo documento</string>
+    <string name="prove_remember_note">La prossima volta la registrazione viene saltata e il documento compare nei miei documenti. Restano solo su questo telefono, cifrati dietro il blocco schermo: un soprannome, il paese, la data di scadenza e gli ultimi tre caratteri del numero. Non il tuo nome, a meno che tu non lo attivi.</string>
+    <string name="prove_no_lock">Imposta un blocco schermo su questo telefono per ricordare i documenti.</string>
+    <string name="prove_known">Questo è «%s», dai miei documenti. Se è ancora registrato, la registrazione viene saltata.</string>
+    <string name="prove_not_chosen">Questo non è «%s», il documento che hai scelto. Viene usato il documento che è stato letto.</string>
+    <string name="prove_locked">I miei documenti sono rimasti bloccati. Puoi iniziare senza: il passaporto viene allora registrato di nuovo.</string>
+    <string name="prove_start">Inizia</string>
+    <string name="prove_start_without">Inizia senza i miei documenti</string>
+
+    <!-- Proving -->
+    <string name="proving_title">Creazione della prova</string>
+    <string name="proving_note">Tieni aperta l\'app. Lo schermo resta acceso. Niente lascia il telefono tranne la prova.</string>
+    <string name="step_prepare">Preparazione</string>
+    <string name="step_certificate">Prova del certificato dell\'emittente</string>
+    <string name="step_signature">Prova della firma del passaporto</string>
+    <string name="step_data">Prova dei dati del passaporto</string>
+    <string name="step_register">Registrazione del passaporto</string>
+    <string name="step_request">Prova di quanto richiesto</string>
+    <string name="step_send">Invio della prova</string>
+    <string name="step_now">Passo %1$d di %2$d: %3$s.</string>
+    <string name="step_now_about">Passo %1$d di %2$d: %3$s. Circa %4$s.</string>
+    <string name="step_about">circa %s</string>
+    <string name="step_of_about">%1$s su circa %2$s</string>
+    <string name="step_is_done">%1$s: fatto in %2$s</string>
+    <string name="step_is_running">%1$s: in corso, %2$s</string>
+    <string name="step_is_waiting">%1$s: in attesa</string>
+    <string name="time_seconds">%d s</string>
+    <string name="time_minutes">%1$d min %2$d s</string>
+
+    <!-- When it did not work -->
+    <string name="failure_title">La prova non è stata creata</string>
+    <string name="failure_nothing_sent">Non è stato inviato nulla.</string>
+    <string name="failure_maybe_sent">Il registro potrebbe aver ricevuto la prova. Prima di riprovare, chiedi al richiedente se è arrivata.</string>
+    <string name="error_request">La richiesta non è valida, quindi è stata ignorata.</string>
+    <string name="error_certificate">Non è stato possibile verificare la risposta con la chiave radice della rete, quindi è stata ignorata.</string>
+    <string name="error_rejected">Il servizio ha rifiutato la richiesta.</string>
+    <string name="error_refused">Il registro ha rifiutato.</string>
+    <string name="error_proof">Non è stato possibile creare la prova.</string>
+    <string name="error_format">La risposta della rete non era nel formato previsto.</string>
+    <string name="error_network">La rete non è raggiungibile. Controlla la connessione e riprova.</string>
+    <string name="error_unusable">Questa richiesta non può essere usata.</string>
+    <string name="error_unknown">Qualcosa è andato storto.</string>
+    <string name="error_authority">Il registro non conosce ancora l\'autorità che ha rilasciato questo documento, quindi il documento non può essere registrato.</string>
+    <string name="error_security_file">Non è stato possibile leggere il file di sicurezza del documento.</string>
+    <string name="error_documents">Non è stato possibile aprire i miei documenti.</string>
+    <string name="flow_not_registered">Il registro non ha aggiunto il documento. Riprova.</string>
+    <string name="flow_tree_changed">L\'elenco dei documenti del registro è cambiato mentre veniva letto. Riprova.</string>
+    <string name="flow_tree_incomplete">Il registro ha inviato un elenco dei documenti incompleto. Riprova.</string>
+    <string name="flow_no_chip_key">Il richiedente ha bisogno che il chip mostri di essere davvero presente, e questo passaporto non può farlo: non ha una chiave del chip.</string>
+    <string name="flow_chip_not_asked">Al chip non è stato chiesto di mostrare di essere davvero presente. Leggi di nuovo il passaporto.</string>
+    <string name="flow_chip_no_answer">Il richiedente ha bisogno che il chip mostri di essere davvero presente, ma il chip non ha risposto alla verifica. Leggi di nuovo il passaporto.</string>
+    <string name="prover_missing">La libreria del generatore di prove non fa parte di questa versione, quindi non si può creare nessuna prova.</string>
+    <string name="prover_refused">Il generatore di prove ha rifiutato i dati di questo circuito, o non è riuscito a leggere i suoi file.</string>
+    <string name="circuit_missing">Il circuito «%s» non fa parte di questa versione.</string>
+
+    <!-- A document the app cannot prove yet -->
+    <string name="unsupported_title">Questo documento non è ancora supportato</string>
+    <string name="unsupported_meaning">Il tuo documento non ha niente che non va. Protegge i suoi dati in un modo per cui questa versione dell\'app non ha ancora una prova. Non è stato inviato nulla.</string>
+    <string name="unsupported_do">Cosa puoi fare</string>
+    <string name="unsupported_do_other">Usa un altro passaporto o un\'altra carta d\'identità, se ne hai.</string>
+    <string name="unsupported_do_update">Cerca una versione più recente dell\'app. Il supporto per più documenti viene aggiunto col tempo.</string>
+    <string name="unsupported_do_report">Invia i dettagli tecnici qui sotto alle persone che fanno l\'app, così sapranno quali documenti aggiungere.</string>
+    <string name="unsupported_found">Cosa ha trovato l\'app</string>
+    <string name="unsupported_details">Dettagli tecnici</string>
+    <string name="unsupported_details_note">Solo i nomi e le dimensioni delle chiavi dei metodi che usa il tuo documento, e la versione dell\'app. Niente su di te.</string>
+    <string name="unsupported_copy">Copia i dettagli tecnici</string>
+    <string name="unsupported_copied">Copiato.</string>
+
+    <!-- When it worked -->
+    <string name="done_title">Fatto</string>
+    <string name="done_back_to">Ora puoi tornare a «%s».</string>
+    <string name="done_return">Torna a «%s»</string>
+    <string name="done_test_title">Accettata da un registro di test</string>
+    <string name="result_sees">Ora il richiedente può vedere</string>
+    <string name="result_once">Che questo passaporto conta una volta per lui</string>
+    <string name="result_nationality">Nazionalità: %s</string>
+    <string name="result_age">Almeno %d anni</string>
+    <string name="result_not_expired">Il passaporto non è scaduto</string>
+    <string name="result_expiry_unchecked">La scadenza non è stata controllata</string>
+    <string name="result_chip">La verifica del chip</string>
+    <string name="chip_fresh">Il chip del tuo passaporto ha firmato un numero nuovo per questa richiesta, quindi questa prova mostra che proprio il chip era presente.</string>
+    <string name="chip_skipped">Il tuo passaporto ha una chiave del chip, ma questa prova non l\'ha usata, quindi non mostra che proprio il chip era presente.</string>
+    <string name="chip_none">Il tuo passaporto non ha una chiave del chip, quindi questa prova non può mostrare che proprio il chip era presente.</string>
+    <string name="result_identifier">Il tuo identificativo per questo richiedente: %s… È lo stesso ogni volta che rispondi a questo richiedente.</string>
+    <string name="result_in_history">Annotato nella cronologia su questo telefono.</string>
+
+    <!-- History -->
+    <string name="history_lead">Cosa ha condiviso questo telefono, e con chi. Resta solo su questo telefono, cifrata. Contiene ciò che è stato chiesto, mai ciò che il tuo passaporto ha risposto.</string>
+    <string name="history_switch">Tieni una cronologia</string>
+    <string name="history_is_off">La cronologia è disattivata. Non viene annotato nulla quando rispondi a una richiesta.</string>
+    <string name="history_empty">Ancora niente.</string>
+    <string name="history_asked">Richiesto</string>
+    <string name="asked_nothing">Solo che il passaporto conta una volta</string>
+    <string name="asked_nationality">Nazionalità</string>
+    <string name="asked_age">Almeno %d anni</string>
+    <string name="asked_not_expired">Passaporto non scaduto</string>
+    <string name="asked_chip">Proprio il chip presente</string>
+    <string name="outcome_accepted">Accettata</string>
+    <string name="outcome_refused">Rifiutata dal registro</string>
+    <string name="outcome_uncertain">Inviata. La risposta è andata persa</string>
+    <string name="history_test">Registro di test</string>
+    <string name="history_delete_entry">Elimina questa voce di %s</string>
+
+    <!-- My documents -->
+    <string name="documents_lead">Documenti che hai scelto di ricordare. Restano solo su questo telefono, cifrati dietro il blocco schermo.</string>
+    <string name="documents_empty">Nessun documento è ricordato. Aggiungi un passaporto qui, o ricordane uno quando rispondi a una richiesta.</string>
+    <string name="documents_unlock">Sblocca i miei documenti</string>
+    <string name="documents_unlock_text">Conferma il blocco schermo per aprire i documenti ricordati su questo telefono.</string>
+    <string name="documents_locked">I miei documenti sono rimasti bloccati.</string>
+    <string name="documents_no_lock">Imposta un blocco schermo su questo telefono per usare i miei documenti.</string>
+    <string name="documents_first_version_deleted">Il documento ricordato da una versione precedente dell\'app è stato eliminato. Per ricordare un documento ora serve un blocco schermo su questo telefono.</string>
+    <string name="documents_unreadable">Alcuni documenti ricordati non si possono più aprire, perché il blocco schermo di questo telefono è stato rimosso o cambiato. Si possono solo eliminare.</string>
+    <string name="documents_add">Aggiungi un passaporto</string>
+    <string name="add_save">Aggiungi ai miei documenti</string>
+    <string name="add_later">Verrà registrato la prima volta che rispondi a una richiesta con questo passaporto. Ora non viene inviato nulla.</string>
+    <string name="add_kept">Restano solo su questo telefono, cifrati dietro il blocco schermo: un soprannome, il paese, la data di scadenza e gli ultimi tre caratteri del numero. Non il tuo nome, a meno che tu non lo attivi.</string>
+    <string name="add_already">Questo passaporto è già nei miei documenti: «%s».</string>
+    <string name="documents_which">Quale documento?</string>
+    <string name="document_unnamed">Documento</string>
+    <string name="document_number_ends">Numero che termina con %s</string>
+    <string name="document_issued_by">Rilasciato da %s</string>
+    <string name="document_expires">Scade il %s</string>
+    <string name="document_no_photo">Nessuna foto</string>
+    <string name="document_nickname">Soprannome</string>
+    <string name="document_nickname_hint">Il mio passaporto</string>
+    <string name="document_show_name">Mostra il nome</string>
+    <string name="document_name_later">Il nome compare dopo la prossima lettura di questo documento.</string>
+    <string name="document_rename">Rinomina</string>
+    <string name="document_save">Salva</string>
+    <string name="document_delete">Elimina %s</string>
+
+    <!-- About and licences -->
+    <string name="licences_title">Informazioni e licenze</string>
+</resources>

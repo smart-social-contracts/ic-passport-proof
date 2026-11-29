@@ -1,7 +1,6 @@
 package org.smartsocialcontracts.passportproof.core
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -13,9 +12,7 @@ class RegistryPolicyTest {
 
     @Test
     fun withNoRegistryConfiguredEveryRequestIsRefusedAndTheAppSaysSo() {
-        val reason = RegistryPolicy(emptyList()).refusal(mine, anyRegistry = false)
-        assertNotNull(reason)
-        assertTrue(reason!!, reason.startsWith("No registry is configured"))
+        assertEquals(RegistryRefusal.NONE_CONFIGURED, RegistryPolicy(emptyList()).refusal(mine, anyRegistry = false))
     }
 
     @Test
@@ -27,17 +24,14 @@ class RegistryPolicyTest {
             assertTrue("$id is a canister id, not the anonymous principal", principal.bytes.size == 10)
         }
         // what a release build does today
-        val committed = RegistryPolicy().refusal(mine, anyRegistry = false)
-        assertEquals(ids.isEmpty(), committed != null && committed.startsWith("No registry is configured"))
+        assertEquals(ids.isEmpty(), RegistryPolicy().refusal(mine, anyRegistry = false) == RegistryRefusal.NONE_CONFIGURED)
     }
 
     @Test
     fun onlyAListedRegistryIsAnswered() {
         val policy = RegistryPolicy(listOf(mine))
         assertNull(policy.refusal(mine, anyRegistry = false))
-        val reason = policy.refusal(other, anyRegistry = false)!!
-        assertTrue(reason, other.toText() in reason)
-        assertTrue(reason, "Nothing was sent" in reason)
+        assertEquals(RegistryRefusal.NOT_LISTED, policy.refusal(other, anyRegistry = false))
     }
 
     @Test

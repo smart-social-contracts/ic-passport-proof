@@ -15,7 +15,27 @@ object CheckDigit {
     }
 }
 
-class MrzException(message: String) : Exception(message)
+/** What is wrong with what was typed or read. The screen has a sentence for each, in every language. */
+enum class MrzProblem {
+    /** The document number is not 1 to 9 letters and digits. */
+    DOCUMENT_NUMBER,
+    /** The CAN is not 6 digits. */
+    CAN,
+    /** A date is not six digits. */
+    DATE_FORMAT,
+    /** A date has a month or a day that does not exist. */
+    DATE_INVALID,
+    CHECK_DIGIT,
+    /** The zone is not two lines of 44 or 36 characters, or three of 30. */
+    ZONE_SHAPE,
+    /** An ID card with a document number of more than nine characters. */
+    LONG_DOCUMENT_NUMBER,
+}
+
+/** The part of the zone a problem is about. */
+enum class MrzField { DOCUMENT_NUMBER, BIRTH_DATE, EXPIRY_DATE, PERSONAL_NUMBER, WHOLE_ZONE }
+
+class MrzException(val problem: MrzProblem, val field: MrzField? = null) : Exception(listOfNotNull(problem, field).joinToString(" "))
 
 /**
  * What opens the chip: the three fields of the machine readable zone (BAC and PACE with the MRZ), or the CAN printed
@@ -37,30 +57,30 @@ class MrzKey private constructor(val documentNumber: String, val birthDate: Stri
             can: String = "",
         ): MrzKey {
             val number = documentNumber.trim().uppercase().replace(' ', '<')
-            if (!number.matches(Regex("[A-Z0-9<]{1,9}"))) throw MrzException("The document number has 1 to 9 letters and digits.")
-            val birth = date(birthDate, "date of birth")
-            val expiry = date(expiryDate, "expiry date")
-            verify("document number", number.padEnd(9, '<'), documentNumberCheck)
-            verify("date of birth", birth, birthDateCheck)
-            verify("expiry date", expiry, expiryDateCheck)
+            if (!number.matches(Regex("[A-Z0-9<]{1,9}"))) throw MrzException(MrzProblem.DOCUMENT_NUMBER)
+            val birth = date(birthDate, MrzField.BIRTH_DATE)
+            val expiry = date(expiryDate, MrzField.EXPIRY_DATE)
+            verify(MrzField.DOCUMENT_NUMBER, number.padEnd(9, '<'), documentNumberCheck)
+            verify(MrzField.BIRTH_DATE, birth, birthDateCheck)
+            verify(MrzField.EXPIRY_DATE, expiry, expiryDateCheck)
             val canDigits = can.trim()
-            if (canDigits.isNotEmpty() && !canDigits.matches(Regex("\\d{6}"))) throw MrzException("The CAN has 6 digits.")
+            if (canDigits.isNotEmpty() && !canDigits.matches(Regex("\\d{6}"))) throw MrzException(MrzProblem.CAN)
             return MrzKey(number, birth, expiry, canDigits.ifEmpty { null })
         }
 
-        private fun date(text: String, what: String): String {
+        private fun date(text: String, field: MrzField): String {
             val digits = text.trim()
-            if (!digits.matches(Regex("\\d{6}"))) throw MrzException("The $what is six digits, YYMMDD, as printed in the zone.")
+            if (!digits.matches(Regex("\\d{6}"))) throw MrzException(MrzProblem.DATE_FORMAT, field)
             val month = digits.substring(2, 4).toInt()
             val day = digits.substring(4, 6).toInt()
-            if (month !in 1..12 || day !in 1..31) throw MrzException("The $what is not a valid date.")
+            if (month !in 1..12 || day !in 1..31) throw MrzException(MrzProblem.DATE_INVALID, field)
             return digits
         }
 
-        private fun verify(what: String, field: String, typed: String) {
+        private fun verify(field: MrzField, value: String, typed: String) {
             val digit = typed.trim()
             if (digit.isEmpty()) return
-            if (digit != CheckDigit.of(field).toString()) throw MrzException("The check digit of the $what does not match. Check what you typed.")
+            if (digit != CheckDigit.of(value).toString()) throw MrzException(MrzProblem.CHECK_DIGIT, field)
         }
     }
 

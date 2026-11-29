@@ -2,79 +2,124 @@ package org.smartsocialcontracts.passportproof
 
 import android.Manifest
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
-import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.Paint
-import android.view.Gravity
-import android.view.TextureView
-import android.widget.FrameLayout
-import android.provider.Settings
-import android.widget.CheckBox
-import android.widget.TextView
 import android.os.Build
 import android.os.Bundle
-import android.text.InputType
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings.ACTION_NFC_SETTINGS
+import android.security.keystore.UserNotAuthenticatedException
+import android.view.TextureView
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager
+import org.smartsocialcontracts.passportproof.camera.BackCamera
+import org.smartsocialcontracts.passportproof.camera.CameraFailure
+import org.smartsocialcontracts.passportproof.camera.Frame
 import org.smartsocialcontracts.passportproof.core.RegistryPolicy
-import org.smartsocialcontracts.passportproof.core.chip.ActiveAuthOutcome
 import org.smartsocialcontracts.passportproof.core.chip.ChipChecks
 import org.smartsocialcontracts.passportproof.core.chip.ChipData
 import org.smartsocialcontracts.passportproof.core.chip.ChipEvent
 import org.smartsocialcontracts.passportproof.core.chip.ChipException
 import org.smartsocialcontracts.passportproof.core.chip.ChipFailure
-import org.smartsocialcontracts.passportproof.core.chip.ReadStep
+import org.smartsocialcontracts.passportproof.core.documents.Documents
+import org.smartsocialcontracts.passportproof.core.documents.RememberedDocument
+import org.smartsocialcontracts.passportproof.core.flow.DocumentOpening
 import org.smartsocialcontracts.passportproof.core.flow.FlowEvent
-import org.smartsocialcontracts.passportproof.core.flow.FlowException
 import org.smartsocialcontracts.passportproof.core.flow.NoirWitnessBuilder
 import org.smartsocialcontracts.passportproof.core.flow.ProofFlow
-import org.smartsocialcontracts.passportproof.core.flow.SodException
-import org.smartsocialcontracts.passportproof.core.ic.CertificateException
+import org.smartsocialcontracts.passportproof.core.flow.TechnicalDetails
+import org.smartsocialcontracts.passportproof.core.flow.UnsupportedDocumentException
+import org.smartsocialcontracts.passportproof.core.history.HistoryEntry
+import org.smartsocialcontracts.passportproof.core.history.Outcome
 import org.smartsocialcontracts.passportproof.core.ic.CertificateVerifier
 import org.smartsocialcontracts.passportproof.core.ic.IcAgent
 import org.smartsocialcontracts.passportproof.core.ic.IcHttpTransport
-import org.smartsocialcontracts.passportproof.core.ic.IcProtocolException
 import org.smartsocialcontracts.passportproof.core.ic.IcRejectedException
-import org.smartsocialcontracts.passportproof.core.ic.CandidException
+import org.smartsocialcontracts.passportproof.core.mrz.FrameCrop
 import org.smartsocialcontracts.passportproof.core.mrz.MrzException
 import org.smartsocialcontracts.passportproof.core.mrz.MrzKey
-import org.smartsocialcontracts.passportproof.core.mrz.MrzParser
+import org.smartsocialcontracts.passportproof.core.mrz.MrzScanner
+import org.smartsocialcontracts.passportproof.core.progress.ProofProgress
 import org.smartsocialcontracts.passportproof.core.protocol.Consent
-import org.smartsocialcontracts.passportproof.core.protocol.ChipAuth
 import org.smartsocialcontracts.passportproof.core.protocol.RegistryClient
 import org.smartsocialcontracts.passportproof.core.protocol.RegistryRefusedException
-import org.smartsocialcontracts.passportproof.core.protocol.Verified
-import org.smartsocialcontracts.passportproof.core.prover.ProverException
-import org.smartsocialcontracts.passportproof.core.protocol.RequestException
 import org.smartsocialcontracts.passportproof.core.protocol.RequestInfo
 import org.smartsocialcontracts.passportproof.core.protocol.RequestRef
+import org.smartsocialcontracts.passportproof.core.protocol.Verified
+import org.smartsocialcontracts.passportproof.core.qr.QrCode
 import org.smartsocialcontracts.passportproof.nfc.NfcScan
-import org.smartsocialcontracts.passportproof.ocr.MrzCamera
-import org.smartsocialcontracts.passportproof.ocr.TesseractMrzOcr
-import org.smartsocialcontracts.passportproof.core.mrz.MrzScanner
 import org.smartsocialcontracts.passportproof.nfc.NfcState
+import org.smartsocialcontracts.passportproof.ocr.TesseractMrzOcr
+import org.smartsocialcontracts.passportproof.store.DeviceAuth
+import org.smartsocialcontracts.passportproof.store.DocumentFiles
+import org.smartsocialcontracts.passportproof.store.FirstVersionOpening
+import org.smartsocialcontracts.passportproof.store.HistoryStore
+import org.smartsocialcontracts.passportproof.store.Settings
+import org.smartsocialcontracts.passportproof.ui.CameraScreen
+import org.smartsocialcontracts.passportproof.ui.DocumentActions
+import org.smartsocialcontracts.passportproof.ui.Failure
+import org.smartsocialcontracts.passportproof.ui.FrameGuideView
+import org.smartsocialcontracts.passportproof.ui.HistoryActions
+import org.smartsocialcontracts.passportproof.ui.HomeActions
+import org.smartsocialcontracts.passportproof.ui.MrzActions
+import org.smartsocialcontracts.passportproof.ui.MrzScreen
+import org.smartsocialcontracts.passportproof.ui.ProveActions
+import org.smartsocialcontracts.passportproof.ui.ProvingScreen
+import org.smartsocialcontracts.passportproof.ui.Remember
+import org.smartsocialcontracts.passportproof.ui.ScanActions
+import org.smartsocialcontracts.passportproof.ui.ScanState
 import org.smartsocialcontracts.passportproof.ui.Ui
-import java.io.IOException
-import java.text.DateFormat
-import java.util.Date
+import org.smartsocialcontracts.passportproof.ui.Words
+import org.smartsocialcontracts.passportproof.ui.addDocumentScreen
+import org.smartsocialcontracts.passportproof.ui.cameraScreen
+import org.smartsocialcontracts.passportproof.ui.consentScreen
+import org.smartsocialcontracts.passportproof.ui.documentPickerScreen
+import org.smartsocialcontracts.passportproof.ui.documentsScreen
+import org.smartsocialcontracts.passportproof.ui.doneScreen
+import org.smartsocialcontracts.passportproof.ui.failureScreen
+import org.smartsocialcontracts.passportproof.ui.fetchingScreen
+import org.smartsocialcontracts.passportproof.ui.historyScreen
+import org.smartsocialcontracts.passportproof.ui.homeScreen
+import org.smartsocialcontracts.passportproof.ui.licencesScreen
+import org.smartsocialcontracts.passportproof.ui.mrzScreen
+import org.smartsocialcontracts.passportproof.ui.proveScreen
+import org.smartsocialcontracts.passportproof.ui.renameScreen
+import org.smartsocialcontracts.passportproof.ui.scanScreen
+import org.smartsocialcontracts.passportproof.ui.unsupportedScreen
+import java.security.GeneralSecurityException
 import java.util.concurrent.Executors
 
-private const val TEST_REGISTRY_WARNING = "Test registry: not a real verification. Nothing that happens with this registry counts as proof of anything."
-
 private const val REQUEST_CAMERA = 1
+private const val LICENCES = "THIRD_PARTY_LICENSES.md"
 
-/** One activity, one screen at a time. State lives in memory only: nothing about the passport is stored (R1). */
+/**
+ * One activity, one screen at a time. It decides which screen comes next and does the work between them; what a screen
+ * looks like is in `ui/`. Nothing of the passport is kept past the request, unless the user asks to remember the
+ * document (R1).
+ */
 class MainActivity : Activity() {
     private val ui by lazy { Ui(this) }
+    private val words by lazy { Words(this) }
     private val worker = Executors.newSingleThreadExecutor()
+    private val clock = Handler(Looper.getMainLooper())
     private lateinit var config: AppConfig
     private val scan by lazy { NfcScan(this, worker) }
     private var scanning = false
-    private val openingStore by lazy { KeystoreOpeningStore(this) }
+    private val settings by lazy { Settings(this) }
+    private val history by lazy { HistoryStore(this) }
+    private val documents by lazy { Documents(DocumentFiles(this), FirstVersionOpening(this)) }
+    private val auth by lazy { DeviceAuth(this) }
+
+    /** The remembered documents while they are open: from the user's confirming the screen lock until the home screen. */
+    private var unlocked: List<RememberedDocument>? = null
+
+    /** The remembered document the user said they are about to read, if they chose one. */
+    private var chosen: RememberedDocument? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -89,6 +134,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        clock.removeCallbacksAndMessages(null)
         worker.shutdownNow()
         super.onDestroy()
     }
@@ -103,11 +149,17 @@ class MainActivity : Activity() {
     /** What the back button does on the screen being shown; null leaves the app. */
     private var onBack: (() -> Unit)? = null
 
-    private fun show(view: View, back: (() -> Unit)? = null, landscape: Boolean = false) {
+    /**
+     * Shows a screen. [stayAwake] keeps the display on while it is up, for the two waits the user cannot hurry: the chip
+     * read and the proof. Every other screen lets the display sleep again.
+     */
+    private fun show(view: View, back: (() -> Unit)? = null, landscape: Boolean = false, stayAwake: Boolean = false) {
         stopScan()
         stopCamera()
+        clock.removeCallbacksAndMessages(null)
         onBack = back
         requestedOrientation = if (landscape) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        if (stayAwake) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContentView(view)
         padForSystemBars(view)
     }
@@ -132,11 +184,6 @@ class MainActivity : Activity() {
         view.requestApplyInsets()
     }
 
-    private fun stopScan() {
-        if (scanning) scan.stop()
-        scanning = false
-    }
-
     override fun onPause() {
         stopScan()
         stopCamera()
@@ -149,53 +196,140 @@ class MainActivity : Activity() {
         resumeCamera?.invoke()
     }
 
-    private fun showHome(message: String? = null, typed: String = "") {
-        val field = ui.input("ipp://request?c=…&r=…", InputType.TYPE_TEXT_VARIATION_URI, lines = 3).apply { setText(typed) }
-        val children = mutableListOf<View>(
-            ui.title(getString(R.string.app_name)),
-            ui.body("Prove a fact from your passport to a service on the Internet Computer, without sharing your passport data."),
-            ui.heading("Request link"),
-            ui.body("Open a request link, or paste it here."),
-            field,
-        )
-        if (message != null) children.add(ui.error(message))
-        children.add(
-            ui.button("Continue") {
-                val text = field.text.toString()
-                val ref = RequestRef.parse(text)
-                if (ref == null) showHome("This is not a request link. It looks like ipp://request?c=<canister id>&r=<number>.", text) else fetch(ref)
-            },
-        )
-        children.add(ui.note("Nothing you enter or read from your passport leaves this phone, except the proof you approve. There are no accounts and no analytics."))
-        if (openingStore.exists()) {
-            children.add(ui.heading("Remembered document"))
-            children.add(ui.body("One document is remembered on this phone, encrypted, so that registering it again is skipped."))
-            children.add(ui.button("Forget it now") { openingStore.delete(); showHome("The remembered document was deleted.") })
-        }
-        children.add(ui.button("About and licences") { showLicences() })
-        show(ui.screen(*children.toTypedArray()))
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        auth.onResult(requestCode, resultCode)
     }
 
+    // Home, and what leads away from it.
+
+    private fun showHome(problem: Failure? = null, remark: String? = null, typed: String = "") {
+        unlocked = null
+        chosen = null
+        val actions = HomeActions(
+            scan = { withCamera(::showCodeCamera) { showHome(Failure(getString(R.string.qr_denied))) } },
+            open = { link ->
+                val ref = RequestRef.parse(link)
+                if (ref == null) showHome(Failure(getString(R.string.home_not_a_link)), typed = link) else fetch(ref)
+            },
+            documents = ::openDocuments,
+            addDocument = { if (auth.available) showMrz(info = null) else openDocuments() },
+            history = ::showHistory,
+            about = { showLicences() },
+        )
+        // A phone without a screen lock cannot have the list, so what a first version of the app left cannot move into
+        // it. That file holds DG1 under a key that asks for nothing: it is deleted, and the user is told.
+        val deleted = !auth.available && documents.dropFirstVersion()
+        val said = remark ?: getString(R.string.documents_first_version_deleted).takeIf { deleted }
+        val view = homeScreen(ui, typed, problem, said, documents.count, settings.historyOn, version(), actions)
+        show(view)
+        problem?.let { view.announceForAccessibility(it.text) }
+    }
+
+    @Suppress("DEPRECATION") // The form that takes a flags object needs API 33; the app supports 24.
+    private fun version(): String = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
+
     /** The notices the licences of JMRTD and SCUBA (LGPL) and the others require, and their full texts. */
-    private fun showLicences(file: String = "THIRD_PARTY_LICENSES.md") {
+    private fun showLicences(file: String = LICENCES) {
         val text = assets.open("licenses/$file").bufferedReader().use { it.readText() }
-        val children = mutableListOf<View>(ui.title("About and licences"), ui.body(text))
-        if (file == "THIRD_PARTY_LICENSES.md") {
-            listOf(
-                "Apache-2.0.txt", "LGPL-3.0.txt", "GPL-3.0.txt", "LGPL-2.1.txt", "Tesseract-Apache-2.0-LICENSE.txt", "Leptonica.txt",
-                "libjpeg-IJG-README.txt", "libpng.txt", "Doubango-tesseractMRZ-BSD-3-Clause.txt",
-            ).forEach { name ->
-                children.add(ui.button(name.removeSuffix(".txt").replace('-', ' ')) { showLicences(name) })
+        val texts = listOf(
+            "Apache-2.0.txt", "LGPL-3.0.txt", "GPL-3.0.txt", "LGPL-2.1.txt", "Tesseract-Apache-2.0-LICENSE.txt", "Leptonica.txt",
+            "libjpeg-IJG-README.txt", "libpng.txt", "Doubango-tesseractMRZ-BSD-3-Clause.txt",
+        )
+        val files = if (file == LICENCES) texts.map { name -> name.removeSuffix(".txt").replace('-', ' ') to { showLicences(name) } } else emptyList()
+        val back = { if (file == LICENCES) showHome() else showLicences() }
+        show(licencesScreen(ui, text, files, back), back)
+    }
+
+    private fun showHistory() {
+        val actions = HistoryActions(
+            keep = { on -> settings.historyOn = on; showHistory() },
+            delete = { entry -> history.delete(entry); showHistory() },
+            deleteAll = { history.clear(); showHistory() },
+            back = ::showHome,
+        )
+        show(historyScreen(ui, words, settings.historyOn, history.entries(), actions), back = ::showHome)
+    }
+
+    /** Notes what became of a proof that left the phone, if the user keeps a history. A history that cannot be written must not stop the request. */
+    private fun note(info: RequestInfo, outcome: Outcome) {
+        if (!settings.historyOn) return
+        try {
+            history.add(HistoryEntry.of(info, outcome, System.currentTimeMillis()))
+        } catch (e: GeneralSecurityException) {
+            // The phone's key store refused: the entry is lost, the proof is not.
+        }
+    }
+
+    // My documents: the documents the user chose to remember, behind the phone's screen lock.
+
+    /**
+     * Asks for the screen lock and opens the remembered documents. The first time after an update from the first
+     * version, the one document that version kept moves into the list.
+     */
+    private fun unlockDocuments(onOpen: () -> Unit, onLocked: () -> Unit) {
+        auth.ask(getString(R.string.documents_unlock), getString(R.string.documents_unlock_text)) { confirmed ->
+            if (!confirmed) return@ask onLocked()
+            try {
+                documents.moveFirstVersion()
+                unlocked = documents.all()
+                onOpen()
+            } catch (e: GeneralSecurityException) {
+                onLocked()
             }
         }
-        children.add(ui.button("Back") { if (file == "THIRD_PARTY_LICENSES.md") showHome() else showLicences() })
-        show(ui.screen(*children.toTypedArray()), back = { if (file == "THIRD_PARTY_LICENSES.md") showHome() else showLicences() })
     }
+
+    private fun openDocuments() {
+        if (!auth.available) {
+            unlocked = emptyList()
+            return showDocuments()
+        }
+        unlockDocuments(onOpen = ::showDocuments, onLocked = { showHome(remark = getString(R.string.documents_locked)) })
+    }
+
+    private fun showDocuments() {
+        val actions = DocumentActions(
+            add = if (auth.available) { { showMrz(info = null) } } else null,
+            showName = { document, show -> change { documents.showName(document, show) } },
+            rename = { document -> show(renameScreen(ui, document, { name -> change { documents.rename(document, name) } }, ::showDocuments), back = ::showDocuments) },
+            delete = { document ->
+                documents.delete(document)
+                unlocked = unlocked.orEmpty().filterNot { it.id == document.id }
+                showDocuments()
+            },
+            deleteAll = {
+                documents.deleteAll()
+                unlocked = emptyList()
+                showDocuments()
+            },
+            back = ::showHome,
+        )
+        show(documentsScreen(ui, words, unlocked.orEmpty(), auth.available, kept = documents.count, actions = actions), back = ::showHome)
+    }
+
+    /**
+     * Changes a remembered document and shows the list again. The key works only for a short time after the screen lock
+     * was confirmed; if that has run out, the user is asked once more and the change is made then.
+     */
+    private fun change(action: () -> RememberedDocument) {
+        try {
+            val changed = action()
+            unlocked = unlocked.orEmpty().map { if (it.id == changed.id) changed else it }
+            showDocuments()
+        } catch (e: UserNotAuthenticatedException) {
+            unlockDocuments(onOpen = { change(action) }, onLocked = ::showDocuments)
+        } catch (e: GeneralSecurityException) {
+            showHome(Failure(getString(R.string.error_documents)))
+        }
+    }
+
+    // A request: fetch it, ask the user, read the passport, prove.
 
     private fun fetch(ref: RequestRef) {
         // A link can name any canister; the app answers only the registries it was built for, before it asks anything.
-        RegistryPolicy().refusal(ref.canister, anyRegistry = config.allowLocal)?.let { return showHome(it) }
-        show(ui.screen(ui.title("Request"), ui.spinner("Asking the Internet Computer. The answer is checked against the network's root key.")), back = ::showHome)
+        RegistryPolicy().refusal(ref.canister, anyRegistry = config.allowLocal)?.let { return showHome(Failure(words.of(it, ref.canister))) }
+        show(fetchingScreen(ui, ::showHome), back = ::showHome)
         worker.execute {
             val result = try {
                 val agent = IcAgent(config.baseUrl, IcHttpTransport(config.allowLocal), CertificateVerifier(config.rootKey))
@@ -206,8 +340,8 @@ class MainActivity : Activity() {
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
                 result.fold(
-                    onSuccess = { info -> if (info == null) showHome("The registry has no request with this number.") else showConsent(info) },
-                    onFailure = { showHome(describe(it)) },
+                    onSuccess = { info -> if (info == null) showHome(Failure(getString(R.string.home_no_request))) else showConsent(info) },
+                    onFailure = { showHome(words.of(it)) },
                 )
             }
         }
@@ -215,155 +349,118 @@ class MainActivity : Activity() {
 
     private fun showConsent(info: RequestInfo) {
         val consent = Consent.of(info, System.currentTimeMillis())
-        val children = mutableListOf<View>()
-        if (consent.testRegistry) children.add(ui.banner(TEST_REGISTRY_WARNING))
-        children.addAll(listOf(
-            ui.title("A service asks for a proof"),
-            ui.heading("Who asks"),
-            ui.body("Requester"),
-            ui.identifier(consent.requester.toText()),
-            ui.body("Service canister"),
-            ui.identifier(consent.registry.toText()),
-            ui.note("The requester chose this label: “${consent.scope}”"),
-            ui.heading("What it asks"),
-        ))
-        if (consent.asks.isEmpty()) children.add(ui.body("Nothing about you. Only that this passport counts once for the requester."))
-        consent.asks.forEach { children.add(ui.body("• $it")) }
-        children.add(ui.heading("What is always shared"))
-        children.add(ui.body(consent.alwaysShared))
-        children.add(ui.note(consent.neverShared))
-        children.add(ui.heading("Valid until"))
-        children.add(ui.body(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(consent.expiresAtMs))))
-        val blocked = consent.blockedReason
-        if (blocked != null) {
-            children.add(ui.error(blocked))
-            children.add(ui.button("Back") { showHome() })
-        } else {
-            children.add(ui.button("Approve") { showMrz(info) })
-            children.add(ui.button("Decline") { showHome("You declined. Nothing was sent.") })
-        }
-        show(ui.screen(*children.toTypedArray()), back = ::showHome)
+        val view = consentScreen(ui, words, consent, onApprove = { showMrz(info) }, onDecline = { showHome(remark = getString(R.string.home_declined)) }, onBack = ::showHome)
+        show(view, back = ::showHome)
     }
 
-    /** The document's number and dates, typed by hand. OCR will fill the same [MrzKey] later. */
-    private fun showMrz(info: RequestInfo, zoneMode: Boolean = false, message: String? = null, prefill: MrzKey? = null) {
-        val children = mutableListOf<View>(
-            ui.title("Your passport"),
-            ui.body("These details open the chip. They stay on this phone and are not stored."),
-        )
-        val build: () -> MrzKey
-        if (zoneMode) {
-            val zone = ui.input("Zone lines, two or three lines", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS, lines = 4)
-            children.add(ui.heading("Machine readable zone"))
-            children.add(ui.body("Type the lines at the bottom of the photo page. The check digits in them are verified."))
-            children.add(zone)
-            build = { MrzParser.parse(zone.text.toString().lines()) }
-        } else {
-            val number = ui.input("Document number", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS).apply { prefill?.let { setText(it.documentNumber) } }
-            val numberCheck = ui.input("Check digit (optional)", InputType.TYPE_CLASS_NUMBER)
-            val birth = ui.input("Date of birth, YYMMDD", InputType.TYPE_CLASS_NUMBER).apply { prefill?.let { setText(it.birthDate) } }
-            val birthCheck = ui.input("Check digit (optional)", InputType.TYPE_CLASS_NUMBER)
-            val expiry = ui.input("Date of expiry, YYMMDD", InputType.TYPE_CLASS_NUMBER).apply { prefill?.let { setText(it.expiryDate) } }
-            val expiryCheck = ui.input("Check digit (optional)", InputType.TYPE_CLASS_NUMBER)
-            val can = ui.input("CAN (ID cards only, 6 digits)", InputType.TYPE_CLASS_NUMBER)
-            children.add(ui.heading("Document number"))
-            children.add(ui.row(number, numberCheck))
-            children.add(ui.heading("Date of birth"))
-            children.add(ui.row(birth, birthCheck))
-            children.add(ui.heading("Date of expiry"))
-            children.add(ui.row(expiry, expiryCheck))
-            children.add(ui.note("The optional check digit is the digit printed right after each field in the zone. Typing it catches typing mistakes."))
-            children.add(ui.heading("Card access number"))
-            children.add(can)
-            build = {
-                MrzKey.fromFields(
-                    number.text.toString(), birth.text.toString(), expiry.text.toString(),
-                    numberCheck.text.toString(), birthCheck.text.toString(), expiryCheck.text.toString(), can.text.toString(),
-                )
-            }
-        }
-        if (prefill != null) children.add(ui.note("Read from the camera. Compare each value with your document before you continue."))
-        if (message != null) children.add(ui.error(message))
-        children.add(
-            ui.button("Continue") {
+    /**
+     * The document's number and dates, typed by hand, read by the camera, or helped by a remembered document. [info] is
+     * the request the passport is read for. Without one, here and in the screens that follow, the passport is read to
+     * be added to My documents.
+     */
+    private fun showMrz(info: RequestInfo?, zoneMode: Boolean = false, problem: String? = null, fromCamera: MrzKey? = null) {
+        lateinit var screen: MrzScreen
+        val back = { if (info == null) leaveAdding() else showConsent(info) }
+        val actions = MrzActions(
+            next = { read ->
                 try {
-                    val key = build()
-                    showScan(info, key)
+                    showScan(info, read())
                 } catch (e: MrzException) {
-                    showMrz(info, zoneMode, e.message)
+                    screen.showProblem(words.of(e))
                 }
             },
+            camera = { withCamera({ showZoneCamera(info) }) { showMrz(info, problem = getString(R.string.camera_zone_denied)) } },
+            otherWay = { showMrz(info, !zoneMode) },
+            choose = if (info != null && chosen == null && documents.count > 0 && auth.available) { { chooseDocument(info) } } else null,
+            cancel = { leave(info) },
+            back = back,
         )
-        children.add(ui.button(if (zoneMode) "Enter the fields instead" else "Type the zone lines instead") { showMrz(info, !zoneMode) })
-        children.add(ui.button("Read the zone with the camera") { startCamera(info) })
-        children.add(ui.button("Cancel") { showHome() })
-        show(ui.screen(*children.toTypedArray()), back = { showConsent(info) })
+        screen = mrzScreen(ui, getString(if (info == null) R.string.documents_add else R.string.mrz_title), zoneMode, problem, fromCamera, chosen, actions)
+        show(screen.view, back = back)
     }
 
+    /** Where cancelling leads: home from a request, and from adding a passport back to where that started. */
+    private fun leave(info: RequestInfo?) = if (info == null) leaveAdding() else showHome()
 
-    // The camera reads the machine readable zone so that nothing has to be typed. Typing always works (R7).
+    /** Adding a passport starts from the list when the list is open, and from the home screen when it is empty. */
+    private fun leaveAdding() = if (unlocked != null) showDocuments() else showHome()
 
-    private var camera: MrzCamera? = null
+    /** Lets the user say which remembered document they are about to read. The chip is read all the same. */
+    private fun chooseDocument(info: RequestInfo) {
+        unlockDocuments(
+            onOpen = {
+                val pick = { document: RememberedDocument -> chosen = document; showMrz(info) }
+                show(documentPickerScreen(ui, words, unlocked.orEmpty(), pick, onBack = { showMrz(info) }), back = { showMrz(info) })
+            },
+            onLocked = { showMrz(info, problem = getString(R.string.documents_locked)) },
+        )
+    }
+
+    // The camera reads the machine readable zone and the QR code of a request, so that less has to be typed. Typing
+    // and pasting always work (R7).
+
+    private var camera: BackCamera? = null
     private var ocr: TesseractMrzOcr? = null
     private val ocrLock = Any()
     private var resumeCamera: (() -> Unit)? = null
-    private var cameraFor: RequestInfo? = null
+    private var cameraAnswer: ((Boolean) -> Unit)? = null
 
-    private fun startCamera(info: RequestInfo) {
-        if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
-            showCamera(info)
-        } else {
-            cameraFor = info
-            requestPermissions(arrayOf(Manifest.permission.CAMERA), REQUEST_CAMERA)
-        }
+    private fun withCamera(onAllowed: () -> Unit, onDenied: () -> Unit) {
+        if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) return onAllowed()
+        cameraAnswer = { allowed -> if (allowed) onAllowed() else onDenied() }
+        requestPermissions(arrayOf(Manifest.permission.CAMERA), REQUEST_CAMERA)
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        val info = cameraFor ?: return
         if (requestCode != REQUEST_CAMERA) return
-        if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) showCamera(info)
-        else showMrz(info, message = "The camera was not allowed. You can type the details instead.")
+        val answer = cameraAnswer
+        cameraAnswer = null
+        answer?.invoke(grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED)
     }
 
-    private fun showCamera(info: RequestInfo) {
-        val texture = TextureView(this)
-        val status = TextView(this).apply {
-            text = "Hold the page with the lines of letters and < signs at its bottom inside the frame. Keep it still and well lit."
-            setTextColor(Color.WHITE)
-            setBackgroundColor(Color.argb(160, 0, 0, 0))
-            setPadding(ui.dp(16), ui.dp(8), ui.dp(16), ui.dp(8))
-        }
-        val cancel = ui.button("Type the details instead") { showMrz(info) }
-        val bottom = android.widget.LinearLayout(this).apply {
-            orientation = android.widget.LinearLayout.VERTICAL
-            addView(status)
-            addView(cancel)
-        }
-        val root = FrameLayout(this).apply {
-            addView(texture, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-            addView(GuideView(this@MainActivity), FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-            addView(bottom, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
-        }
-        show(root, back = { showMrz(info) }, landscape = true)
-
-        val scanner = MrzScanner()
+    /** Shows a camera screen and feeds [onFrame] on the camera's thread until another screen is shown. */
+    private fun showCamera(screen: CameraScreen, picture: TextureView, back: () -> Unit, onFailure: (CameraFailure) -> Unit, onFrame: (Frame) -> Unit) {
+        show(screen.view, back, landscape = true)
         val start = {
-            camera = MrzCamera(
-                this, texture,
-                onBand = { band ->
-                    try {
-                        val text = synchronized(ocrLock) { (ocr ?: TesseractMrzOcr(this).also { ocr = it }).recognize(band) }
-                        scanner.accept(text)?.let { key -> runOnUiThread { if (!isDestroyed && camera != null) showMrz(info, prefill = key) } }
-                    } catch (e: Exception) {
-                        runOnUiThread { if (!isDestroyed && camera != null) showMrz(info, message = "Reading with the camera failed. You can type the details instead.") }
-                    }
-                },
-                onFailure = { reason -> runOnUiThread { if (!isDestroyed) showMrz(info, message = reason) } },
-            ).also { it.start() }
+            camera = BackCamera(this, picture, onFrame, onFailure = { failure -> runOnUiThread { if (!isDestroyed) onFailure(failure) } }).also { it.start() }
         }
         resumeCamera = { if (camera == null) start() }
         start()
+    }
+
+    /** Runs [action] on the main thread if the camera screen that asked for it is still the one shown. */
+    private fun fromCamera(action: () -> Unit) = runOnUiThread { if (!isDestroyed && camera != null) action() }
+
+    private fun showZoneCamera(info: RequestInfo?) {
+        val picture = TextureView(this)
+        val byHand = { showMrz(info) }
+        val screen = cameraScreen(ui, picture, FrameGuideView.ZONE, getString(R.string.camera_zone_picture), getString(R.string.camera_zone_hint), getString(R.string.camera_type_instead), byHand, byHand)
+        val scanner = MrzScanner()
+        showCamera(screen, picture, byHand, onFailure = { showMrz(info, problem = words.of(it)) }) { frame ->
+            try {
+                val band = FrameCrop.band(frame.luma, frame.rowStride, frame.width, frame.height, frame.rotation)
+                val text = synchronized(ocrLock) { (ocr ?: TesseractMrzOcr(this).also { ocr = it }).recognize(band) }
+                scanner.accept(text)?.let { key -> fromCamera { showMrz(info, fromCamera = key) } }
+            } catch (e: Exception) {
+                fromCamera { showMrz(info, problem = getString(R.string.camera_zone_failed)) }
+            }
+        }
+    }
+
+    /** Reads a request's QR code. What it says goes the way of a pasted link: only a request link is followed. */
+    private fun showCodeCamera() {
+        val picture = TextureView(this)
+        val screen = cameraScreen(ui, picture, FrameGuideView.CODE, getString(R.string.qr_picture), getString(R.string.qr_hint), getString(R.string.qr_paste_instead), { showHome() }, { showHome() })
+        showCamera(screen, picture, back = { showHome() }, onFailure = { showHome(Failure(words.of(it))) }) { frame ->
+            val text = QrCode.read(frame.luma, frame.rowStride, frame.width, frame.height) ?: return@showCamera
+            val ref = RequestRef.parse(text)
+            val otherCode = getString(R.string.qr_other_code)
+            fromCamera {
+                // The same code stays in view frame after frame: say it once, or a screen reader repeats it twice a second.
+                if (ref != null) fetch(ref) else if (screen.status.text.toString() != otherCode) screen.status.text = otherCode
+            }
+        }
     }
 
     private fun stopCamera() {
@@ -376,59 +473,43 @@ class MainActivity : Activity() {
         }
     }
 
-    /** The frame in which the zone must lie: the same band as the one that is read. */
-    private class GuideView(context: android.content.Context) : View(context) {
-        private val line = Paint().apply { color = Color.WHITE; style = Paint.Style.STROKE; strokeWidth = 4f }
-        private val shade = Paint().apply { color = Color.argb(110, 0, 0, 0) }
-
-        override fun onDraw(canvas: Canvas) {
-            val w = width.toFloat()
-            val h = height.toFloat()
-            val left = w * 0.04f
-            val right = w * 0.96f
-            val top = h * 0.30f
-            val bottom = h * 0.70f
-            canvas.drawRect(0f, 0f, w, top, shade)
-            canvas.drawRect(0f, bottom, w, h, shade)
-            canvas.drawRect(left, top, right, bottom, line)
-        }
-    }
+    // Reading the chip.
 
     /** Set while the scan screen is up, so that coming back to the app starts listening again. */
     private var resumeScan: (() -> Unit)? = null
 
-    /** Waits for the document, reads the chip, and goes on only if what it gave hangs together. */
-    private fun showScan(info: RequestInfo, key: MrzKey, message: String? = null, status: String? = null) {
+    private fun stopScan() {
         resumeScan = null
-        val state = scan.state()
-        val statusView = ui.body(status ?: "Waiting for the document…")
-        val children = mutableListOf<View>(
-            ui.title("Read the chip"),
-            ui.body("Hold the document against the back of your phone, with the page that has your photo touching it. Keep still until the next screen appears. This can take up to half a minute."),
-            ui.note("If nothing happens, move the document slowly along the back of the phone: the NFC antenna sits in a different place on every phone. Thick or metal covers can block the signal."),
-        )
-        if (message != null) children.add(ui.error(message))
-        when (state) {
-            NfcState.ABSENT -> children.add(ui.error("This phone has no NFC, so it cannot read a passport."))
-            NfcState.DISABLED -> {
-                children.add(ui.error("NFC is switched off."))
-                children.add(ui.button("Open NFC settings") { startActivity(Intent(Settings.ACTION_NFC_SETTINGS)) })
-            }
-            NfcState.READY -> {
-                children.add(ui.spinner(""))
-                children.add(statusView)
-            }
+        if (scanning) scan.stop()
+        scanning = false
+    }
+
+    /** Waits for the document, reads the chip, and goes on only if what it gave hangs together. */
+    private fun showScan(info: RequestInfo?, key: MrzKey, failed: ScanState.Failed? = null) {
+        val state = when (scan.state()) {
+            NfcState.ABSENT -> ScanState.NoNfc
+            NfcState.DISABLED -> ScanState.NfcOff
+            NfcState.READY -> failed ?: ScanState.Listening
         }
-        children.add(ui.button("Change the document details") { showMrz(info) })
-        children.add(ui.button("Cancel") { showHome() })
-        show(ui.screen(*children.toTypedArray()), back = { showMrz(info) })
-        if (state != NfcState.READY) return
+        val actions = ScanActions(
+            retry = { showScan(info, key) },
+            changeDetails = { showMrz(info) },
+            nfcSettings = { startActivity(Intent(ACTION_NFC_SETTINGS)) },
+            cancel = { leave(info) },
+            back = { showMrz(info) },
+        )
+        val screen = scanScreen(ui, state, scan.antenna(), actions)
+        show(screen.view, back = { showMrz(info) }, stayAwake = state == ScanState.Listening)
+        // Back from the NFC settings: look again whether it is on now.
+        if (state == ScanState.NfcOff) resumeScan = { if (scan.state() == NfcState.READY) showScan(info, key) }
+        if (state != ScanState.Listening) return
 
         val start = {
             scanning = true
-            scan.start(key, info.aaChallenge, object : NfcScan.Listener {
+            // Without a request there is no number for the chip to sign: the chip is read, not challenged.
+            scan.start(key, info?.aaChallenge, object : NfcScan.Listener {
                 override fun onEvent(event: ChipEvent) {
-                    runOnUiThread { (statusView as TextView).text = describe(event) }
+                    runOnUiThread { screen.status?.text = words.of(event) }
                 }
 
                 override fun onResult(result: Result<ChipData>) {
@@ -440,151 +521,190 @@ class MainActivity : Activity() {
         start()
     }
 
-    private fun describe(event: ChipEvent): String = when (event) {
-        is ChipEvent.Retrying -> "The connection was lost. Hold the document still (try ${event.attempt + 1} of ${event.maxAttempts})."
-        is ChipEvent.Step -> when (event.step) {
-            ReadStep.CONNECTING -> "Document found. Hold still."
-            ReadStep.UNLOCKING -> "Unlocking the chip…"
-            ReadStep.READING_COM -> "Reading the chip's file list…"
-            ReadStep.READING_SOD -> "Reading the chip's security file…"
-            ReadStep.READING_DG1 -> "Reading the document data…"
-            ReadStep.READING_DG15 -> "Reading the chip's authentication key…"
-            ReadStep.ACTIVE_AUTHENTICATION -> "Asking the chip to prove it is genuine…"
-            ReadStep.DONE -> "Done."
-        }
-    }
-
-    private fun onChipResult(info: RequestInfo, key: MrzKey, result: Result<ChipData>) {
+    private fun onChipResult(info: RequestInfo?, key: MrzKey, result: Result<ChipData>) {
         result.fold(
             onSuccess = { data ->
                 val problems = ChipChecks.problems(data)
-                if (problems.isNotEmpty()) showScan(info, key, problems.joinToString(" ") + " Try again.")
-                else showProve(info, data)
+                when {
+                    problems.isNotEmpty() -> showScan(info, key, ScanState.Failed(problems.joinToString(" ") { words.of(it) }, wrongDetails = false))
+                    info == null -> showAdd(data)
+                    else -> showProve(info, data)
+                }
             },
             onFailure = { e ->
-                val failure = (e as? ChipException)?.failure
-                val text = when (failure) {
-                    ChipFailure.ACCESS_DENIED -> "The chip did not accept the document details. Check the number and the dates, then try again."
-                    ChipFailure.UNSUPPORTED -> e.message ?: "This document is not supported."
-                    ChipFailure.CONNECTION_LOST, ChipFailure.TIMEOUT -> "The connection to the chip kept breaking. Hold the document still against the phone and try again."
-                    else -> "Reading the chip failed. Try again."
-                }
-                showScan(info, key, text)
+                val failure = (e as? ChipException)?.failure ?: ChipFailure.OTHER
+                showScan(info, key, ScanState.Failed(words.of(failure), wrongDetails = failure == ChipFailure.ACCESS_DENIED))
             },
         )
     }
 
-    /** The document is read and hangs together: ask whether to remember it, then register and prove. */
-    private fun showProve(info: RequestInfo, chip: ChipData) {
-        val aa = when (val outcome = chip.activeAuth) {
-            is ActiveAuthOutcome.Done -> "The chip answered the authentication challenge."
-            is ActiveAuthOutcome.NotSupported -> "This document cannot prove that its chip is present."
-            is ActiveAuthOutcome.Skipped -> "Chip authentication was not requested."
-            is ActiveAuthOutcome.Failed -> outcome.reason
-        }
-        val remember = CheckBox(this).apply {
-            text = "Remember this document on this phone"
-            textSize = 16f
-        }
-        show(
-            ui.screen(
-                ui.title("Make the proof"),
-                ui.body("The document was read and its data hangs together. $aa"),
-                ui.body("The proof is made on this phone. The first time, the document is also registered, which takes longer."),
-                remember,
-                ui.note("If you remember it, the data that links this phone to its registration is kept encrypted on this phone, so that next time registering is skipped. You can delete it from the home screen with one tap. If not, nothing is stored."),
-                ui.button("Start") { runFlow(info, chip, remember.isChecked) },
-                ui.button("Cancel") { showHome() },
-            ),
-            back = { showMrz(info) },
+    // Adding a passport to My documents, without a request.
+
+    /**
+     * A passport was read to be kept, not to answer a request: ask for a nickname and keep what will skip its
+     * registration later. Nothing is registered here and nothing is sent: the registry takes a registration only for a
+     * request, so the first request answered with this passport registers it.
+     */
+    private fun showAdd(chip: ChipData, problem: String? = null) {
+        val known = unlocked.orEmpty().firstOrNull { it.isFor(chip) }
+        show(addDocumentScreen(ui, known?.let(::nameOf), problem, onAdd = { wanted -> add(chip, wanted) }, onCancel = ::leaveAdding), back = ::leaveAdding)
+    }
+
+    /** Keeps the passport. Writing to the list needs the screen lock confirmed a moment ago, so it is asked for now. */
+    private fun add(chip: ChipData, wanted: Remember) {
+        unlockDocuments(
+            onOpen = {
+                try {
+                    val known = unlocked.orEmpty().any { it.isFor(chip) }
+                    if (!known) unlocked = unlocked.orEmpty() + documents.remember(DocumentOpening.from(chip), wanted.nickname, wanted.showName)
+                    showDocuments()
+                } catch (e: UnsupportedDocumentException) {
+                    showUnsupported(info = null, chip, e)
+                } catch (e: Exception) {
+                    showAdd(chip, words.of(e).text)
+                }
+            },
+            onLocked = { showAdd(chip, getString(R.string.documents_locked)) },
         )
     }
 
-    private fun runFlow(info: RequestInfo, chip: ChipData, remember: Boolean) {
-        val status = ui.body("Starting…")
-        var lastEvent: FlowEvent? = null
-        show(ui.screen(ui.title("Proving"), ui.spinner(""), status, ui.note("Keep the app open. Nothing leaves the phone except the proof.")), back = null)
+    private fun nameOf(document: RememberedDocument) = document.nickname.ifEmpty { getString(R.string.document_unnamed) }
+
+    // Proving.
+
+    /** The document is read and hangs together: ask whether to remember it, then register and prove. */
+    private fun showProve(info: RequestInfo, chip: ChipData, locked: Boolean = false) {
+        val actions = ProveActions(
+            start = { remember -> start(info, chip, remember) },
+            startWithout = if (locked) { { unlocked = emptyList(); begin(info, chip, remember = null) } } else null,
+            cancel = ::showHome,
+            back = { showMrz(info) },
+        )
+        val known = unlocked?.firstOrNull { it.isFor(chip) }
+        val notChosen = chosen?.takeIf { !it.isFor(chip) }
+        show(proveScreen(ui, words.of(chip.activeAuth), known?.let(::nameOf), notChosen?.let(::nameOf), auth.available, actions), back = { showMrz(info) })
+    }
+
+    /** Opens My documents first if this request needs them: to find the document that was read, or to add it. */
+    private fun start(info: RequestInfo, chip: ChipData, remember: Remember?) {
+        val needed = unlocked == null && auth.available && (remember != null || documents.count > 0)
+        if (!needed) return begin(info, chip, remember)
+        unlockDocuments(onOpen = { begin(info, chip, remember) }, onLocked = { showProve(info, chip, locked = true) })
+    }
+
+    /**
+     * Takes the remembered document's opening, or makes a fresh one and remembers the document if the user asked. This
+     * happens before the proof, while the key still works after the screen lock; a document that then fails to register
+     * is forgotten again ([runFlow]).
+     */
+    private fun begin(info: RequestInfo, chip: ChipData, remember: Remember?) {
+        var added: RememberedDocument? = null
+        val opening = try {
+            val known = unlocked.orEmpty().firstOrNull { it.isFor(chip) }
+            if (known != null) {
+                documents.seen(known, chip).opening(chip)
+            } else {
+                DocumentOpening.from(chip).also { if (remember != null) added = documents.remember(it, remember.nickname, remember.showName) }
+            }
+        } catch (e: UserNotAuthenticatedException) {
+            // The key's short time ran out between the screen lock and here: ask again.
+            unlocked = null
+            return start(info, chip, remember)
+        } catch (e: Exception) {
+            return showFailure(info, chip, e, maybeSent = false)
+        }
+        runFlow(info, chip, opening, added)
+    }
+
+    private fun runFlow(info: RequestInfo, chip: ChipData, opening: DocumentOpening, added: RememberedDocument?) {
+        val progress = ProofProgress(settings.provingSpeed)
+        val screen = ProvingScreen(ui, words)
+        var last: FlowEvent? = null
+        show(screen.view, back = null, stayAwake = true)
+        tick { screen.show(progress.steps()) }
         worker.execute {
             val result = try {
                 val agent = IcAgent(config.baseUrl, IcHttpTransport(config.allowLocal), CertificateVerifier(config.rootKey))
-                val flow = ProofFlow(RegistryClient(agent, info.registry), NativeProverAdapter(this), AssetCircuitSource(this), NoirWitnessBuilder(), openingStore, merklePath = ::nativeMerklePath)
-                Result.success(flow.run(info, chip, remember) { event -> lastEvent = event; runOnUiThread { (status as TextView).text = describe(event) } })
+                val flow = ProofFlow(RegistryClient(agent, info.registry), NativeProverAdapter(this), AssetCircuitSource(this), NoirWitnessBuilder(), merklePath = ::nativeMerklePath)
+                Result.success(
+                    flow.run(info, chip, opening) { event ->
+                        runOnUiThread {
+                            last = event
+                            progress.on(event)
+                            screen.show(progress.steps())
+                        }
+                    },
+                )
             } catch (e: Exception) {
                 Result.failure(e)
             }
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
+                // What this run measured makes the next run's estimates better, however it ended.
+                settings.provingSpeed = progress.speed
                 result.fold(
-                    onSuccess = { showResult(info, it) },
-                    onFailure = { showFailure(info, chip, describe(it) + afterSubmit(lastEvent, it)) },
+                    onSuccess = {
+                        note(info, Outcome.ACCEPTED)
+                        showDone(info, it)
+                    },
+                    onFailure = { onFlowFailure(info, chip, it, last, added) },
                 )
             }
         }
     }
 
+    /** Calls [update] now and once a second, until another screen is shown. */
+    private fun tick(update: () -> Unit) {
+        update()
+        clock.postDelayed({ tick(update) }, 1000)
+    }
+
     /**
-     * The registry answers a proof once, and only the requester can read the result. If the answer was lost on the
-     * way back, the proof may have been recorded: say so, and do not suggest sending it again.
+     * The registry answers a proof once, and only the requester can read the result. If the proof was sent and the
+     * registry's answer is not a clear refusal, the proof may have been recorded: say so, and note it as uncertain.
      */
-    private fun afterSubmit(last: FlowEvent?, e: Throwable): String =
-        if (last == FlowEvent.Submitting && (e is IOException || e is IcProtocolException || e is CertificateException)) {
-            " The registry may have received the proof. Ask the requester whether it arrived before trying again."
-        } else {
-            ""
+    private fun onFlowFailure(info: RequestInfo, chip: ChipData, e: Throwable, last: FlowEvent?, added: RememberedDocument?) {
+        val sent = last == FlowEvent.Submitting
+        val refused = e is RegistryRefusedException || e is IcRejectedException
+        if (sent) note(info, if (refused) Outcome.REFUSED else Outcome.UNCERTAIN)
+        // A document remembered for this request that never got registered would only be a dead entry in the list.
+        val registered = sent || last == FlowEvent.Proving
+        if (added != null && !registered) {
+            documents.delete(added)
+            unlocked = unlocked.orEmpty().filterNot { it.id == added.id }
         }
-
-    private fun describe(event: FlowEvent): String = when (event) {
-        FlowEvent.CheckingProver -> "Checking the prover…"
-        FlowEvent.ReadingTree -> "Reading the registry's document tree…"
-        is FlowEvent.Registering -> "Registering the document (step ${event.step} of ${event.of})…"
-        FlowEvent.Proving -> "Making the proof…"
-        FlowEvent.Submitting -> "Sending the proof…"
+        showFailure(info, chip, e, maybeSent = sent && !refused)
     }
 
-    private fun showFailure(info: RequestInfo, chip: ChipData, message: String) {
-        show(
-            ui.screen(ui.title("The proof was not made"), ui.error(message), ui.note("Nothing was sent."), ui.button("Try again") { showProve(info, chip) }, ui.button("Home") { showHome() }),
-            back = { showProve(info, chip) },
-        )
+    private fun showFailure(info: RequestInfo, chip: ChipData, e: Throwable, maybeSent: Boolean) {
+        val unsupported = e as? UnsupportedDocumentException ?: e.cause as? UnsupportedDocumentException
+        if (unsupported != null) return showUnsupported(info, chip, unsupported)
+        val again = { showProve(info, chip) }
+        show(failureScreen(ui, words.of(e), maybeSent, onRetry = again, onHome = ::showHome, onBack = again), back = again)
     }
 
-    /** What the registry recorded, in plain words. */
-    private fun showResult(info: RequestInfo, verified: Verified) {
-        val lines = mutableListOf<String>()
-        verified.nationality?.let { lines.add("Nationality: $it") }
-        verified.ageOver?.let { lines.add("At least $it years old") }
-        if (info.query.notExpired) lines.add(if (verified.expiryChecked) "The passport has not expired" else "Expiry was not checked")
-        lines.add(
-            when (verified.chipAuth) {
-                ChipAuth.AA_FRESH -> "The chip proved it was present for this request"
-                ChipAuth.AA_SKIPPED -> "The chip's presence was not proven (the document can do it, but this proof did not)"
-                ChipAuth.NONE_UNSUPPORTED -> "The chip's presence cannot be proven: this document does not support it"
-            },
-        )
-        val banner = if (verified.isTestResult) listOf(ui.banner(TEST_REGISTRY_WARNING)) else emptyList()
-        show(
-            ui.screen(
-                *banner.toTypedArray(),
-                ui.title(if (verified.isTestResult) "Proof accepted by a test registry" else "Proof accepted"),
-                ui.body("The registry verified the proof. The requester can now see:"),
-                *lines.map { ui.body("• $it") }.toTypedArray(),
-                ui.note("Your identifier for this requester: ${verified.nullifier.take(8).joinToString("") { "%02x".format(it) }}… It is the same each time you answer this requester."),
-                ui.button("Done") { showHome() },
-            ),
-            back = { showHome() },
-        )
+    /** The document uses something no circuit covers. The details the user can copy name algorithms and key sizes only. */
+    private fun showUnsupported(info: RequestInfo?, chip: ChipData, e: UnsupportedDocumentException) {
+        val details = TechnicalDetails.of(chip, version())
+        val copy = { getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(getString(R.string.unsupported_details), details)) }
+        val back = { showMrz(info) }
+        show(unsupportedScreen(ui, e.message.orEmpty(), details, copy, onHome = ::showHome, onBack = back), back = back)
     }
 
-    private fun describe(e: Throwable): String = when (e) {
-        is RequestException -> "${e.message}. The request was ignored."
-        is CertificateException -> "The answer could not be verified against the network's root key, so it was ignored."
-        is IcRejectedException -> "The service refused the request: ${e.message}"
-        is RegistryRefusedException -> "The registry refused: ${e.message}"
-        is FlowException, is ProverException, is SodException -> e.message ?: "The proof could not be made."
-        is IcProtocolException, is CandidException -> "The network's answer was not in the expected format."
-        is IOException -> "The network could not be reached. Check the connection and try again."
-        is IllegalArgumentException -> "This request cannot be used: ${e.message}"
-        else -> "Something went wrong: ${e::class.simpleName}"
+    /** What the registry recorded, in plain words, and where the user can go back to. */
+    private fun showDone(info: RequestInfo, verified: Verified) {
+        val sees = listOfNotNull(
+            getString(R.string.result_once),
+            verified.nationality?.let { getString(R.string.result_nationality, it) },
+            verified.ageOver?.let { getString(R.string.result_age, it) },
+            getString(if (verified.expiryChecked) R.string.result_not_expired else R.string.result_expiry_unchecked).takeIf { info.query.notExpired },
+        )
+        val identifier = verified.nullifier.take(8).joinToString("") { "%02x".format(it) }
+        // A request carries no return link yet (it comes with a change of the registry's API). When it does, this is
+        // where it becomes the action of the screen's "go back" button; until then the screen only names the requester.
+        val onReturn: (() -> Unit)? = null
+        val view = doneScreen(ui, info.scope, verified.isTestResult, sees, words.of(verified.chipAuth), identifier, settings.historyOn, onReturn, onHome = ::showHome)
+        show(view, back = ::showHome)
     }
 
     @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")

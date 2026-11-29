@@ -57,7 +57,7 @@ object MrzText {
     }
 
     private fun fields(number: String, numberCheck: Char, birth: String, birthCheck: Char, expiry: String, expiryCheck: Char): MrzKey {
-        if (!(numberCheck.isDigit() && birthCheck.isDigit() && expiryCheck.isDigit())) throw MrzException("Check digits are not digits")
+        if (!(numberCheck.isDigit() && birthCheck.isDigit() && expiryCheck.isDigit())) throw MrzException(MrzProblem.CHECK_DIGIT)
         return MrzKey.fromFields(number, birth, expiry, numberCheck.toString(), birthCheck.toString(), expiryCheck.toString())
     }
 

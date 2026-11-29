@@ -1,8 +1,14 @@
+import java.awt.Color
+import java.awt.RenderingHints
+import java.awt.image.BufferedImage
+import java.awt.image.IndexColorModel
 import java.security.MessageDigest
+import javax.imageio.ImageIO
 
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.paparazzi)
 }
 
 /**
@@ -167,4 +173,53 @@ tasks.withType<Test>().configureEach {
     dependsOn(runtimeDependencyList)
     systemProperty("policy.repoRoot", rootProject.projectDir.parentFile.absolutePath)
     systemProperty("policy.dependencies", layout.buildDirectory.file("policy/runtime-dependencies.txt").get().asFile.absolutePath)
+    // ScreensTest draws some two hundred pictures of whole screens; the default half gigabyte is not enough for that.
+    maxHeapSize = "2g"
+}
+
+/**
+ * Keeps the pictures ScreensTest draws of every screen (the app's own window is FLAG_SECURE, so a phone cannot take
+ * them). Paparazzi's record task writes them to src/test/snapshots; from there each goes by the set its name starts
+ * with: "all" to docs/ui, "readme" to docs/ui/readme, the sets that are only looked at to build/ui. The palette is
+ * greys only, so the pictures are stored as PNG of sixteen greys, a fraction of the size (the greys of the palette
+ * come out a shade off). Nothing stays in src/test/snapshots: the pictures are documentation, not a test's expectation.
+ */
+val screenshots by tasks.registering {
+    dependsOn("recordPaparazziDebug")
+    val recorded = layout.projectDirectory.dir("src/test/snapshots").asFile
+    val docs = rootProject.file("../docs/ui")
+    val lookedAt = layout.buildDirectory.dir("ui").get().asFile
+    val levels = ByteArray(16) { (it * 17).toByte() }
+    val sixteenGreys = IndexColorModel(4, 16, levels, levels, levels)
+    doLast {
+        // A screen that no longer exists must not leave its picture behind.
+        listOf(docs, File(docs, "readme")).forEach { folder -> folder.listFiles { f -> f.extension == "png" }.orEmpty().forEach { it.delete() } }
+        for (file in File(recorded, "images").listFiles().orEmpty().sortedBy { it.name }) {
+            val name = file.name.substringAfterLast('_') // "<set>.<screen>.png"
+            val folder = when (val set = name.substringBefore('.')) {
+                "all" -> docs
+                "readme" -> File(docs, "readme")
+                else -> File(lookedAt, set)
+            }
+            val picture = ImageIO.read(file)
+            val grey = BufferedImage(picture.width, picture.height, BufferedImage.TYPE_BYTE_BINARY, sixteenGreys)
+            grey.createGraphics().apply {
+                setRenderingHint(RenderingHints.KEY_DITHERING, RenderingHints.VALUE_DITHER_DISABLE)
+                drawImage(picture, 0, 0, Color.WHITE, null)
+            }.dispose()
+            ImageIO.write(grey, "png", File(folder.apply { mkdirs() }, name.substringAfter('.')))
+        }
+        recorded.deleteRecursively()
+        // The page that shows them side by side when the folder is opened on GitHub.
+        val screens = docs.list().orEmpty().filter { it.endsWith("-light.png") }.map { it.removeSuffix("-light.png") }.sorted()
+        val rows = screens.joinToString("\n") { "| ${it.replace('-', ' ')} | <img src=\"$it-light.png\" width=\"240\"> | <img src=\"$it-dark.png\" width=\"240\"> |" }
+        File(docs, "README.md").writeText(
+            "# The app's screens\n\n" +
+                "Every screen of the Android app in the states worth looking at, in the order of a request, light and dark. The app's\n" +
+                "window cannot be photographed (`FLAG_SECURE`), so a test draws its screens on the JVM; the people, services and\n" +
+                "documents in them are made up. Written by `tools/sandbox.sh tools/build.sh :android:screenshots` in `app/`; do not edit\n" +
+                "(app/README.md, \"The screens\").\n\n" +
+                "| Screen | Light | Dark |\n|---|---|---|\n$rows\n",
+        )
+    }
 }

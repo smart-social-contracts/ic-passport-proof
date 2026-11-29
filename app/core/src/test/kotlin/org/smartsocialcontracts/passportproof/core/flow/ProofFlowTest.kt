@@ -1,8 +1,6 @@
 package org.smartsocialcontracts.passportproof.core.flow
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -10,7 +8,9 @@ import org.smartsocialcontracts.passportproof.core.chip.ActiveAuthOutcome
 import org.smartsocialcontracts.passportproof.core.chip.ChipData
 import org.smartsocialcontracts.passportproof.core.chip.ReplayChipReader
 import org.smartsocialcontracts.passportproof.core.chip.ToolPassport
+import org.smartsocialcontracts.passportproof.core.documents.Documents
 import org.smartsocialcontracts.passportproof.core.protocol.Protocol
+import org.smartsocialcontracts.passportproof.core.protocol.RequestInfo
 import org.smartsocialcontracts.passportproof.core.prover.ProverException
 import java.math.BigInteger
 
@@ -27,25 +27,33 @@ class ProofFlowTest {
         registry: FakeRegistry = FakeRegistry(),
         prover: FakeProver = FakeProver(),
         witness: WitnessBuilder = FakeWitnessBuilder(),
-        store: OpeningStore = NoOpeningStore,
-    ) = ProofFlow(registry, prover, fakeCircuits, witness, store, clock)
+    ) = ProofFlow(registry, prover, fakeCircuits, witness, clock)
+
+    /** Answers with a document that is not remembered: a fresh opening. */
+    private fun ProofFlow.answer(request: RequestInfo, chip: ChipData, onEvent: (FlowEvent) -> Unit = noEvents) =
+        run(request, chip, DocumentOpening.from(chip), onEvent)
 
     @Test
     fun registersThenProvesThenSubmits() {
         val registry = FakeRegistry()
         val prover = FakeProver()
         val events = mutableListOf<FlowEvent>()
-        val verified = flow(registry, prover).run(request, chip(), remember = false) { events.add(it) }
+        val verified = flow(registry, prover).answer(request, chip()) { events.add(it) }
 
         assertEquals(7L, verified.requestId)
-        assertEquals(listOf("reg_dsc_rsa2048_sha256", "reg_sod_rsa2048_sha256", "reg_dg_sha256", "request_aa_rsa"), prover.proved)
+        val registration = listOf("reg_dsc_rsa2048_sha256", "reg_sod_rsa2048_sha256", "reg_dg_sha256")
+        assertEquals(registration + "request_aa_rsa", prover.proved)
         assertEquals(1, registry.registered.size)
         assertEquals("the registry takes a registration only for a request", listOf(7L), registry.registeredFor)
         val (id, proof) = registry.submitted.single()
         assertEquals(7L, id)
         assertEquals("request_aa_rsa", proof.circuitId)
         assertEquals(
-            listOf(FlowEvent.CheckingProver, FlowEvent.ReadingTree, FlowEvent.Registering(1, 3), FlowEvent.Registering(2, 3), FlowEvent.Registering(3, 3), FlowEvent.Proving, FlowEvent.Submitting),
+            listOf(
+                FlowEvent.CheckingProver, FlowEvent.ReadingTree, FlowEvent.Plan(registration, "request_aa_rsa"),
+                FlowEvent.Registering(1, 3), FlowEvent.Registering(2, 3), FlowEvent.Registering(3, 3), FlowEvent.SendingRegistration,
+                FlowEvent.Proving, FlowEvent.Submitting,
+            ),
             events,
         )
     }
@@ -53,7 +61,7 @@ class ProofFlowTest {
     @Test
     fun theProofIsMadeForTheDocumentLeafAtItsPosition() {
         val registry = FakeRegistry()
-        flow(registry).run(request, chip(), remember = false, onEvent = noEvents)
+        flow(registry).answer(request, chip())
         val opened = org.smartsocialcontracts.passportproof.core.crypto.PublicInputs.parse("request_aa_rsa", registry.submitted.single().second.publicInputs)
         assertEquals(BigInteger(1, registry.documentTree().root), opened["tree_root"])
         assertEquals(request.scopeId, opened["scope_id"])
@@ -61,33 +69,55 @@ class ProofFlowTest {
     }
 
     @Test
-    fun aRememberedOpeningSkipsRegistration() {
+    fun anOpeningThatIsRegisteredSkipsRegistration() {
         val registry = FakeRegistry()
-        val store = MemoryOpeningStore()
-        flow(registry, store = store).run(request, chip(), remember = true, onEvent = noEvents)
-        assertNotNull(store.saved)
+        val opening = DocumentOpening.from(chip())
+        flow(registry).run(request, chip(), opening, noEvents)
 
         val prover = FakeProver()
-        flow(registry, prover, store = store).run(TestRequests.build(requestId = 8), chip(challengeOf = Protocol.aaChallenge(TestRequests.build(requestId = 8).binding)), remember = true, onEvent = noEvents)
+        val events = mutableListOf<FlowEvent>()
+        val next = TestRequests.build(requestId = 8)
+        flow(registry, prover).run(next, chip(challengeOf = Protocol.aaChallenge(next.binding)), opening) { events.add(it) }
         assertEquals("only the request proof", listOf("request_aa_rsa"), prover.proved)
         assertEquals(1, registry.registered.size)
+        assertTrue("the plan lists no registration", FlowEvent.Plan(emptyList(), "request_aa_rsa") in events)
     }
 
     @Test
-    fun nothingIsStoredWithoutConsent() {
-        val store = MemoryOpeningStore()
-        flow(store = store).run(request, chip(), remember = false, onEvent = noEvents)
-        assertNull(store.saved)
-    }
-
-    @Test
-    fun anOpeningOfAnotherDocumentIsNotUsed() {
-        val store = MemoryOpeningStore()
-        val other = ToolPassport.rsaAa()
-        store.saved = DocumentOpening.from(ReplayChipReader(other).read(other.key, null) {})
+    fun aPassportAddedWithoutARequestIsRegisteredByTheFirstRequestAndSkippedByTheNext() {
+        // "Add a passport" in My documents: the passport is read and kept. There is no request, so the chip is not
+        // challenged, and nothing is registered: the registry takes a registration only for a request.
         val registry = FakeRegistry()
-        flow(registry, store = store).run(request, chip(), remember = false, onEvent = noEvents)
-        assertEquals(1, registry.registered.size)
+        val storage = MemoryDocumentStorage()
+        val documents = Documents(storage, MemoryFirstVersion())
+        documents.remember(DocumentOpening.from(chip(challengeOf = null)), "Mine", showName = false)
+        assertEquals("the record is kept", 1, storage.records.size)
+        assertEquals("adding asks and tells the registry nothing", 0, registry.calls)
+
+        // The first request answered with it registers it, for that request.
+        val first = chip()
+        val prover = FakeProver()
+        flow(registry, prover).run(request, first, documents.find(first)!!.opening(first), noEvents)
+        assertEquals(listOf(7L), registry.registeredFor)
+        assertEquals("three registration proofs and the request's", 4, prover.proved.size)
+
+        // The next request finds it registered.
+        val next = TestRequests.build(requestId = 8)
+        val second = chip(challengeOf = Protocol.aaChallenge(next.binding))
+        val again = FakeProver()
+        flow(registry, again).run(next, second, documents.find(second)!!.opening(second), noEvents)
+        assertEquals("only the request proof", listOf("request_aa_rsa"), again.proved)
+        assertEquals("still registered once", 1, registry.registered.size)
+        assertEquals(2, registry.submitted.size)
+    }
+
+    @Test
+    fun aFreshOpeningOfARegisteredDocumentRegistersAgain() {
+        val registry = FakeRegistry()
+        flow(registry).answer(request, chip())
+        val next = TestRequests.build(requestId = 8)
+        flow(registry).answer(next, chip(challengeOf = Protocol.aaChallenge(next.binding)))
+        assertEquals(2, registry.registered.size)
     }
 
     @Test
@@ -95,20 +125,20 @@ class ProofFlowTest {
         val registry = FakeRegistry()
         for (version in listOf("bb 6.0.0", "5.2.10", "", "bb 5.2")) {
             val prover = FakeProver(version)
-            val e = assertThrows(version, ProverException::class.java) { flow(registry, prover).run(request, chip(), false, noEvents) }
+            val e = assertThrows(version, ProverException::class.java) { flow(registry, prover).answer(request, chip()) }
             assertTrue(e.message!!.contains("5.2.1"))
             assertTrue(prover.proved.isEmpty())
         }
         assertTrue(registry.registered.isEmpty())
         // The version may be reported in any wording that contains it as a whole number.
-        flow(prover = FakeProver("barretenberg v5.2.1 (aarch64)")).run(request, chip(), false, noEvents)
+        flow(prover = FakeProver("barretenberg v5.2.1 (aarch64)")).answer(request, chip())
     }
 
     @Test
     fun aProofForAnotherBindingIsNeverSubmitted() {
         val registry = FakeRegistry()
         assertThrows(ProverException::class.java) {
-            flow(registry, witness = FakeWitnessBuilder(wrongBinding = true)).run(request, chip(), false, noEvents)
+            flow(registry, witness = FakeWitnessBuilder(wrongBinding = true)).answer(request, chip())
         }
         assertTrue(registry.submitted.isEmpty())
     }
@@ -117,14 +147,14 @@ class ProofFlowTest {
     fun aRegistrationProofForAnotherLeafIsNeverSent() {
         val registry = FakeRegistry()
         val prover = FakeProver { it.copyOf().also { bytes -> bytes[bytes.size - 1] = (bytes[bytes.size - 1].toInt() xor 1).toByte() } }
-        assertThrows(ProverException::class.java) { flow(registry, prover).run(request, chip(), false, noEvents) }
+        assertThrows(ProverException::class.java) { flow(registry, prover).answer(request, chip()) }
         assertTrue(registry.registered.isEmpty())
     }
 
     @Test
     fun aTreeThatChangedIsReported() {
         val registry = FakeRegistry().apply { staleRoots = true }
-        assertThrows(FlowException::class.java) { flow(registry).run(request, chip(), false, noEvents) }
+        assertThrows(FlowException::class.java) { flow(registry).answer(request, chip()) }
         assertTrue(registry.submitted.isEmpty())
     }
 
@@ -135,14 +165,14 @@ class ProofFlowTest {
         val plain = ToolPassport.noAa()
         val noAa = ReplayChipReader(plain).read(plain.key, challenge) {}
         assertTrue(noAa.activeAuth is ActiveAuthOutcome.NotSupported)
-        val e = assertThrows(FlowException::class.java) { flow().run(needsChip, noAa, false, noEvents) }
-        assertTrue(e.message!!.contains("cannot give it"))
+        fun refusal(chip: ChipData) = assertThrows(FlowException::class.java) { flow().answer(needsChip, chip) }.failure
+        assertEquals(FlowFailure.NO_CHIP_KEY, refusal(noAa))
 
         val skipped = ReplayChipReader(passport).read(passport.key, null) {}
-        assertTrue(assertThrows(FlowException::class.java) { flow().run(needsChip, skipped, false, noEvents) }.message!!.contains("not run"))
+        assertEquals(FlowFailure.CHIP_NOT_ASKED, refusal(skipped))
 
         val failed = ChipData(skipped.com, skipped.sod, skipped.dg1, skipped.dg15, skipped.access, ActiveAuthOutcome.Failed("The chip did not answer the challenge"))
-        assertTrue(assertThrows(FlowException::class.java) { flow().run(needsChip, failed, false, noEvents) }.message!!.contains("did not answer"))
+        assertEquals(FlowFailure.CHIP_DID_NOT_ANSWER, refusal(failed))
     }
 
     @Test
@@ -150,11 +180,11 @@ class ProofFlowTest {
         // The app passes the native library's path function; the flow must use it and the proof must still carry the right root.
         val calls = mutableListOf<Pair<Int, Int>>()
         val registry = FakeRegistry()
-        val flow = ProofFlow(registry, FakeProver(), fakeCircuits, FakeWitnessBuilder(), NoOpeningStore, clock) { leaves, index ->
+        val flow = ProofFlow(registry, FakeProver(), fakeCircuits, FakeWitnessBuilder(), clock) { leaves, index ->
             calls.add(leaves.size to index)
             org.smartsocialcontracts.passportproof.core.crypto.MerkleTree.path(leaves, index)
         }
-        flow.run(request, chip(), remember = false, onEvent = noEvents)
+        flow.answer(request, chip())
         assertEquals(listOf(1 to 0), calls)
     }
 
@@ -163,7 +193,7 @@ class ProofFlowTest {
         val plain = ToolPassport.noAa()
         val chip = ReplayChipReader(plain).read(plain.key, Protocol.aaChallenge(request.binding)) {}
         val prover = FakeProver()
-        flow(prover = prover).run(request, chip, false, noEvents)
+        flow(prover = prover).answer(request, chip)
         assertEquals("request_noaa", prover.proved.last())
     }
 

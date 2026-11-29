@@ -2,6 +2,8 @@ package org.smartsocialcontracts.passportproof.core.flow
 
 import org.smartsocialcontracts.passportproof.core.chip.ChipData
 import org.smartsocialcontracts.passportproof.core.crypto.MerkleTree
+import org.smartsocialcontracts.passportproof.core.documents.DocumentStorage
+import org.smartsocialcontracts.passportproof.core.documents.FirstVersionDocument
 import org.smartsocialcontracts.passportproof.core.crypto.PublicInputs
 import org.smartsocialcontracts.passportproof.core.ic.Candid
 import org.smartsocialcontracts.passportproof.core.ic.CandidValue
@@ -20,6 +22,8 @@ import org.smartsocialcontracts.passportproof.core.protocol.Verified
 import org.smartsocialcontracts.passportproof.core.prover.CircuitSource
 import org.smartsocialcontracts.passportproof.core.prover.ProofBytes
 import org.smartsocialcontracts.passportproof.core.prover.Prover
+import java.io.ByteArrayOutputStream
+import java.io.DataOutputStream
 import java.math.BigInteger
 
 /** An in-memory registry: a document tree and the calls the flow makes, recorded. */
@@ -32,20 +36,24 @@ class FakeRegistry(override val canister: Principal = Principal.fromText("ryjl3-
     /** Runs while a registration is being handled: other people register at the same time. */
     var duringRegistration: () -> Unit = {}
     val submitted = mutableListOf<Pair<Long, ProofData>>()
+    /** How often the registry was asked or told anything at all. */
+    var calls = 0
 
-    override fun requestInfo(requestId: Long): RequestInfo? = null
+    override fun requestInfo(requestId: Long): RequestInfo? = null.also { calls++ }
 
     override fun documentTree(): TreeInfo {
+        calls++
         val root = MerkleTree.root(leaves, MerkleTree.DOCUMENT_TREE_DEPTH)
         return TreeInfo(leaves.size.toLong(), Protocol.u256be(root), if (staleRoots) emptyList() else listOf(Protocol.u256be(root)))
     }
 
     override fun leaves(from: Long, limit: Int): List<ByteArray> =
-        leaves.drop(from.toInt()).take(limit).map(Protocol::u256be)
+        leaves.drop(from.toInt()).take(limit).map(Protocol::u256be).also { calls++ }
 
-    override fun cscaEntries(from: Long, limit: Int): List<CscaEntry> = emptyList()
+    override fun cscaEntries(from: Long, limit: Int): List<CscaEntry> = emptyList<CscaEntry>().also { calls++ }
 
     override fun registerDocument(requestId: Long, proofs: List<ProofData>): LeafInfo {
+        calls++
         registered.add(proofs)
         registeredFor.add(requestId)
         leaves.add(PublicInputs.parse(proofs.last().circuitId, proofs.last().publicInputs).getValue("leaf"))
@@ -54,6 +62,7 @@ class FakeRegistry(override val canister: Principal = Principal.fromText("ryjl3-
     }
 
     override fun submitProof(requestId: Long, proof: ProofData): Verified {
+        calls++
         submitted.add(requestId to proof)
         return Verified(requestId, ByteArray(32), "UTO", 18, true, ChipAuth.AA_FRESH, 1L, "production")
     }
@@ -87,10 +96,12 @@ class FakeWitnessBuilder(private val wrongBinding: Boolean = false) : WitnessBui
         )
     }
 
+    override fun requestCircuit(chip: ChipData, request: RequestInfo) = CircuitSelection.request(chip, request.query.requiresChipAuth)
+
     override fun request(chip: ChipData, opening: DocumentOpening, material: RequestMaterial): CircuitCall {
         val request = material.request
         val (hi, lo) = Protocol.bindingHalves(request.binding)
-        val id = CircuitSelection.request(chip, request.query.requiresChipAuth)
+        val id = requestCircuit(chip, request)
         val values = mapOf(
             "tree_root" to material.treeRoot,
             "scope_id" to request.scopeId,
@@ -107,12 +118,44 @@ class FakeWitnessBuilder(private val wrongBinding: Boolean = false) : WitnessBui
     }
 }
 
-class MemoryOpeningStore : OpeningStore {
-    var saved: DocumentOpening? = null
-    override fun load() = saved
-    override fun save(opening: DocumentOpening) { saved = opening }
-    override fun delete() { saved = null }
-    override fun exists() = saved != null
+/** Remembered documents kept in memory, as the phone keeps them in encrypted files. */
+class MemoryDocumentStorage : DocumentStorage {
+    val records = sortedMapOf<String, ByteArray>()
+    override fun ids() = records.keys.toList()
+    override fun read(id: String) = records[id]
+    override fun write(id: String, record: ByteArray) { records[id] = record }
+    override fun delete(id: String) { records.remove(id) }
+    override fun deleteAll() = records.clear()
+}
+
+/** What version 0.1.0-rc.1 left on the phone, if anything: [kept] is the sealed file's content, as that version wrote it. */
+class MemoryFirstVersion(var kept: ByteArray? = null) : FirstVersionDocument {
+    override fun exists() = kept != null
+
+    override fun read(): DocumentOpening? = try {
+        DocumentOpening.decode(kept!!)
+    } catch (e: IllegalArgumentException) {
+        null
+    }
+
+    override fun delete() { kept = null }
+}
+
+/**
+ * The bytes version 0.1.0-rc.1 kept of its one remembered document, written here as that version wrote them: a version
+ * byte, the salt and the private nullifier in 32 bytes each, then DG1 and DG15 with their lengths. The app only reads
+ * this form now ([DocumentOpening.decode]); the tests write it to show that it still can.
+ */
+fun DocumentOpening.asKeptByTheFirstVersion(): ByteArray {
+    val out = ByteArrayOutputStream()
+    DataOutputStream(out).apply {
+        writeByte(1)
+        write(Protocol.u256be(salt))
+        write(Protocol.u256be(privateNullifier))
+        writeShort(dg1.size); write(dg1)
+        writeShort(dg15?.size ?: 0); dg15?.let { write(it) }
+    }
+    return out.toByteArray()
 }
 
 /** A consistent request, as the registry would answer `request_info`. */
