@@ -8,7 +8,9 @@ This product includes or adapts third-party work. Each item keeps its own licenc
   registration circuits adapted from them in circuits/.
 - Poseidon2 round constants for BN254 in crypto-py/ipp_crypto/_poseidon2_constants.py: the values of the Poseidon2
   reference instance, taken from TaceoLabs/noir-poseidon (https://github.com/TaceoLabs/noir-poseidon), MIT,
-  Copyright (c) 2023 TaceoLabs.
+  Copyright (c) 2023 TaceoLabs. The same constants are in the Android app's Kotlin port
+  (app/core/src/main/kotlin/org/smartsocialcontracts/passportproof/core/crypto/Poseidon2Constants.kt, generated from the
+  Python file).
 - py_ecc 8.0.0 (https://github.com/ethereum/py_ecc), MIT, Copyright (c) 2015 Vitalik Buterin: vendored in
   spikes/canister-verify/py/src/py_ecc for the phase-0 measurement only.
 - ultrahonk-no-std (https://github.com/zkVerify/ultrahonk_verifier), MIT/Apache-2.0, Copyright Horizen Labs and Aztec:
