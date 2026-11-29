@@ -4,6 +4,9 @@
 //!
 //!   deploy_local <verifier.wasm> <registry.wasm> <vk dir> <csca proposal> <controller SPKI DER> <out.json>
 //!
+//! <csca proposal> is one proposal file, or a directory of tools/csca-update's parts (proposal-*.json), applied in
+//! name order.
+//!
 //! The controller is a throwaway Ed25519 identity made by the script in the build folder (its principal is
 //! derived from the public key); PocketIC's management API does not check signatures, the PEM is there so that
 //! an agent (dfx, icp, the app's client) can make controller calls through the gateway later.
@@ -65,11 +68,31 @@ fn main() {
         r.unwrap_or_else(|e| panic!("set_vk {cid}: {e}"));
         keys.push(cid);
     }
-    let text = std::fs::read_to_string(proposal).expect(proposal);
-    let pid: Result<u64, String> = call(&pic, registry, controller, "propose_update", (text,));
-    let applied: Result<ipp_pocketic_tests::registry::LogEntry, String> =
-        call(&pic, registry, controller, "apply_update", (pid.unwrap(),));
-    applied.unwrap();
+    // One proposal file, or a directory of csca-update's parts (proposal-001.json, ...), applied in name order.
+    let files: Vec<PathBuf> = if std::path::Path::new(proposal).is_dir() {
+        let mut v: Vec<PathBuf> = std::fs::read_dir(proposal)
+            .expect(proposal)
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| {
+                let n = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
+                n.starts_with("proposal-") && n.ends_with(".json")
+            })
+            .collect();
+        v.sort();
+        assert!(!v.is_empty(), "{proposal}: no proposal-*.json in it");
+        v
+    } else {
+        vec![PathBuf::from(proposal)]
+    };
+    for file in &files {
+        let text = std::fs::read_to_string(file).unwrap_or_else(|e| panic!("{}: {e}", file.display()));
+        let pid: Result<u64, String> = call(&pic, registry, controller, "propose_update", (text,));
+        let pid = pid.unwrap_or_else(|e| panic!("propose_update {}: {e}", file.display()));
+        let applied: Result<ipp_pocketic_tests::registry::LogEntry, String> =
+            call(&pic, registry, controller, "apply_update", (pid,));
+        applied.unwrap_or_else(|e| panic!("apply_update {}: {e}", file.display()));
+    }
     let csca_root: ByteBuf = decode_one(&pic.query_call(registry, Principal::anonymous(), "csca_root", encode_args(()).unwrap()).unwrap()).unwrap();
 
     let info = serde_json::json!({
@@ -81,11 +104,12 @@ fn main() {
         "test_mode": true,
         "verification_keys": keys,
         "csca_root": ipp_pocketic_tests::registry::hexs(&csca_root),
+        "csca_proposals": files.iter().map(|f| f.display().to_string()).collect::<Vec<_>>(),
         "link_example": format!("ipp://request?c={}&r=<request id>", registry.to_text()),
     });
     std::fs::write(out, serde_json::to_string_pretty(&info).unwrap() + "\n").unwrap();
     println!("{}", serde_json::to_string_pretty(&info).unwrap());
-    println!("TEST MODE: synthetic trust anchors; results carry environment \"test\" and verify nothing real.");
+    println!("TEST MODE: results carry environment \"test\". Trust anchors: {proposal}.");
     println!("Running. Ctrl-C (or close stdin) to stop; the local IC goes away with this process.");
     let mut sink = Vec::new();
     let _ = std::io::stdin().read_to_end(&mut sink);
