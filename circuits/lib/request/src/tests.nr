@@ -80,6 +80,40 @@ fn an_unknown_birth_date_gives_no_age() {
 }
 
 #[test]
+fn the_first_and_last_month_and_day_are_dates() {
+    assert(age_on("080101".as_bytes(), 20260101) == 18);
+    assert(age_on("081231".as_bytes(), 20261230) == 17);
+    assert(age_on("081231".as_bytes(), 20261231) == 18);
+}
+
+// Read as the earliest date of 2008, a birth date of 080000 would be 18 on 1 January 2026, whenever in 2008
+// the holder was born.
+#[test(should_fail_with = "The MRZ date has no such month")]
+fn a_birth_date_with_month_00_gives_no_age() {
+    let _ = age_on("080000".as_bytes(), 20260101);
+}
+
+#[test(should_fail_with = "The MRZ date has no such day")]
+fn a_birth_date_with_day_00_gives_no_age() {
+    let _ = age_on("080100".as_bytes(), 20260101);
+}
+
+#[test(should_fail_with = "The MRZ date has no such month")]
+fn a_birth_date_with_month_13_gives_no_age() {
+    let _ = age_on("081301".as_bytes(), 20260101);
+}
+
+#[test(should_fail_with = "The MRZ date has no such day")]
+fn a_birth_date_with_day_32_gives_no_age() {
+    let _ = age_on("080132".as_bytes(), 20260101);
+}
+
+#[test(should_fail_with = "The MRZ date has no such month")]
+fn an_expiry_date_needs_a_real_month_too() {
+    let _ = expiry_date("301301".as_bytes(), 20261129);
+}
+
+#[test]
 fn expiry_takes_the_century_near_the_current_date() {
     assert(expiry_date("300101".as_bytes(), 20261129) == 20300101);
     assert(expiry_date("250101".as_bytes(), 20261129) == 20250101);
