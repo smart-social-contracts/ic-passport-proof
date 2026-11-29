@@ -18,14 +18,14 @@ class ChipChecksTest {
     @Test
     fun aGenuineReadPasses() {
         val data = read(ToolPassport.rsaAa())
-        assertEquals(emptyList<String>(), ChipChecks.problems(data))
+        assertEquals(emptyList<ChipProblem>(), ChipChecks.problems(data))
         assertTrue(data.activeAuth is ActiveAuthOutcome.Done)
     }
 
     @Test
     fun aDocumentWithoutAaIsMarkedNotSupported() {
         val data = read(ToolPassport.noAa())
-        assertEquals(emptyList<String>(), ChipChecks.problems(data))
+        assertEquals(emptyList<ChipProblem>(), ChipChecks.problems(data))
         assertTrue(data.activeAuth is ActiveAuthOutcome.NotSupported)
         assertNull(data.dg15)
     }
@@ -34,14 +34,14 @@ class ChipChecksTest {
     fun withoutAChallengeAaIsSkipped() {
         val data = read(ToolPassport.rsaAa(), aaChallenge = null)
         assertTrue(data.activeAuth is ActiveAuthOutcome.Skipped)
-        assertEquals(emptyList<String>(), ChipChecks.problems(data))
+        assertEquals(emptyList<ChipProblem>(), ChipChecks.problems(data))
     }
 
     @Test
     fun aWrongAaAnswerIsCaught() {
         val passport = ToolPassport.rsaAa()
         val data = ReplayChipReader(passport, flipAaBit = true).read(passport.key, challenge) {}
-        assertEquals(listOf("The chip's answer to the authentication challenge is not valid."), ChipChecks.problems(data))
+        assertEquals(listOf(ChipProblem.ANSWER_INVALID), ChipChecks.problems(data))
     }
 
     @Test
@@ -58,16 +58,16 @@ class ChipChecksTest {
         val data = read(ToolPassport.rsaAa())
         val damagedDg1 = data.dg1.copyOf().also { it[it.size - 3] = (it[it.size - 3].toInt() xor 1).toByte() }
         val problems = ChipChecks.problems(ChipData(data.com, data.sod, damagedDg1, data.dg15, data.access, data.activeAuth))
-        assertTrue(problems.single().contains("DG1"))
+        assertEquals(listOf(ChipProblem.DATA_MISMATCH), problems)
         val damagedDg15 = data.dg15!!.copyOf().also { it[it.size - 3] = (it[it.size - 3].toInt() xor 1).toByte() }
-        assertTrue(ChipChecks.problems(ChipData(data.com, data.sod, data.dg1, damagedDg15, data.access, data.activeAuth)).any { it.contains("DG15") })
+        assertTrue(ChipProblem.KEY_MISMATCH in ChipChecks.problems(ChipData(data.com, data.sod, data.dg1, damagedDg15, data.access, data.activeAuth)))
     }
 
     @Test
     fun aMissingDg15OfADocumentThatHasOneIsCaught() {
         val data = read(ToolPassport.rsaAa())
         val withoutKey = ChipData(data.com, data.sod, data.dg1, null, data.access, ActiveAuthOutcome.NotSupported)
-        assertTrue(ChipChecks.problems(withoutKey).any { it.contains("was not read") })
+        assertTrue(ChipProblem.KEY_NOT_READ in ChipChecks.problems(withoutKey))
     }
 
     @Test

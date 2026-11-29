@@ -1,4 +1,4 @@
-package org.smartsocialcontracts.passportproof.ocr
+package org.smartsocialcontracts.passportproof.camera
 
 import android.annotation.SuppressLint
 import android.app.Activity
@@ -18,28 +18,32 @@ import android.os.HandlerThread
 import android.util.Size
 import android.view.Surface
 import android.view.TextureView
-import org.smartsocialcontracts.passportproof.core.mrz.FrameCrop
-import org.smartsocialcontracts.passportproof.core.mrz.GrayImage
+
+/** Why the camera cannot be used. The screen has a sentence for each, in every language. */
+enum class CameraFailure { NO_BACK_CAMERA, NO_PICTURE_SIZE, NOT_OPENED, NOT_STARTED }
+
+/** The brightness plane of one camera frame: rows of [rowStride] bytes. [rotation] is the degrees that turn it upright. */
+class Frame(val luma: ByteArray, val rowStride: Int, val width: Int, val height: Int, val rotation: Int)
 
 /**
- * The back camera with Camera2 (a framework API: no CameraX, no Play services), showing a preview and handing the band
- * where the machine readable zone is expected, upright and in grey, to [onBand] about twice a second. [onBand] runs on
- * the camera's own thread and may take its time: frames that arrive meanwhile are dropped. Frames live in memory only.
- * The camera is used for nothing else (R7), and only while this screen is shown.
+ * The back camera with Camera2 (a framework API: no CameraX, no Play services), showing a preview and handing a frame's
+ * brightness to [onFrame] about twice a second. [onFrame] runs on the camera's own thread and may take its time: frames
+ * that arrive meanwhile are dropped. Frames live in memory only. The camera reads the machine readable zone and the QR
+ * code of a request and nothing else (R7), and only while one of those two screens is shown.
  */
-class MrzCamera(
+class BackCamera(
     private val activity: Activity,
     private val view: TextureView,
-    private val onBand: (GrayImage) -> Unit,
-    private val onFailure: (String) -> Unit,
+    private val onFrame: (Frame) -> Unit,
+    private val onFailure: (CameraFailure) -> Unit,
 ) {
-    private val thread = HandlerThread("mrz-camera").apply { start() }
+    private val thread = HandlerThread("camera").apply { start() }
     private val handler = Handler(thread.looper)
     private var device: CameraDevice? = null
     private var session: CameraCaptureSession? = null
     private var reader: ImageReader? = null
     private var surface: Surface? = null
-    /** Degrees that turn a frame upright for the OCR; read on the camera thread, set on the main thread. */
+    /** Degrees that turn a frame upright; read on the camera thread, set on the main thread. */
     @Volatile private var rotation = 0
     private var sensorOrientation = 90
     private var previewSize: Size? = null
@@ -72,10 +76,10 @@ class MrzCamera(
         try {
             val manager = activity.getSystemService(Context.CAMERA_SERVICE) as CameraManager
             val id = manager.cameraIdList.firstOrNull { manager.getCameraCharacteristics(it).get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_BACK }
-                ?: return onFailure("This phone has no back camera.")
+                ?: return onFailure(CameraFailure.NO_BACK_CAMERA)
             val characteristics = manager.getCameraCharacteristics(id)
             val sizes = characteristics.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)?.getOutputSizes(ImageFormat.YUV_420_888).orEmpty()
-            val size = pickSize(sizes, view.width, view.height) ?: return onFailure("The camera has no usable picture size.")
+            val size = pickSize(sizes, view.width, view.height) ?: return onFailure(CameraFailure.NO_PICTURE_SIZE)
             sensorOrientation = characteristics.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 90
             previewSize = size
             reader = ImageReader.newInstance(size.width, size.height, ImageFormat.YUV_420_888, 2).also { it.setOnImageAvailableListener(::onImage, handler) }
@@ -92,11 +96,11 @@ class MrzCamera(
                 override fun onDisconnected(camera: CameraDevice) = camera.close()
                 override fun onError(camera: CameraDevice, error: Int) {
                     camera.close()
-                    onFailure("The camera could not be opened (error $error).")
+                    onFailure(CameraFailure.NOT_OPENED)
                 }
             }, handler)
         } catch (e: Exception) {
-            onFailure("The camera could not be opened.")
+            onFailure(CameraFailure.NOT_OPENED)
         }
     }
 
@@ -116,7 +120,7 @@ class MrzCamera(
                     configured.setRepeatingRequest(request, null, handler)
                 }
 
-                override fun onConfigureFailed(configured: CameraCaptureSession) = onFailure("The camera could not start.")
+                override fun onConfigureFailed(configured: CameraCaptureSession) = onFailure(CameraFailure.NOT_STARTED)
             },
             handler,
         )
@@ -130,7 +134,7 @@ class MrzCamera(
             lastFrameAt = now
             val plane = image.planes[0]
             val luma = ByteArray(plane.buffer.remaining()).also { plane.buffer.get(it) }
-            onBand(FrameCrop.band(luma, plane.rowStride, image.width, image.height, rotation))
+            onFrame(Frame(luma, plane.rowStride, image.width, image.height, rotation))
         } finally {
             image.close()
         }
@@ -173,7 +177,7 @@ class MrzCamera(
         else -> 0
     }
 
-    /** The largest picture of the shape of the view, up to 1920 x 1080: more pixels only slow the OCR down. */
+    /** The largest picture of the shape of the view, up to 1920 x 1080: more pixels only slow the reading down. */
     private fun pickSize(sizes: Array<out Size>, viewWidth: Int, viewHeight: Int): Size? {
         val target = if (viewWidth > 0 && viewHeight > 0) viewWidth.toDouble() / viewHeight else 16.0 / 9
         val usable = sizes.filter { it.width * it.height <= 1920 * 1080 }

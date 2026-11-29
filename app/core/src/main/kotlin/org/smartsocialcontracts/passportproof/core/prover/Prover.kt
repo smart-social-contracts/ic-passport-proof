@@ -10,7 +10,7 @@ object Toolchain {
     const val NARGO_VERSION = "1.0.0"
 }
 
-class ProverException(message: String, cause: Throwable? = null) : Exception(message, cause)
+open class ProverException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
 /** A proof and the public inputs it was made for: concatenated 32-byte big-endian words, as the registry takes them. */
 class ProofBytes(val proof: ByteArray, val publicInputs: ByteArray)

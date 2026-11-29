@@ -112,7 +112,7 @@ class RegistryDidTest {
             val registry = Scripted { name, _ -> reply(name, fields) }
             val info = RegistryClient(registry, canister).requestInfo(7)!!
             assertEquals(case, info.status)
-            assertEquals("only an open request can be approved: $case", case == "Open", Consent.of(info, nowMs = 0).blockedReason == null)
+            assertEquals("only an open request can be approved: $case", case == "Open", Consent.of(info, nowMs = 0).blocked == null)
         }
     }
 

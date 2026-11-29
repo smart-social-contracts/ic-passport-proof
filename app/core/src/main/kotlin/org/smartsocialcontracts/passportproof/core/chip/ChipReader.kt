@@ -14,7 +14,8 @@ enum class ChipFailure(val retryable: Boolean) {
     OTHER(true),
 }
 
-class ChipException(val failure: ChipFailure, message: String, cause: Throwable? = null) : Exception(message, cause)
+/** The screen has a sentence for each [failure], in every language; the message is for a developer reading a stack trace. */
+class ChipException(val failure: ChipFailure, message: String = failure.name, cause: Throwable? = null) : Exception(message, cause)
 
 /** What the screen shows while the chip is read. */
 sealed class ChipEvent {

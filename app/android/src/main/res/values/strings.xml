@@ -1,4 +1,301 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+    Every sentence the app shows. Plain words, short sentences, no jargon where a common word does the job.
+    The translations (values-de, -es, -fr, -it, -nl, -pt) carry the same names and the same placeholders; TranslationsTest
+    fails if one is missing. They were made by a machine and await review by native speakers (app/README.md).
+-->
 <resources>
-    <string name="app_name">ic-passport-proof</string>
+    <string name="app_name" translatable="false">ic-passport-proof</string>
+    <string name="link_example" translatable="false">ipp://request?c=…&amp;r=…</string>
+    <string name="number_tail" translatable="false">•••••%s</string>
+
+    <!-- Words used on many screens -->
+    <string name="back">Back</string>
+    <string name="cancel">Cancel</string>
+    <string name="continue_">Continue</string>
+    <string name="home">Home</string>
+    <string name="try_again">Try again</string>
+    <string name="delete">Delete</string>
+    <string name="delete_all">Delete all</string>
+    <string name="on">On</string>
+    <string name="off">Off</string>
+    <string name="test_registry">Test registry: not a real verification. Nothing that happens with this registry counts as proof of anything.</string>
+    <string name="technical_detail">Technical detail</string>
+    <string name="requester">Requester</string>
+    <string name="service_canister">Service canister</string>
+
+    <!-- Home -->
+    <string name="home_headline">Prove a fact from your passport. Share nothing else.</string>
+    <string name="home_lead">A service on the Internet Computer asks. You approve. Your phone makes the proof, and your passport data stays on it.</string>
+    <string name="home_scan">Scan a request</string>
+    <string name="home_link">Request link</string>
+    <string name="home_link_help">Or open a request link, or paste it here.</string>
+    <string name="home_privacy">Nothing you enter or read from your passport leaves this phone, except the proof you approve. There are no accounts and no analytics.</string>
+    <string name="home_documents">My documents</string>
+    <string name="home_history">History</string>
+    <string name="home_about">About and licences</string>
+    <string name="home_version">Version %s</string>
+    <string name="home_not_a_link">This is not a request link. It looks like ipp://request?c=&lt;canister id&gt;&amp;r=&lt;number&gt;.</string>
+    <string name="home_declined">You declined. Nothing was sent.</string>
+    <string name="home_no_request">The registry has no request with this number.</string>
+    <string name="registry_none">No registry is configured in this version of the app, so it cannot answer any request yet. Nothing was sent.</string>
+    <string name="registry_not_listed">This request is for the registry %s, which this version of the app does not use. Nothing was sent.</string>
+
+    <!-- Fetching the request -->
+    <string name="fetch_title">Request</string>
+    <string name="fetch_status">Asking the Internet Computer. The answer is checked against the network\'s root key.</string>
+
+    <!-- Consent -->
+    <string name="consent_title">A service asks for a proof</string>
+    <string name="consent_who">Who asks</string>
+    <string name="consent_label">Label</string>
+    <string name="consent_label_note">The requester chose this label. The app cannot check it.</string>
+    <string name="consent_what">What it asks</string>
+    <string name="ask_nothing">Nothing about you. Only that this passport counts once for the requester.</string>
+    <string name="ask_nationality">Your nationality: the three-letter country code of your passport.</string>
+    <string name="ask_age">That you are at least %d years old. Your date of birth is not shared.</string>
+    <string name="ask_not_expired">That your passport has not expired. The expiry date is not shared.</string>
+    <string name="ask_chip">That your passport\'s chip itself was here for this request.</string>
+    <string name="consent_chip">The chip check</string>
+    <string name="consent_chip_required">This request needs your passport\'s chip to show that it is really here. Your phone sends the chip a fresh number, and the chip signs it with a key that cannot be copied off the chip. A passport without such a key cannot answer this request.</string>
+    <string name="consent_chip_optional">This request does not need the chip to show that it is really here. If your passport\'s chip can show it, the proof says so. If it cannot, the proof says that too.</string>
+    <string name="consent_always">Always shared</string>
+    <string name="consent_always_text">An identifier for this requester only, so that each passport counts once for them. It is the same whenever you answer this requester, and it cannot be linked to your identifiers at other requesters.</string>
+    <string name="consent_never">Never shared: your name, document number, photo, date of birth, expiry date or any other chip data.</string>
+    <string name="consent_valid_until">Valid until</string>
+    <string name="consent_approve">Approve</string>
+    <string name="consent_decline">Decline</string>
+    <string name="blocked_unknown">This request asks for something this version of the app does not know. Update the app before answering it.</string>
+    <string name="blocked_expired">This request has expired. Ask the requester for a new one.</string>
+    <string name="blocked_not_open">This request has already been answered or closed.</string>
+
+    <!-- The details that open the chip -->
+    <string name="mrz_title">Your passport</string>
+    <string name="mrz_lead">These details open the chip. They stay on this phone and are not stored.</string>
+    <string name="mrz_camera">Read them with the camera</string>
+    <string name="mrz_number">Document number</string>
+    <string name="mrz_birth">Date of birth</string>
+    <string name="mrz_expiry">Date of expiry</string>
+    <string name="mrz_date_hint">YYMMDD</string>
+    <string name="mrz_check">Check digit</string>
+    <string name="mrz_optional">Optional</string>
+    <string name="mrz_check_note">The check digit is the digit printed right after each field in the zone. Typing it catches typing mistakes.</string>
+    <string name="mrz_can">Card access number</string>
+    <string name="mrz_can_hint">ID cards only, 6 digits</string>
+    <string name="mrz_zone">Machine readable zone</string>
+    <string name="mrz_zone_help">Type the lines at the bottom of the photo page. The check digits in them are verified.</string>
+    <string name="mrz_zone_hint">Two or three lines</string>
+    <string name="mrz_use_zone">Type the zone lines instead</string>
+    <string name="mrz_use_fields">Enter the fields instead</string>
+    <string name="mrz_from_camera">Read from the camera. Compare each value with your document before you continue.</string>
+    <string name="mrz_choose">Choose from My documents</string>
+    <string name="mrz_chosen">You chose “%s”. Its expiry date is filled in. Type the rest.</string>
+    <string name="mrz_personal_number">Personal number</string>
+    <string name="mrz_whole_zone">The zone as a whole</string>
+    <string name="mrz_problem_number">The document number has 1 to 9 letters and digits.</string>
+    <string name="mrz_problem_can">The card access number has 6 digits.</string>
+    <string name="mrz_problem_date_format">%s: six digits, YYMMDD, as printed in the zone.</string>
+    <string name="mrz_problem_date_invalid">%s: this is not a valid date.</string>
+    <string name="mrz_problem_check">%s: the check digit does not match. Check what you typed.</string>
+    <string name="mrz_problem_check_any">A check digit does not match. Check what you typed.</string>
+    <string name="mrz_problem_shape">A zone has two lines of 44 or 36 characters (passport, residence permit) or three lines of 30 (ID card).</string>
+    <string name="mrz_problem_long">Document numbers longer than nine characters are not supported yet.</string>
+
+    <!-- The camera, for the zone and for request codes -->
+    <string name="camera_zone_hint">Hold the page with the lines of letters and &lt; signs at its bottom inside the frame. Keep it still and well lit.</string>
+    <string name="camera_zone_picture">Camera picture with a frame for the zone</string>
+    <string name="camera_type_instead">Type the details instead</string>
+    <string name="camera_zone_denied">The camera was not allowed. You can type the details instead.</string>
+    <string name="camera_zone_failed">Reading with the camera failed. You can type the details instead.</string>
+    <string name="camera_none">This phone has no back camera.</string>
+    <string name="camera_no_size">The camera has no usable picture size.</string>
+    <string name="camera_not_opened">The camera could not be opened.</string>
+    <string name="camera_not_started">The camera could not start.</string>
+    <string name="qr_hint">Point the camera at the QR code of the request.</string>
+    <string name="qr_picture">Camera picture with a frame for the QR code</string>
+    <string name="qr_other_code">This code is not a request link. Looking for another one.</string>
+    <string name="qr_paste_instead">Paste a link instead</string>
+    <string name="qr_denied">The camera was not allowed. You can paste the link instead.</string>
+
+    <!-- Reading the chip -->
+    <string name="scan_title">Read the chip</string>
+    <string name="scan_lead">Hold the passport against the back of your phone, with the page that has your photo touching it. Keep still until the next screen appears. This can take up to half a minute.</string>
+    <string name="scan_where_known">The mark shows where this phone\'s NFC antenna is. Hold the passport behind it.</string>
+    <string name="scan_where_unknown">On most phones the NFC antenna is in the middle of the back, or near the camera. If nothing happens, move the passport slowly along the back.</string>
+    <string name="scan_cover">Thick or metal covers can block the signal.</string>
+    <string name="scan_picture_known">Drawing of this phone. Its NFC antenna is %s.</string>
+    <string name="scan_picture_unknown">Drawing of a phone with a passport held to the middle of its back.</string>
+    <string name="scan_position_top">in the upper part of the back</string>
+    <string name="scan_position_middle">in the middle of the back</string>
+    <string name="scan_position_bottom">in the lower part of the back</string>
+    <string name="scan_waiting">Waiting for the passport…</string>
+    <string name="scan_connecting">Passport found. Hold still.</string>
+    <string name="scan_unlocking">Unlocking the chip…</string>
+    <string name="scan_reading_list">Reading the chip\'s file list…</string>
+    <string name="scan_reading_security">Reading the chip\'s security file…</string>
+    <string name="scan_reading_data">Reading the document data…</string>
+    <string name="scan_reading_key">Reading the chip\'s key…</string>
+    <string name="scan_checking_chip">Asking the chip to show that it is really here…</string>
+    <string name="scan_done">Done.</string>
+    <string name="scan_retrying">The connection was lost. Hold the passport still (try %1$d of %2$d).</string>
+    <string name="scan_no_nfc">This phone has no NFC, so it cannot read a passport.</string>
+    <string name="scan_nfc_off">NFC is switched off.</string>
+    <string name="scan_nfc_settings">Open NFC settings</string>
+    <string name="scan_change">Change the document details</string>
+    <string name="scan_failed">The chip was not read</string>
+    <string name="scan_lost">The passport moved away too early. Hold it still against the phone until the next screen appears.</string>
+    <string name="scan_timeout">The chip answered too slowly. Take the passport out of its cover, hold it flat against the phone and try again.</string>
+    <string name="scan_denied">The chip did not accept the document details. One of them is wrong: check the number and both dates.</string>
+    <string name="scan_not_a_document">This is not a document this app can read. It needs the contactless chip of a passport or an identity card.</string>
+    <string name="scan_other">Reading the chip failed. Try again.</string>
+    <string name="scan_check_details">Check the details</string>
+    <string name="chip_problem_security_file">The chip\'s security file could not be read.</string>
+    <string name="chip_problem_hash">The chip uses a hash function this app does not know.</string>
+    <string name="chip_problem_data">The chip\'s data does not match its security file. The read may have gone wrong, or the document is damaged.</string>
+    <string name="chip_problem_key">The chip\'s key does not match its security file.</string>
+    <string name="chip_problem_key_missing">The chip\'s key was not read.</string>
+    <string name="chip_problem_settings">The chip\'s settings do not match its security file.</string>
+    <string name="chip_problem_answer">The chip\'s answer to the check is not valid.</string>
+
+    <!-- Before proving -->
+    <string name="prove_title">Make the proof</string>
+    <string name="prove_read">The passport was read and its data hangs together.</string>
+    <string name="prove_chip_done">The chip showed that it is really here.</string>
+    <string name="prove_chip_no_key">This passport has no chip key, so its chip cannot show that it is really here.</string>
+    <string name="prove_chip_not_asked">The chip was not asked to show that it is really here.</string>
+    <string name="prove_chip_no_answer">The chip has a key, but it did not answer the check.</string>
+    <string name="prove_local">The proof is made on this phone. The first time, the passport is also registered, which takes longer.</string>
+    <string name="prove_remember">Remember this document</string>
+    <string name="prove_remember_note">Registering is skipped next time, and the document appears in My documents. Kept only on this phone, encrypted behind your screen lock: a nickname, the country, the expiry date and the last three characters of the number. Not your name, unless you turn it on.</string>
+    <string name="prove_no_lock">Set a screen lock on this phone to remember documents.</string>
+    <string name="prove_known">This is “%s” from My documents. Registering is skipped if it is still registered.</string>
+    <string name="prove_not_chosen">This is not “%s”, the document you chose. The document that was read is used.</string>
+    <string name="prove_locked">My documents stayed locked. You can start without them: the passport is then registered again.</string>
+    <string name="prove_start">Start</string>
+    <string name="prove_start_without">Start without My documents</string>
+
+    <!-- Proving -->
+    <string name="proving_title">Making the proof</string>
+    <string name="proving_note">Keep the app open. The screen stays on. Nothing leaves the phone except the proof.</string>
+    <string name="step_prepare">Get ready</string>
+    <string name="step_certificate">Prove the issuer\'s certificate</string>
+    <string name="step_signature">Prove the passport\'s signature</string>
+    <string name="step_data">Prove the passport\'s data</string>
+    <string name="step_register">Register the passport</string>
+    <string name="step_request">Prove what was asked</string>
+    <string name="step_send">Send the proof</string>
+    <string name="step_now">Step %1$d of %2$d: %3$s.</string>
+    <string name="step_now_about">Step %1$d of %2$d: %3$s. About %4$s.</string>
+    <string name="step_about">about %s</string>
+    <string name="step_of_about">%1$s of about %2$s</string>
+    <string name="step_is_done">%1$s: done in %2$s</string>
+    <string name="step_is_running">%1$s: running, %2$s</string>
+    <string name="step_is_waiting">%1$s: waiting</string>
+    <string name="time_seconds">%d s</string>
+    <string name="time_minutes">%1$d min %2$d s</string>
+
+    <!-- When it did not work -->
+    <string name="failure_title">The proof was not made</string>
+    <string name="failure_nothing_sent">Nothing was sent.</string>
+    <string name="failure_maybe_sent">The registry may have received the proof. Ask the requester whether it arrived before trying again.</string>
+    <string name="error_request">The request is not valid, so it was ignored.</string>
+    <string name="error_certificate">The answer could not be verified against the network\'s root key, so it was ignored.</string>
+    <string name="error_rejected">The service refused the request.</string>
+    <string name="error_refused">The registry refused.</string>
+    <string name="error_proof">The proof could not be made.</string>
+    <string name="error_format">The network\'s answer was not in the expected format.</string>
+    <string name="error_network">The network could not be reached. Check the connection and try again.</string>
+    <string name="error_unusable">This request cannot be used.</string>
+    <string name="error_unknown">Something went wrong.</string>
+    <string name="error_authority">The registry does not know the authority that issued this document yet, so the document cannot be registered.</string>
+    <string name="error_security_file">The document\'s security file could not be read.</string>
+    <string name="error_documents">My documents could not be opened.</string>
+    <string name="flow_not_registered">The registry did not add the document. Try again.</string>
+    <string name="flow_tree_changed">The registry\'s list of documents changed while it was read. Try again.</string>
+    <string name="flow_tree_incomplete">The registry sent an incomplete list of documents. Try again.</string>
+    <string name="flow_no_chip_key">The requester needs the chip to show that it is really here, and this passport cannot do that: it has no chip key.</string>
+    <string name="flow_chip_not_asked">The chip was not asked to show that it is really here. Read the passport again.</string>
+    <string name="flow_chip_no_answer">The requester needs the chip to show that it is really here, but the chip did not answer the check. Read the passport again.</string>
+    <string name="prover_missing">The prover library is not part of this build, so no proof can be made.</string>
+    <string name="prover_refused">The prover refused the inputs of this circuit, or could not read its files.</string>
+    <string name="circuit_missing">The circuit “%s” is not part of this build.</string>
+
+    <!-- A document the app cannot prove yet -->
+    <string name="unsupported_title">This document is not supported yet</string>
+    <string name="unsupported_meaning">Nothing is wrong with your document. It protects its data in a way this version of the app has no proof for yet. Nothing was sent.</string>
+    <string name="unsupported_do">What you can do</string>
+    <string name="unsupported_do_other">Use another passport or identity card, if you have one.</string>
+    <string name="unsupported_do_update">Look for a newer version of the app. Support for more documents is added over time.</string>
+    <string name="unsupported_do_report">Send the technical details below to the people who make the app, so that they know which documents to add.</string>
+    <string name="unsupported_found">What the app found</string>
+    <string name="unsupported_details">Technical details</string>
+    <string name="unsupported_details_note">Only the names and key sizes of the methods your document uses, and the version of the app. Nothing about you.</string>
+    <string name="unsupported_copy">Copy technical details</string>
+    <string name="unsupported_copied">Copied.</string>
+
+    <!-- When it worked -->
+    <string name="done_title">Done</string>
+    <string name="done_back_to">You can go back to “%s” now.</string>
+    <string name="done_return">Go back to “%s”</string>
+    <string name="done_test_title">Accepted by a test registry</string>
+    <string name="result_sees">The requester can now see</string>
+    <string name="result_once">That this passport counts once for them</string>
+    <string name="result_nationality">Nationality: %s</string>
+    <string name="result_age">At least %d years old</string>
+    <string name="result_not_expired">The passport has not expired</string>
+    <string name="result_expiry_unchecked">Expiry was not checked</string>
+    <string name="result_chip">The chip check</string>
+    <string name="chip_fresh">Your passport\'s chip signed a fresh number for this request, so this proof shows that the chip itself was here.</string>
+    <string name="chip_skipped">Your passport has a chip key, but this proof did not use it, so it does not show that the chip itself was here.</string>
+    <string name="chip_none">Your passport has no chip key, so this proof cannot show that the chip itself was here.</string>
+    <string name="result_identifier">Your identifier for this requester: %s… It is the same each time you answer this requester.</string>
+    <string name="result_in_history">Noted in the history on this phone.</string>
+
+    <!-- History -->
+    <string name="history_lead">What this phone shared, and with whom. Kept only on this phone, encrypted. It holds what was asked, never what your passport answered.</string>
+    <string name="history_switch">Keep a history</string>
+    <string name="history_is_off">The history is off. Nothing is noted when you answer a request.</string>
+    <string name="history_empty">Nothing yet.</string>
+    <string name="history_asked">Asked</string>
+    <string name="asked_nothing">Only that the passport counts once</string>
+    <string name="asked_nationality">Nationality</string>
+    <string name="asked_age">At least %d years old</string>
+    <string name="asked_not_expired">Passport not expired</string>
+    <string name="asked_chip">Chip itself here</string>
+    <string name="outcome_accepted">Accepted</string>
+    <string name="outcome_refused">Refused by the registry</string>
+    <string name="outcome_uncertain">Sent. The answer was lost</string>
+    <string name="history_test">Test registry</string>
+    <string name="history_delete_entry">Delete this entry of %s</string>
+
+    <!-- My documents -->
+    <string name="documents_lead">Documents you chose to remember. Kept only on this phone, encrypted behind your screen lock.</string>
+    <string name="documents_empty">No document is remembered. Add a passport here, or remember one when you answer a request.</string>
+    <string name="documents_unlock">Unlock My documents</string>
+    <string name="documents_unlock_text">Confirm your screen lock to open the documents remembered on this phone.</string>
+    <string name="documents_locked">My documents stayed locked.</string>
+    <string name="documents_no_lock">Set a screen lock on this phone to use My documents.</string>
+    <string name="documents_first_version_deleted">The document an earlier version of the app remembered was deleted. Remembering a document now needs a screen lock on this phone.</string>
+    <string name="documents_unreadable">Some remembered documents can no longer be opened, because the screen lock of this phone was removed or changed. They can only be deleted.</string>
+    <string name="documents_add">Add a passport</string>
+    <string name="add_save">Add to My documents</string>
+    <string name="add_later">It will be registered the first time you answer a request with it. Nothing is sent now.</string>
+    <string name="add_kept">Kept only on this phone, encrypted behind your screen lock: a nickname, the country, the expiry date and the last three characters of the number. Not your name, unless you turn it on.</string>
+    <string name="add_already">This passport is already in My documents: “%s”.</string>
+    <string name="documents_which">Which document?</string>
+    <string name="document_unnamed">Document</string>
+    <string name="document_number_ends">Number ending in %s</string>
+    <string name="document_issued_by">Issued by %s</string>
+    <string name="document_expires">Expires %s</string>
+    <string name="document_no_photo">No photo</string>
+    <string name="document_nickname">Nickname</string>
+    <string name="document_nickname_hint">My passport</string>
+    <string name="document_show_name">Show name</string>
+    <string name="document_name_later">The name appears after you next read this document.</string>
+    <string name="document_rename">Rename</string>
+    <string name="document_save">Save</string>
+    <string name="document_delete">Delete %s</string>
+
+    <!-- About and licences -->
+    <string name="licences_title">About and licences</string>
 </resources>

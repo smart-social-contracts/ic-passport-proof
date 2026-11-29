@@ -156,6 +156,17 @@ and a measurement.
 
 - **R1 Data stays on the phone.** MRZ, DG1, DG2 (photo), SOD and any other chip data never leave the device. Store
   nothing unless the user opts in. If stored, encrypt it with an Android Keystore key, and allow deleting it in one tap.
+  - *What the app may store (maintainer's decision, 29 Nov 2026):* a list of documents the user chose to remember
+    ("My documents"), several if the user wants. For each: what skips registering it again (the leaf salt, the
+    private nullifier and a hash by which its chip is recognised), a nickname the user chooses, the issuing country,
+    the expiry date and the last three characters of the document number.
+  - What is personal is opt-in on top of that: the holder's name is stored and shown only while the user has "Show
+    name" on for that document, and turning it off deletes it. DG1 itself, the full document number and the date of
+    birth are not stored.
+  - All of it stays on the phone, encrypted with an Android Keystore key that works only after the user authenticated
+    to the device (fingerprint or screen lock). Opening the list asks for that. Each document can be deleted, and all
+    of them at once.
+  - The photo is not stored and not read (R9).
 - **R2 No telemetry.** No analytics, crash reporting, install-referrer or "anonymous metadata". The app talks only to
   IC boundary nodes, for the target canister. Enforce this with a test that fails on any other host.
 - **R3 No Google dependencies.** No Play Services, Play Integrity, ML Kit or Firebase. The app must work on
@@ -170,8 +181,8 @@ and a measurement.
   - Document the leaked-chip-data replay risk for documents without AA/CA.
 - **R6 Consent.** Disclose only what the request asks for and the user approves on screen. Show the requester and
   the request in plain words. The user can decline.
-- **R7 Permissions.** Only NFC, INTERNET and CAMERA, and the camera only for MRZ reading. Manual MRZ entry must work
-  without the camera.
+- **R7 Permissions.** Only NFC, INTERNET and CAMERA. The camera reads the MRZ and request QR codes, only while those
+  screens are shown (QR codes: maintainer's decision, 29 Nov 2026). Manual MRZ entry must work without the camera.
 - **R8 On-device proving only.** No cloud prover. Target: a mid-range phone with 4 GB RAM proves within about 60 s.
   Validate this in phase 0, and choose the circuits accordingly.
 - **R9 No face match or biometrics** in this version.

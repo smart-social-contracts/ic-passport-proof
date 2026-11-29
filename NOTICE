@@ -28,6 +28,9 @@ This product includes or adapts third-party work. Each item keeps its own licenc
 - JMRTD 0.8.10 and SCUBA 0.1.0 (https://jmrtd.org), LGPL-3.0-or-later, and cert-cvc 1.4.13 (https://sourceforge.net/projects/ejbca/),
   LGPL-2.1: used unmodified from Maven Central in the Android app to read the passport chip. The notices and licence texts
   are shown in the app (app/android/src/main/assets/licenses). The exact library sources are attached to each release.
+- ZXing core 3.5.4 (https://github.com/zxing/zxing), Apache-2.0, Copyright the ZXing authors: used unmodified from
+  Maven Central in the Android app to read the QR code of a request. The notice is shown in the app
+  (app/android/src/main/assets/licenses).
 - The Android app's chip reader (app/core/.../chip) follows ideas of the retry and timeout policy of the Apache-2.0
   Android NFC module of zkpassport/mobile-app@c52f5ef (https://github.com/zkpassport/mobile-app): escalating timeouts,
   whole-session retries, PACE then BAC. No code was copied.

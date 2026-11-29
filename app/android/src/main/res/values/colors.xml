@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The whole palette: whites, blacks and greys, no accent hue. An error is said with weight, a sign and words, not with red.
+    Text on its background has a contrast of at least 4.5:1, and the edge of a control at least 3:1 (PaletteTest).
+    The dark values are in values-night; the app follows the system setting.
+-->
+<resources>
+    <!-- The screen. -->
+    <color name="paper">#FFFFFF</color>
+    <!-- Cards and fields. -->
+    <color name="surface">#F3F3F3</color>
+    <!-- Dividers: decoration only, never the one thing that tells two things apart. -->
+    <color name="line">#DCDCDC</color>
+    <!-- The edge of a control. -->
+    <color name="edge">#767676</color>
+    <!-- Text, signs and the main button. -->
+    <color name="ink">#111111</color>
+    <!-- Text that explains. -->
+    <color name="ink_soft">#5A5A5A</color>
+    <!-- Text on ink. -->
+    <color name="on_ink">#FFFFFF</color>
+    <color name="ripple">#33000000</color>
+    <color name="ripple_on_ink">#55FFFFFF</color>
+    <!-- Over the camera picture, in both themes: light text on a dark veil. -->
+    <color name="camera_text">#FFFFFF</color>
+    <color name="camera_veil">#C0000000</color>
+    <!-- Text on the camera screen's button, which is the colour of camera_text. -->
+    <color name="camera_ink">#111111</color>
+</resources>

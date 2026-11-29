@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A message about something that went wrong: a strong frame instead of a colour. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <corners android:radius="@dimen/radius" />
+    <stroke android:width="@dimen/stroke_strong" android:color="@color/ink" />
+</shape>

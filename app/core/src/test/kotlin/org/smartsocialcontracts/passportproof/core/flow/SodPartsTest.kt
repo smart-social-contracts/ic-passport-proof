@@ -88,17 +88,15 @@ class SodPartsTest {
     }
 
     @Test
-    fun theOpeningRoundTripsAndKnowsItsDocument() {
-        val passport = ToolPassport.rsaAa()
-        val chip = ReplayChipReader(passport).read(passport.key, null) {}
-        val opening = DocumentOpening.from(chip)
-        val again = DocumentOpening.decode(opening.encode())
-        assertEquals(opening.leaf, again.leaf)
-        assertEquals(opening.salt, again.salt)
-        assertTrue(opening.isFor(chip))
-        val other = ToolPassport.noAa()
-        assertTrue(!opening.isFor(ReplayChipReader(other).read(other.key, null) {}))
-        assertThrows(IllegalArgumentException::class.java) { DocumentOpening.decode(opening.encode() + byteArrayOf(0)) }
+    fun anOpeningKeptByTheFirstVersionIsStillRead() {
+        for (passport in listOf(ToolPassport.rsaAa(), ToolPassport.noAa())) {
+            val opening = DocumentOpening.from(ReplayChipReader(passport).read(passport.key, null) {})
+            val again = DocumentOpening.decode(opening.asKeptByTheFirstVersion())
+            assertEquals(opening.leaf, again.leaf)
+            assertEquals(opening.salt, again.salt)
+            assertEquals(opening.privateNullifier, again.privateNullifier)
+            assertThrows(IllegalArgumentException::class.java) { DocumentOpening.decode(opening.asKeptByTheFirstVersion() + byteArrayOf(0)) }
+        }
         assertThrows(IllegalArgumentException::class.java) { DocumentOpening.decode(byteArrayOf(9)) }
     }
 

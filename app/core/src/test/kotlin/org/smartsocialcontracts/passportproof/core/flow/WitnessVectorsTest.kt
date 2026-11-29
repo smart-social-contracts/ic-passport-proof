@@ -6,6 +6,7 @@ import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
 import org.smartsocialcontracts.passportproof.core.chip.ChipChecks
 import org.smartsocialcontracts.passportproof.core.chip.ChipData
+import org.smartsocialcontracts.passportproof.core.chip.ChipProblem
 import org.smartsocialcontracts.passportproof.core.crypto.MerkleTree
 import org.smartsocialcontracts.passportproof.core.flow.WitnessTestSupport.chip
 import org.smartsocialcontracts.passportproof.core.flow.WitnessTestSupport.expectedJson
@@ -80,7 +81,7 @@ class WitnessVectorsTest(private val profile: String) {
         val spec = first["request"] as Map<*, *>
         val answered = (first["aa_response"] as String?)?.hexToBytes()
         val data: ChipData = chip(profile, answered, (spec["aa_challenge"] as String).hexToBytes())
-        assertEquals(emptyList<String>(), ChipChecks.problems(data))
+        assertEquals(emptyList<ChipProblem>(), ChipChecks.problems(data))
     }
 
     companion object {
