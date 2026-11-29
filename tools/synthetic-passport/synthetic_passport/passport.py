@@ -28,7 +28,7 @@ class Passport:
         seed = "ipp synthetic passport v1/" + profile.name
         holder = profile.holder
 
-        self.csca_key = _key(profile.csca_key, 65537, Drbg(seed + "/csca"))
+        self.csca_key = _key(profile.csca_key, profile.csca_exponent, Drbg(seed + "/csca"))
         self.dsc_key = _key(profile.dsc_key, 65537, Drbg(seed + "/dsc"))
         # one CSCA per profile, so the name carries the profile: issuer and serial stay unique together
         csca_name = x509.name(CERTIFICATE_COUNTRY, ORGANIZATION, "CSCA UTOPIA SYNTHETIC " + profile.name)

@@ -57,14 +57,10 @@ def _signature(key, signature):
 
 
 def _public_key(prefix, key):
-    """A signer's public key under the parameter names of its circuit."""
+    """A signer's public key under the parameter names of its circuit; an RSA key without its exponent."""
     if isinstance(key, ec.EcKey):
         return {prefix + "_x": key.x.to_bytes(key.size, "big"), prefix + "_y": key.y.to_bytes(key.size, "big")}
-    return {
-        prefix: key.modulus_bytes(),
-        prefix + "_redc_param": _redc_param(key.n, key.size),
-        "exponent": key.e,
-    }
+    return {prefix: key.modulus_bytes(), prefix + "_redc_param": _redc_param(key.n, key.size)}
 
 
 def csca_leaf(passport):
@@ -86,7 +82,10 @@ def private_nullifier(passport):
 
 
 def reg_dsc(passport, csca_leaves, csca_index, salt_1):
-    """Inputs of `reg_dsc_*`. `csca_leaves` are the registry's leaves, with this CSCA's at `csca_index`."""
+    """Inputs of `reg_dsc_*`. `csca_leaves` are the registry's leaves, with this CSCA's at `csca_index`.
+
+    An RSA CSCA's public exponent is not an input: the circuits fix it at 65537.
+    """
     inputs = {
         "csca_root": csca.csca_root(csca_leaves),
         "csca_index": csca_index,
@@ -115,6 +114,8 @@ def reg_sod(passport, salt_1, salt_2):
         "e_content": document.pad(passport.e_content, document.ECONTENT_SIZE),
     }
     inputs.update(_public_key("dsc_pubkey", passport.dsc_key))
+    if not isinstance(passport.dsc_key, ec.EcKey):
+        inputs["exponent"] = passport.dsc_key.e
     return inputs
 
 

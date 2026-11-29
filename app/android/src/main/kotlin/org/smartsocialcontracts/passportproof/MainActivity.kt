@@ -1,7 +1,16 @@
 package org.smartsocialcontracts.passportproof
 
+import android.Manifest
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.ActivityInfo
+import android.content.pm.PackageManager
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.view.Gravity
+import android.view.TextureView
+import android.widget.FrameLayout
 import android.provider.Settings
 import android.widget.CheckBox
 import android.widget.TextView
@@ -41,6 +50,9 @@ import org.smartsocialcontracts.passportproof.core.protocol.RequestException
 import org.smartsocialcontracts.passportproof.core.protocol.RequestInfo
 import org.smartsocialcontracts.passportproof.core.protocol.RequestRef
 import org.smartsocialcontracts.passportproof.nfc.NfcScan
+import org.smartsocialcontracts.passportproof.ocr.MrzCamera
+import org.smartsocialcontracts.passportproof.ocr.TesseractMrzOcr
+import org.smartsocialcontracts.passportproof.core.mrz.MrzScanner
 import org.smartsocialcontracts.passportproof.nfc.NfcState
 import org.smartsocialcontracts.passportproof.ui.Ui
 import java.io.IOException
@@ -49,6 +61,8 @@ import java.util.Date
 import java.util.concurrent.Executors
 
 private const val TEST_REGISTRY_WARNING = "Test registry: not a real verification. Nothing that happens with this registry counts as proof of anything."
+
+private const val REQUEST_CAMERA = 1
 
 /** One activity, one screen at a time. State lives in memory only: nothing about the passport is stored (R1). */
 class MainActivity : Activity() {
@@ -86,9 +100,11 @@ class MainActivity : Activity() {
     /** What the back button does on the screen being shown; null leaves the app. */
     private var onBack: (() -> Unit)? = null
 
-    private fun show(view: View, back: (() -> Unit)? = null) {
+    private fun show(view: View, back: (() -> Unit)? = null, landscape: Boolean = false) {
         stopScan()
+        stopCamera()
         onBack = back
+        requestedOrientation = if (landscape) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         setContentView(view)
     }
 
@@ -99,12 +115,14 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         stopScan()
+        stopCamera()
         super.onPause()
     }
 
     override fun onResume() {
         super.onResume()
         resumeScan?.invoke()
+        resumeCamera?.invoke()
     }
 
     private fun showHome(message: String? = null, typed: String = "") {
@@ -139,7 +157,10 @@ class MainActivity : Activity() {
         val text = assets.open("licenses/$file").bufferedReader().use { it.readText() }
         val children = mutableListOf<View>(ui.title("About and licences"), ui.body(text))
         if (file == "THIRD_PARTY_LICENSES.md") {
-            listOf("Apache-2.0.txt", "LGPL-3.0.txt", "GPL-3.0.txt", "LGPL-2.1.txt").forEach { name ->
+            listOf(
+                "Apache-2.0.txt", "LGPL-3.0.txt", "GPL-3.0.txt", "LGPL-2.1.txt", "Tesseract-Apache-2.0-LICENSE.txt", "Leptonica.txt",
+                "libjpeg-IJG-README.txt", "libpng.txt", "Doubango-tesseractMRZ-BSD-3-Clause.txt",
+            ).forEach { name ->
                 children.add(ui.button(name.removeSuffix(".txt").replace('-', ' ')) { showLicences(name) })
             }
         }
@@ -199,7 +220,7 @@ class MainActivity : Activity() {
     }
 
     /** The document's number and dates, typed by hand. OCR will fill the same [MrzKey] later. */
-    private fun showMrz(info: RequestInfo, zoneMode: Boolean = false, message: String? = null) {
+    private fun showMrz(info: RequestInfo, zoneMode: Boolean = false, message: String? = null, prefill: MrzKey? = null) {
         val children = mutableListOf<View>(
             ui.title("Your passport"),
             ui.body("These details open the chip. They stay on this phone and are not stored."),
@@ -212,11 +233,11 @@ class MainActivity : Activity() {
             children.add(zone)
             build = { MrzParser.parse(zone.text.toString().lines()) }
         } else {
-            val number = ui.input("Document number", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS)
+            val number = ui.input("Document number", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS).apply { prefill?.let { setText(it.documentNumber) } }
             val numberCheck = ui.input("Check digit (optional)", InputType.TYPE_CLASS_NUMBER)
-            val birth = ui.input("Date of birth, YYMMDD", InputType.TYPE_CLASS_NUMBER)
+            val birth = ui.input("Date of birth, YYMMDD", InputType.TYPE_CLASS_NUMBER).apply { prefill?.let { setText(it.birthDate) } }
             val birthCheck = ui.input("Check digit (optional)", InputType.TYPE_CLASS_NUMBER)
-            val expiry = ui.input("Date of expiry, YYMMDD", InputType.TYPE_CLASS_NUMBER)
+            val expiry = ui.input("Date of expiry, YYMMDD", InputType.TYPE_CLASS_NUMBER).apply { prefill?.let { setText(it.expiryDate) } }
             val expiryCheck = ui.input("Check digit (optional)", InputType.TYPE_CLASS_NUMBER)
             val can = ui.input("CAN (ID cards only, 6 digits)", InputType.TYPE_CLASS_NUMBER)
             children.add(ui.heading("Document number"))
@@ -235,6 +256,7 @@ class MainActivity : Activity() {
                 )
             }
         }
+        if (prefill != null) children.add(ui.note("Read from the camera. Compare each value with your document before you continue."))
         if (message != null) children.add(ui.error(message))
         children.add(
             ui.button("Continue") {
@@ -247,8 +269,103 @@ class MainActivity : Activity() {
             },
         )
         children.add(ui.button(if (zoneMode) "Enter the fields instead" else "Type the zone lines instead") { showMrz(info, !zoneMode) })
+        children.add(ui.button("Read the zone with the camera") { startCamera(info) })
         children.add(ui.button("Cancel") { showHome() })
         show(ui.screen(*children.toTypedArray()), back = { showConsent(info) })
+    }
+
+
+    // The camera reads the machine readable zone so that nothing has to be typed. Typing always works (R7).
+
+    private var camera: MrzCamera? = null
+    private var ocr: TesseractMrzOcr? = null
+    private val ocrLock = Any()
+    private var resumeCamera: (() -> Unit)? = null
+    private var cameraFor: RequestInfo? = null
+
+    private fun startCamera(info: RequestInfo) {
+        if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+            showCamera(info)
+        } else {
+            cameraFor = info
+            requestPermissions(arrayOf(Manifest.permission.CAMERA), REQUEST_CAMERA)
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        val info = cameraFor ?: return
+        if (requestCode != REQUEST_CAMERA) return
+        if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) showCamera(info)
+        else showMrz(info, message = "The camera was not allowed. You can type the details instead.")
+    }
+
+    private fun showCamera(info: RequestInfo) {
+        val texture = TextureView(this)
+        val status = TextView(this).apply {
+            text = "Hold the page with the lines of letters and < signs at its bottom inside the frame. Keep it still and well lit."
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.argb(160, 0, 0, 0))
+            setPadding(ui.dp(16), ui.dp(8), ui.dp(16), ui.dp(8))
+        }
+        val cancel = ui.button("Type the details instead") { showMrz(info) }
+        val bottom = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            addView(status)
+            addView(cancel)
+        }
+        val root = FrameLayout(this).apply {
+            addView(texture, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+            addView(GuideView(this@MainActivity), FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+            addView(bottom, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
+        }
+        show(root, back = { showMrz(info) }, landscape = true)
+
+        val scanner = MrzScanner()
+        val start = {
+            camera = MrzCamera(
+                this, texture,
+                onBand = { band ->
+                    try {
+                        val text = synchronized(ocrLock) { (ocr ?: TesseractMrzOcr(this).also { ocr = it }).recognize(band) }
+                        scanner.accept(text)?.let { key -> runOnUiThread { if (!isDestroyed && camera != null) showMrz(info, prefill = key) } }
+                    } catch (e: Exception) {
+                        runOnUiThread { if (!isDestroyed && camera != null) showMrz(info, message = "Reading with the camera failed. You can type the details instead.") }
+                    }
+                },
+                onFailure = { reason -> runOnUiThread { if (!isDestroyed) showMrz(info, message = reason) } },
+            ).also { it.start() }
+        }
+        resumeCamera = { if (camera == null) start() }
+        start()
+    }
+
+    private fun stopCamera() {
+        resumeCamera = null
+        camera?.stop()
+        camera = null
+        synchronized(ocrLock) {
+            ocr?.close()
+            ocr = null
+        }
+    }
+
+    /** The frame in which the zone must lie: the same band as the one that is read. */
+    private class GuideView(context: android.content.Context) : View(context) {
+        private val line = Paint().apply { color = Color.WHITE; style = Paint.Style.STROKE; strokeWidth = 4f }
+        private val shade = Paint().apply { color = Color.argb(110, 0, 0, 0) }
+
+        override fun onDraw(canvas: Canvas) {
+            val w = width.toFloat()
+            val h = height.toFloat()
+            val left = w * 0.04f
+            val right = w * 0.96f
+            val top = h * 0.30f
+            val bottom = h * 0.70f
+            canvas.drawRect(0f, 0f, w, top, shade)
+            canvas.drawRect(0f, bottom, w, h, shade)
+            canvas.drawRect(left, top, right, bottom, line)
+        }
     }
 
     /** Set while the scan screen is up, so that coming back to the app starts listening again. */
@@ -364,7 +481,7 @@ class MainActivity : Activity() {
         worker.execute {
             val result = try {
                 val agent = IcAgent(config.baseUrl, IcHttpTransport(config.allowLocal), CertificateVerifier(config.rootKey))
-                val flow = ProofFlow(RegistryClient(agent, info.registry), UnavailableProver, AssetCircuitSource(this), NoirWitnessBuilder(), openingStore)
+                val flow = ProofFlow(RegistryClient(agent, info.registry), NativeProverAdapter(this), AssetCircuitSource(this), NoirWitnessBuilder(), openingStore, merklePath = ::nativeMerklePath)
                 Result.success(flow.run(info, chip, remember) { event -> lastEvent = event; runOnUiThread { (status as TextView).text = describe(event) } })
             } catch (e: Exception) {
                 Result.failure(e)

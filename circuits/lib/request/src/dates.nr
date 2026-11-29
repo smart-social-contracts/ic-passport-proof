@@ -12,8 +12,14 @@ fn two_digits(tens: u8, ones: u8) -> u32 {
     ((tens - 48) as u32) * 10 + (ones - 48) as u32
 }
 
+/// MMDD as a number. A month or day of 00 would count as the earliest date of its year or month and let an
+/// age check pass too early, so a date without a real month and day gets no answer at all.
 fn month_and_day(date: [u8; 6]) -> u32 {
-    two_digits(date[2], date[3]) * 100 + two_digits(date[4], date[5])
+    let month = two_digits(date[2], date[3]);
+    let day = two_digits(date[4], date[5]);
+    assert((month >= 1) & (month <= 12), "The MRZ date has no such month");
+    assert((day >= 1) & (day <= 31), "The MRZ date has no such day");
+    month * 100 + day
 }
 
 /// Completed years between the MRZ date of birth and `current_date`.

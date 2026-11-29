@@ -62,6 +62,9 @@ android {
     namespace = "org.smartsocialcontracts.passportproof"
     compileSdk = 35
     buildToolsVersion = "35.0.0"
+    // The NDK that strips the native libraries when the APK is packed. Without this, AGP takes whichever NDK the machine has
+    // (the GitHub runners come with their own), and the stripped libraries differ between machines.
+    ndkVersion = "27.1.12297006"
 
     defaultConfig {
         applicationId = "org.smartsocialcontracts.passportproof.dev"
@@ -102,8 +105,10 @@ android {
     // Libraries ship their licence files and build metadata under META-INF. Several of them use the same names, which
     // fails the merge. Their licence texts are reproduced in THIRD_PARTY_LICENSES (R19), not taken from here.
     packaging {
-        // The library is stripped with the pinned NDK in its own build; AGP must not strip it again (docs/phase0/app-stack.md, 5).
-        jniLibs.keepDebugSymbols += "**/*.so"
+        // The prover library is stripped by its own build (docs of app/prover-native), and AGP must not strip it again.
+        // The Tesseract libraries are stripped here, with the pinned NDK: unstripped, they carry the path of the build
+        // directory and differ from one machine to the next.
+        jniLibs.keepDebugSymbols += "**/libippprover.so"
         resources.excludes += listOf(
             "META-INF/LICENSE*", "META-INF/NOTICE*", "META-INF/DEPENDENCIES", "META-INF/versions/**", "META-INF/maven/**",
             "META-INF/MANIFEST.MF", "META-INF/*.SF", "META-INF/*.RSA", "META-INF/*.DSA", "META-INF/INDEX.LIST", "OSGI-INF/**",
@@ -140,6 +145,7 @@ kotlin {
 
 dependencies {
     implementation(project(":core"))
+    implementation(project(":tesseract"))
     // The IsoDep adapter for scuba's CardService, so JMRTD can talk to the chip. An AAR with one class.
     implementation(libs.scuba.smartcards)
     implementation(libs.scuba.sc.android)

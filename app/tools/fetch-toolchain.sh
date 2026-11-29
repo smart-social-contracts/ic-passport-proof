@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Download the pinned build toolchain into a directory and verify every archive by SHA-256.
 # Runs no third-party build code, so it needs no sandbox. Idempotent.
-#   tools/fetch-toolchain.sh <dir> [jdk] [gradle] [sdk]     (default: all three)
-# Result: <dir>/jdk17, <dir>/gradle, <dir>/android-sdk (platform 35, build-tools 35.0.0)
+#   tools/fetch-toolchain.sh <dir> [jdk] [gradle] [sdk] [ndk] [cmake]     (default: all five)
+# Result: <dir>/jdk17, <dir>/gradle, <dir>/android-sdk (platform 35, build-tools 35.0.0, NDK 27.1.12297006, CMake 3.22.1)
 # Google's sdkmanager is not used on purpose: it downloads an "Android CLI" that collects usage data.
 set -euo pipefail
 
@@ -16,9 +16,14 @@ PLATFORM_SHA256=0988cacad01b38a18a47bac14a0695f246bc76c1b06c0eeb8eb0dc825ab0c8e0
 BUILD_TOOLS_ZIP=build-tools_r35_linux.zip
 BUILD_TOOLS_SHA256=bd3a4966912eb8b30ed0d00b0cda6b6543b949d5ffe00bea54c04c81e1561d88
 
-dir=${1:?usage: fetch-toolchain.sh <dir> [jdk] [gradle] [sdk]}
+NDK_ZIP=android-ndk-r27b-linux.zip
+NDK_SHA256=33e16af1a6bbabe12cad54b2117085c07eab7e4fa67cdd831805f0e94fd826c1
+CMAKE_ZIP=cmake-3.22.1-linux.zip
+CMAKE_SHA256=9196644852a978012caf7a4067ba1898debf6cc204c3341562771e31080d6869
+
+dir=${1:?usage: fetch-toolchain.sh <dir> [jdk] [gradle] [sdk] [ndk] [cmake]}
 shift
-parts=${*:-jdk gradle sdk}
+parts=${*:-jdk gradle sdk ndk cmake}
 mkdir -p "$dir/dl"
 dir=$(cd "$dir" && pwd)
 
@@ -49,6 +54,17 @@ for part in $parts; do
         mkdir -p "$sdk/build-tools" && unzip -q -o "$dir/dl/$BUILD_TOOLS_ZIP" -d "$sdk/build-tools" \
           && rm -rf "$sdk/build-tools/35.0.0" && mv "$sdk/build-tools/android-15" "$sdk/build-tools/35.0.0"
       fi ;;
+    ndk)
+      sdk=$dir/android-sdk
+      [ -f "$sdk/ndk/27.1.12297006/source.properties" ] && continue
+      download "$SDK_BASE/$NDK_ZIP" "$NDK_SHA256" "$NDK_ZIP"
+      mkdir -p "$sdk/ndk" && unzip -q -o "$dir/dl/$NDK_ZIP" -d "$sdk/ndk" \
+        && rm -rf "$sdk/ndk/27.1.12297006" && mv "$sdk/ndk/android-ndk-r27b" "$sdk/ndk/27.1.12297006" ;;
+    cmake)
+      sdk=$dir/android-sdk
+      [ -x "$sdk/cmake/3.22.1/bin/cmake" ] && continue
+      download "$SDK_BASE/$CMAKE_ZIP" "$CMAKE_SHA256" "$CMAKE_ZIP"
+      mkdir -p "$sdk/cmake/3.22.1" && unzip -q -o "$dir/dl/$CMAKE_ZIP" -d "$sdk/cmake/3.22.1" && chmod +x "$sdk"/cmake/3.22.1/bin/* ;;
     *) echo "unknown part: $part" >&2; exit 2 ;;
   esac
 done

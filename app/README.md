@@ -177,15 +177,28 @@ APK as `assets/circuits/<id>.json`. A release build without them fails; a debug 
 builds them once and hands them to the build jobs as a one-day artifact; since each build job checks every file against the
 manifest, nothing about that hand-over needs trusting.
 
-**What is stubbed.** The prover (`UnavailableProver`: every call says the library is not in this build) and the adapter for
-`NativeProver` (the prover teammate's class, not on main yet; assets, SRS copy and the Poseidon2 and Merkle path calls of the native library follow
-it). The flow, its checks and the registry calls are tested with an in-memory registry, a fake prover that echoes the
-public inputs it is given, and a fake witness builder; the real builder is tested against the fixtures as above.
+**The prover.** `NativeProverAdapter` puts the prover teammate's `NativeProver` (`libippprover.so`, built from source in
+`app/prover-native`) behind `Prover`: `prove` returns the proof and the public inputs decoded from the library's answer, and the
+version check refuses anything but Barretenberg 5.2.1 (`"bb 5.2.1 / acvm 1.0.0"` passes). It proves with at most four threads.
+The library's own error text can quote values from the circuit's inputs, so the adapter drops it: the user sees "the prover
+refused the inputs of this circuit, or could not read its files" (R1). Without the library in the build (a debug build made
+without it) every call says it is not part of the build. The Merkle path comes from the native library too
+(`NativeProver.merklePath`; Barretenberg's Poseidon2 instead of `BigInteger`), with the Kotlin path as the fallback. The SRS is
+`bn254_g1.dat` (2^19 points, 32 MiB) and `bn254_g2.dat` made by `prover-native/srs.sh`, shipped as `assets/srs/`: `tools/build.sh` runs
+the script, which downloads the first 32 MiB of Aztec's file and fails unless both files have the recorded SHA-256; the app
+copies them once to private storage and checks both hashes again before the first proof (`SrsFiles`, and a test that fails
+if its pinned hashes differ from the script's). Where the library goes: `app/prover-native/out/jniLibs/arm64-v8a/libippprover.so`.
+CI builds it in its own job, cached under a key made from `app/prover-native` (without the Markdown) and `circuits/TOOLCHAIN`,
+so the first run after a change to either takes most of an hour and the others take seconds; the reproducibility of the
+library itself is checked by `prover-native.yml`.
+
+**What is stubbed.** Nothing in the proof path: the witness builder, the prover and the registry calls are real. What has
+never run: the library on a phone (the prover teammate also had no device), the whole flow against a registry canister, and
+the SRS copy and the adapter on Android (the JVM tests use fakes for them).
 
 **Known cost.** The phone computes its Merkle path itself (protocol section 8), which hashes every leaf once. Poseidon2
-in Kotlin takes about 0.6 ms per hash on a loaded laptop, so a tree of 10^4 leaves costs about 13 s and 10^5 about two
-minutes, more on a phone. Fine for the first documents; for more, cache the tree levels between runs or call
-Barretenberg's Poseidon2 through the native library.
+in Kotlin takes about 0.6 ms per hash on a loaded laptop, so a tree of 10^4 leaves would cost about 13 s and 10^5 about two
+minutes there; the native library is used instead (see above) and the Kotlin path is only the fallback.
 
 ## Test documents
 
@@ -195,6 +208,22 @@ profile are computed with the tool's key by ICAO's formula, in both forms ISO 97
 and n - F^d); RSA AA with every trailer hash is also checked against BouncyCastle's ISO 9796-2 signer, and ECDSA AA
 against BouncyCastle's plain ECDSA. The tests read the repository's files through the `repo.root` property, so they
 fail if the tool's `passport.json` layout changes.
+
+## Reading the MRZ with the camera
+
+The MRZ screen has a button that opens the back camera (Camera2, a framework API) and reads the zone with Tesseract and
+Leptonica, **built from source with the NDK** by the `:tesseract` module from the sources of Tesseract4Android at a pinned
+commit (`tools/fetch-tesseract.sh`; no JitPack, no prebuilt library), with the MRZ language data of Doubango's
+tesseractMRZ pinned by commit and SHA-256. The frame is cut to the band of the zone and turned upright (`FrameCrop`), read,
+searched for lines of the right lengths, corrected where letters stand for digits, and accepted only if the check digits of
+the document number and both dates hold and the same key comes out twice in a row (`MrzText`, `MrzScanner`). The result
+fills the manual fields for the user to confirm; typing works exactly as before and keeps working if the camera is denied or
+fails. Provenance, versions, licences, build flags and what is not known: [docs/design/mrz-ocr.md](../docs/design/mrz-ocr.md).
+The four libraries are in `tools/native-allowlist.txt`. **Not run on a phone**: the OCR itself, the camera and the guide
+frame are untested; the text logic and the frame crop are unit tested.
+
+Building needs the NDK and CMake: `tools/fetch-toolchain.sh` now fetches NDK r27b and CMake 3.22.1 by SHA-256 as well, and
+`tools/build.sh` runs `tools/fetch-tesseract.sh` first.
 
 ## Policy tests (R2, R3, R7, R12, R13)
 
