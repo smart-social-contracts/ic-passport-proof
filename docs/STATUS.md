@@ -1,50 +1,103 @@
 # Status
 
-_Updated 29 Nov 2026._
+_Updated 29 Nov 2026, 07:00 UTC._
+
+**In one line:** every part of v0.1.0 is built and tested in CI with synthetic passports, end to end on one machine
+and reproducibly. What's missing is everything that needs a phone, a real passport, or the maintainer (signing,
+mainnet, the name).
 
 ## Done
-- Phase 0. The decision is in [decisions/0001-stack.md](decisions/0001-stack.md) and the protocol draft in
-  [design/protocol.md](design/protocol.md). Measurements:
-  - [canister verification cost](../spikes/canister-verify/RESULTS.md);
-  - [document coverage](phase0/coverage.md);
-  - [chip authentication](phase0/aa-ca.md);
-  - [app stack](phase0/app-stack.md);
-  - [proving cost](../spikes/proving/RESULTS.md).
-- Phase 1, in progress:
-  - toolchain pinned: nargo 1.0.0 + bb 5.2.1, checked against the verifier in CI;
-  - `crypto-py/ipp_crypto`, the reference encodings, with 84 tests against Noir;
-  - the synthetic passport generator;
-  - the seven circuits (registration: RSA-4096 and P-384 CSCA, RSA-2048 and P-256 DSC, SHA-256 integrity; requests
-    without AA and with RSA AA), with fixtures and `circuits/scripts/prove-request`;
-  - the verifier and registry canisters. 81 host tests and 19 PocketIC tests, including **end to end with real
-    proofs** for both synthetic profiles: registration, request, replay and rebinding refused, `aa_skipped`, then
-    an `aa_fresh` takeover. A registration costs 1.0–1.15B cycles (~$0.0015), a request ~0.3B (~$0.0004);
-  - `canisters/scripts/deploy-local.sh`: a local PocketIC with an HTTP gateway, both canisters and the synthetic trust
-    anchors;
-  - `tools/csca-update`: the four free master lists, signatures verified, 706 CSCAs, split proposals, a weekly CI run.
-- Phase 2, in progress: the app skeleton with policy checks, the IC client (certified calls, BLS), request intake,
-  consent, MRZ entry and NFC.
-  - The on-device prover ([app/prover-native](../app/prover-native/README.md)): `libippprover.so` for arm64 builds
-    from source with the NDK, twice to the same bytes, and the same code proves on x86-64 what `nargo` and `bb`
-    prove. It has not run on a phone.
 
-## Next
-- More circuit variants for the target countries, and ECDSA Active Authentication (in progress).
-- An independent soundness review of the circuits (in progress).
-- The native prover wired into the app's build, and its first run on a phone.
-- A host end-to-end run of the app's core against the local deployment.
-- Phase 3: the release pipeline (container image, double build, SBOM, draft release).
+**Phase 0: decide with numbers.** The decision is [decisions/0001-stack.md](decisions/0001-stack.md). Measurements:
+[canister verification cost](../spikes/canister-verify/RESULTS.md), [proving cost](../spikes/proving/RESULTS.md),
+[document coverage](phase0/coverage.md), [chip authentication](phase0/aa-ca.md), [app stack](phase0/app-stack.md).
+
+**Phase 1: canisters and circuits.**
+- **Circuits:** 36 Noir circuits ([circuits/](../circuits/README.md), [PUBLIC_INPUTS](../circuits/PUBLIC_INPUTS.md),
+  [BENCHMARKS](../circuits/BENCHMARKS.md)):
+  - registration: 15 CSCA→DSC, 13 DSC→SOD, 4 data-group hash circuits, covering RSA 2048–4096 (PKCS#1 v1.5, PSS,
+    e = 65537 and 3), NIST P-256/384/521, brainpool P-256/384/512, and SHA-1/256/384/512;
+  - requests: without AA, with RSA AA (1024–2048 bits), and with ECDSA AA (P-256, brainpoolP256r1).
+- **Proving cost:** requests take 0.7 s without AA and about 2.3–3.8 s with RSA AA on a laptop. Registration takes
+  9–15 s on a CI runner. The largest circuit needs 2^20 gates and about 1 GB of RAM.
+- **Toolchain:** nargo 1.0.0 + bb 5.2.1, pinned and checked against the verifier in CI.
+- **Two independent soundness reviews** ([first](reviews/circuits-2026-11-29.md),
+  [second](reviews/circuits-2026-11-29-b.md)), backed by executed probes. The first found one medium issue, a
+  prover-chosen CSCA exponent, now fixed. The second approved with no soundness defect.
+- **Canisters** ([canisters/](../canisters/README.md)):
+  - the Basilisk registry: requests, the document tree, nullifiers, trust anchors, and a change log for governed
+    updates;
+  - the Rust verifier.
+  - **Tests:** 84 host tests (property tests included) and 19 PocketIC tests, including **end to end with real
+    proofs**.
+  - **Costs:** a registration is about 1.0–1.15B cycles (~$0.0015), a request about 0.3B (~$0.0004).
+- **Trust anchors:** `tools/csca-update` builds proposals from four free official master lists (DE, NL, IT, SE),
+  verifying their signatures, in CI every week. It finds 706 CSCAs from 138 issuers, of which 699 have a circuit;
+  7 are refused because their exponent is neither 3 nor 65537 (NG, IR, SN).
+
+**Phase 2: the Android app** ([app/](../app/README.md)). Native Kotlin.
+- **Chip and MRZ:** JMRTD for PACE/BAC, reading DG1, DG14, DG15 and the SOD (never DG2), and Active Authentication.
+  The MRZ comes from the camera (Tesseract built from source) or manual entry.
+- **IC client:** our own, with certified calls and a BLS check.
+- **Proof flow:** a plain-words consent screen; circuit selection from the document's algorithms, with a named
+  refusal when none fits; witness inputs for all 36 circuits, equal byte for byte to the Python reference for 18
+  synthetic profiles; an optional, Keystore-encrypted opening store.
+- **Prover:** built from source with the NDK, and reproducible ([app/prover-native](../app/prover-native/README.md)).
+- **Policy tests** enforce R2 (hosts), R3 (no Google), R7 (permissions) and R12 (only native libraries we built).
+- **Size:** the APK is 156.8 MiB: the 2^20 SRS 64.0 MiB, 36 circuits 53.4 MiB (compressed), the prover 18.8 MiB, MRZ
+  OCR 17.9 MiB, the rest 2.8 MiB ([RELEASING](RELEASING.md)).
+
+**Phase 3: the reproducible pipeline** ([REBUILDING](REBUILDING.md), [RELEASING](RELEASING.md)).
+- A Debian build container pinned by digest, with every toolchain pinned by sha256.
+- `build/build-release.sh` builds everything from source.
+- The double build in CI (two runner images, varied environment) gives byte-identical APKs.
+- `build/rebuild.sh <tag> [apk]` is the one-command third-party check.
+- The release carries SHA256SUMS, an SBOM and the LGPL source bundle.
+- A **draft** release `v0.1.0-rc.1` exists, not published and with no tag. It holds the unsigned APK
+  (sha256 `2b89f108…2723`), a *test-signed* copy, the SBOM, the LGPL bundle and SHA256SUMS. It was built twice, on
+  ubuntu-24.04 and ubuntu-22.04 (other uid, locale, time zone, umask, CPU count and paths), with byte-identical
+  outputs (run 46232841442, main@8596723).
+
+**Whole system on one machine** (PR #39, not merged, see question 1 below):
+- the requester CLI, then a local IC, then the app's real core with the phone's prover built for x86-64, then the
+  result;
+- both synthetic profiles in 13–19 s;
+- replay and rebinding refused.
+
+It found one real app bug (CBOR in query replies), fixed in #41.
+
+## Not done
+
+- **Nothing has run on a phone or a real passport.** That covers NFC, camera and OCR, PACE on real chips, extended
+  APDUs, the Keystore store, the prover on arm64, and the R8 timing. The first real-passport test is the
+  maintainer's (BRIEF section 7, phase 2).
+- **Fuzzing** of the ASN.1, SOD, DG and proof parsers (phase 4), and a scope document for an external audit.
+- **CSCA revocation (T9b):** removing a trust anchor doesn't yet invalidate documents already registered under it.
+  Fix planned for v2: the leaf commits to its CSCA and requests prove it is still in the tree.
+- **The exponent isn't in the trust-anchor leaf.** Using the e = 3 circuit for an e = 65537 CSCA, or the reverse, needs
+  an e-th root modulo its modulus, which is believed hard. Committing e in the leaf (v2) would rule it out.
+- **Algorithms still without a circuit:** brainpoolP224r1 and RSA-1024 DSCs, SHA-224, DSC certificates over 1200
+  bytes, and a few CSCA families outside the target set (see circuits/README.md). AA with SHA-224/384/512 can only
+  answer `aa_skipped`.
+- **Hardening:** check-diagnostics should key on the call stack (second review, finding 1).
+- **Size:** downloading circuits on demand (e.g. from an IC asset canister) would cut the APK size.
 
 ## Open questions for the maintainer
-1. **R5 narrowed to AA.** Chip Authentication can't be shown to a third party, so the result reports only AA.
-   Accept in writing?
-2. **QR codes.** They carry a deep link scanned by the phone's own camera app; our app's camera is for MRZ only.
-   Is that the intended reading of R7?
-3. **R12 and AndroidX.** Small AndroidX native libraries (CameraX, DataStore) are prebuilt. We avoid them. Is an
-   exception wanted instead?
-4. **Product name and `applicationId`.** Working name `ic-passport-proof`, `org.smartsocialcontracts.passportproof.dev`.
-5. **No phone was available.** The R8 phone measurement needs one.
-6. **CSCA revocation (T9b).** Removing a trust anchor doesn't yet invalidate documents registered under it. Is the
-   v2 fix in the threat model acceptable as the plan?
-7. **NPKD retrieval limit.** While the CSCA tool was being built, npkd.nl was fetched about five times in an hour,
-   against its once-a-day limit. The weekly CI job is within it.
+
+1. **CodeQL alerts #1 and #2 on PR #39.** The requester CLI prints the facts the holder agreed to share, on the
+   requester's own terminal. We believe both are false positives. Dismissing them is your call; then #39 can merge.
+2. **R5 narrowed to AA.** Chip Authentication can't be shown to a third party, so the result reports only AA. Do you
+   accept this in writing?
+3. **QR codes.** They carry a deep link scanned by the phone's own camera app; our app's camera is for MRZ only. Is
+   that the intended reading of R7?
+4. **R12 and AndroidX.** No AndroidX library ships. `android.useAndroidX` is set only for one compile-time annotation.
+   Is that fine?
+5. **Product name and `applicationId`.** The working name is `ic-passport-proof`, with
+   `org.smartsocialcontracts.passportproof.dev`.
+6. **APK size and the 2^20 SRS.** Brazil, Finland and the newest German and Spanish CSCAs need it (64 MiB). Ship it,
+   or fetch circuits and SRS on demand?
+7. **CSCA revocation (T9b).** Is the v2 plan acceptable?
+8. **NPKD retrieval limit.** While the tool was being built, npkd.nl was fetched about five times in an hour, against
+   its once-a-day limit. The weekly CI job is within it.
+9. **The release.** Sign `v0.1.0-rc.1` with your hardware key and publish, per [RELEASING](RELEASING.md), only after
+   the first real-passport test.

@@ -3,9 +3,49 @@
 Prove facts from your passport's NFC chip to an Internet Computer canister without revealing the passport data:
 an Android app that proves on the phone, and canisters that verify on chain. Open source and reproducibly built.
 
-**Status:** planning. Start with [BRIEF.md](BRIEF.md).
+**Status:** pre-release (29 Nov 2026). Everything below builds and is tested in CI, with synthetic passports
+only. Nothing has run on a phone or against a real passport yet, and nothing has been externally audited. Don't
+rely on it for anything that matters. What's done and what's open: [docs/STATUS.md](docs/STATUS.md).
 
-Rebuild a release from source and check it against the published APK with one command:
-[docs/REBUILDING.md](docs/REBUILDING.md). How releases are made and signed: [docs/RELEASING.md](docs/RELEASING.md).
+## How it works
 
-Licence: Apache-2.0.
+1. A service creates a request on the registry canister: a scope, what it wants to know (nationality, age ≥ N, not
+   expired, chip-authenticated), and an expiry. It shows the user a QR code with a deep link.
+2. The app shows who asks and what, in plain words. If the user approves, the app reads the passport chip over NFC
+   (MRZ by camera or by hand; PACE or BAC; DG1, DG15 and the SOD, never the photo).
+3. The first time, the app proves on the phone that the document is signed by a country's CSCA, and registers a
+   salted commitment in the canister's document tree.
+4. For the request, it proves membership in that tree, the asked facts, and a per-scope identifier (nullifier).
+   If the chip supports Active Authentication, it also proves a fresh chip signature over a challenge from the
+   request. The proof is bound to the canister, request, nonce, scope, requester and expiry.
+5. The registry checks the proof through a Rust verifier canister, records the nullifier, and the service reads
+   the result.
+
+The passport data never leaves the phone. The app talks only to IC boundary nodes; there is no server, no
+telemetry and no Google dependency. The details are in [docs/design/protocol.md](docs/design/protocol.md), the
+reasons for these choices in [docs/decisions/0001-stack.md](docs/decisions/0001-stack.md), and what it defends
+against in [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md).
+
+## What's here
+
+| Path | What |
+|---|---|
+| [circuits/](circuits/README.md) | Noir circuits (36: registration per algorithm, requests with and without AA), proven with Barretenberg 5.2.1 |
+| [canisters/](canisters/README.md) | The registry (Basilisk, Python) and the verifier (Rust); PocketIC tests; `scripts/deploy-local.sh` |
+| [app/](app/README.md) | The Android app (Kotlin, JMRTD), its IC client, and the on-device prover built from source ([app/prover-native](app/prover-native/README.md)) |
+| [crypto-py/](crypto-py/README.md) | Reference encodings (Poseidon2, trees, leaves, identifiers) shared by the registry and the tests |
+| [tools/csca-update/](tools/csca-update/README.md) | Builds trust-anchor updates from official master lists, in CI |
+| [tools/synthetic-passport/](tools/synthetic-passport/) | Synthetic test passports for every supported algorithm family |
+| [build/](docs/REBUILDING.md) | The pinned build container, the release build, and the one-command rebuild check |
+| [docs/](docs/) | Status, decisions, protocol, threat model, reviews, phase-0 research |
+| [spikes/](spikes/) | Phase-0 measurements |
+
+## Try it
+
+- **The canisters, end to end with real proofs:** `canisters/sandbox.sh bash canisters/scripts/test.sh` (see
+  [canisters/README.md](canisters/README.md)).
+- **A local IC with both canisters and synthetic trust anchors:** `canisters/scripts/deploy-local.sh`.
+- **Rebuild a release and compare it with the published APK:** `build/rebuild.sh <tag> [release.apk]`
+  ([docs/REBUILDING.md](docs/REBUILDING.md)). How releases are made and signed is in [docs/RELEASING.md](docs/RELEASING.md).
+
+Licence: Apache-2.0. Third-party notices are in [NOTICE](NOTICE).
