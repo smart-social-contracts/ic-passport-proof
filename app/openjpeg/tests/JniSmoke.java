@@ -23,6 +23,7 @@ public class JniSmoke {
         // First, while the process is still small: what a file promises is refused before OpenJPEG allocates for it.
         refusesPicturesThatPromiseTooMuchBeforeAllocatingForThem();
         aCodingStyleThatAsksForTooMuchWorkIsRefusedAtOnce();
+        whatTheWalkOfTheMarkersCannotSeeIsRefused();
         losslessPictureComesBackExactly();
         aPictureWithOneResolutionLevelIsDecodedWholeAndDoesNotCrash();
         aCodestreamThatSaysItIsHighThroughputIsRefused();
@@ -96,7 +97,10 @@ public class JniSmoke {
             codestream(100, 100, 100, 100, new int[][] {{20, 1, 1}}),
             codestream(1 << 31, 1 << 31, 1 << 31, 1 << 31, components(3, 1)),
         };
+        // A palette is applied while OpenJPEG decodes, after the size checks: this grey 1400 x 1400 picture would become 255 channels (1.9 GB).
+        byte[] palette = Files.readAllBytes(new File(regressions, "palette-255-channels.jp2").toPath());
         long before = peakKb();
+        check(decode(palette, 144, 192) == null, "a JP2 file with a palette");
         for (int i = 0; i < crafted.length; i++) {
             check(decode(crafted[i], 144, 192) == null, "crafted codestream " + i);
             check(decode(jp2(crafted[i]), 144, 192) == null, "crafted codestream " + i + " in a JP2 file");
@@ -139,6 +143,78 @@ public class JniSmoke {
         check(decode(levels, 144, 192) == null, "28 levels");
         check((System.nanoTime() - start) / 1_000_000 < 2000, "refused at once, not after a long decode");
         check(decode(picture, 144, 192) != null, "the picture itself is fine");
+    }
+
+    private static byte[] concat(byte[]... parts) {
+        int total = 0;
+        for (byte[] part : parts) total += part.length;
+        ByteBuffer out = ByteBuffer.allocate(total);
+        for (byte[] part : parts) out.put(part);
+        return out.array();
+    }
+
+    private static int markerAt(byte[] picture, int marker) {
+        return markerAt(picture, marker, 0);
+    }
+
+    private static int markerAt(byte[] picture, int marker, int from) {
+        for (int i = from; i + 14 < picture.length; i++) {
+            if (picture[i] == (byte) 0xFF && picture[i + 1] == (byte) marker) return i;
+        }
+        throw new AssertionError("no marker " + Integer.toHexString(marker));
+    }
+
+    /** The COD segment of [picture] wrapped in a segment of a marker nobody knows (0xFF6F), which OpenJPEG skips by looking for the next marker it knows. */
+    private static byte[] withCodHiddenInAnUnknownMarker(byte[] picture) {
+        int cod = markerAt(picture, 0x52);
+        int length = 2 + ((picture[cod + 2] & 255) << 8 | (picture[cod + 3] & 255));
+        byte[] wrapper = {(byte) 0xFF, 0x6F, (byte) ((length + 2) >> 8), (byte) (length + 2)};
+        return concat(Arrays.copyOf(picture, cod), wrapper, Arrays.copyOfRange(picture, cod, cod + length), Arrays.copyOfRange(picture, cod + length, picture.length));
+    }
+
+    /**
+     * What a walk of the marker segments by their lengths cannot see but OpenJPEG reads: a COD inside the segment of an
+     * unknown marker (OpenJPEG ignores that segment's length), and a codestream that goes on after the box of a JP2 file
+     * that holds it (OpenJPEG reads to the end of the input). Both carried 65535 layers past the checks (OpenJPEG decodes such a picture).
+     */
+    private static void whatTheWalkOfTheMarkersCannotSeeIsRefused() throws Exception {
+        byte[] picture = file("face.j2k");
+        int cod = markerAt(picture, 0x52);
+        byte[] heavy = picture.clone();
+        heavy[cod + 6] = (byte) 0xFF;
+        heavy[cod + 7] = (byte) 0xFF;
+        check(decode(withCodHiddenInAnUnknownMarker(heavy), 144, 192) == null, "65535 layers in an unknown marker");
+        check(decode(withCodHiddenInAnUnknownMarker(file("face.j2k")), 144, 192) == null, "a good COD in an unknown marker (the marker is not on the list)");
+        byte[] found = Files.readAllBytes(new File(regressions, "timeout-63491-layers-28-levels.j2k").toPath());
+        check(decode(withCodHiddenInAnUnknownMarker(found), 144, 192) == null, "the fuzzer's slow input in an unknown marker");
+
+        // A real JP2 file (face.jp2) whose codestream box is made to end right after SIZ, with 65535 layers in the COD that follows it.
+        byte[] jp2File = file("face.jp2");
+        int box = -1;
+        for (int i = 4; i + 4 < jp2File.length && box < 0; i++) {
+            if (jp2File[i] == 'j' && jp2File[i + 1] == 'p' && jp2File[i + 2] == '2' && jp2File[i + 3] == 'c') box = i - 4;
+        }
+        check(box > 0, "the codestream box of face.jp2");
+        int streamStart = box + 8;
+        int sizeEnd = 4 + ((jp2File[streamStart + 4] & 255) << 8 | (jp2File[streamStart + 5] & 255));
+        int jp2Cod = markerAt(jp2File, 0x52, streamStart);
+        jp2File[jp2Cod + 6] = (byte) 0xFF;
+        jp2File[jp2Cod + 7] = (byte) 0xFF;
+        byte[] early = jp2File.clone();
+        int boxLength = 8 + sizeEnd;
+        early[box] = (byte) (boxLength >> 24);
+        early[box + 1] = (byte) (boxLength >> 16);
+        early[box + 2] = (byte) (boxLength >> 8);
+        early[box + 3] = (byte) boxLength;
+        check(decode(early, 144, 192) == null, "a JP2 file whose codestream box ends after SIZ");
+        check(decode(concat(file("face.jp2"), new byte[] {1, 2, 3, 4}), 144, 192) == null, "bytes after the codestream box");
+        for (int marker : new int[] {0x5F, 0x50, 0x59, 0x74, 0x75, 0x77, 0x78}) {
+            byte[] other = withCodHiddenInAnUnknownMarker(file("face.j2k"));
+            other[markerAt(other, 0x6F) + 1] = (byte) marker; // POC, CAP, CPF, MCT, MCC, MCO, CBD: markers of other parts that are not on the list
+            check(decode(other, 144, 192) == null, "marker " + Integer.toHexString(marker));
+        }
+        check(decode(file("face.jp2"), 144, 192) != null, "a good JP2 file still decodes");
+        check(decode(file("face.j2k"), 144, 192) != null, "a good codestream still decodes");
     }
 
     /** One resolution level, none to leave out: OpenJPEG keeps a refused reduction and read outside its table (a crash). */

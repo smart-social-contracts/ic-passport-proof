@@ -321,20 +321,32 @@ is made, the chip that goes on to the proof is the one without DG2 (`ChipData.wi
   `openjpeg/test-host.sh` and `openjpeg/fuzz.sh`. The flags are those of `:tesseract`: release,
   16 KB pages, no build id, build paths and the date mapped away (the two-build job of CI covers it), and the library
   exports its one JNI function and nothing else.
-- `jpeg2000.c` reads what the file promises **before OpenJPEG is given it**, because OpenJPEG allocates for the tiles and the
-  components while it reads the header: the input is at most 1 MiB, and the SIZ marker segment (found at the start of a bare
-  codestream, or in the first `jp2c` box of a JP2 file) must say 1 to 4 components of at most 16 bits, a picture of at most
-  4096 pixels a side and 2 million pixels, a sane tile grid, and at most 1024 tiles. The other components cannot be larger than
-  the picture's grid, so that bounds them all. The marker segments after SIZ are walked too (`markers_acceptable`): the main
-  header's COD and COC may ask for at most 16 quality layers, 10 wavelet levels and precincts of at least 16 samples, no HT
-  code-blocks, no POC anywhere, and the tile-part headers may carry no COD, COC or POC at all. That came from the fuzzer: a
-  kilobyte asking for 63491 layers and 28 levels kept the decoder busy for more than twenty seconds (the input is kept as a
-  regression test, `fuzz/regressions`). After the header, the size of **every** component, and the sum, is checked again. It decodes only from the array it is handed, sets no message handler, and returns null for anything it does not
-  accept; the picture is decoded at the smallest scale that still has the kept size (a JPEG 2000 codestream can leave its
-  finest levels out), which also keeps the memory small; a codestream with no level to leave out is decoded whole (OpenJPEG
-  keeps a reduction it has refused, and the decoder then reads outside its table: a crash found in review, tested now).
-  Grey and colour pictures of 1 to 16 bits, signed or not, with sRGB or sYCC (and chroma at a lower resolution) are handled;
-  CMYK and e-YCC are refused.
+- `jpeg2000.c` reads what the file promises **before OpenJPEG is given it**, and what is bounded is exactly this:
+  - the input is at most 1 MiB; for a JP2 file, the codestream box (`jp2c`) must **reach the end of the input** (OpenJPEG reads
+    the codestream to the end of the input, so a box that ended early would hide what follows it from every check below), and a
+    **palette** (`pclr`, `cmap` in the header box) is refused;
+  - the SIZ marker segment (at the start of a bare codestream, or in the `jp2c` box) must say 1 to 4 components of at most 16
+    bits, a picture of at most 4096 pixels a side and 2 million pixels, a sane tile grid, and at most 1024 tiles (OpenJPEG
+    allocates for the tiles and the components while it reads the header; the other components cannot be larger than the
+    picture's grid, so that bounds them all);
+  - every marker segment after SIZ is on an **allow-list** (`markers_acceptable`: SOT, SOD, EOC, COD, COC, QCD, QCC, RGN, COM,
+    TLM, PLM, PLT, PPM, PPT, CRG; POC, CAP, CPF, CBD, MCT, MCC, MCO and every marker it does not know are refused, because
+    OpenJPEG skips an unknown marker by looking for the next one it knows, not by the length the file gives, so a segment the
+    walk skipped could hold a COD that OpenJPEG then reads). The main header's COD and COC may ask for at most 16 quality
+    layers, 10 wavelet levels and precincts of at least 16 samples, no HT code-blocks, and the tile-part headers may carry no COD
+    or COC at all. That came from the fuzzer: a kilobyte asking for 63491 layers and 28 levels kept the decoder busy for more
+    than twenty seconds (kept as a regression, `fuzz/regressions`);
+  - OpenJPEG is told to **ignore a palette, a component mapping and channel definitions**
+    (`OPJ_DPARAMETERS_IGNORE_PCLR_CMAP_CDEF_FLAG`): it applies a palette while it decodes, after all of the above, and one
+    component becomes up to 255 (a 2 KB file made it allocate 1.9 GB: `fuzz/regressions/palette-255-channels.jp2`);
+  - after the header, the size of **every** component, and the sum, is checked again.
+
+  **Not bounded: the time a decode takes** (what a file may ask for is bounded, not timed). It decodes only from the array it
+  is handed, sets no message handler, and returns null for anything it does not accept; the picture is decoded at the smallest
+  scale that still has the kept size (a JPEG 2000 codestream can leave its finest levels out), which also keeps the memory
+  small; a codestream with no level to leave out is decoded whole (OpenJPEG keeps a reduction it has refused, and the decoder
+  then reads outside its table: a crash found in review, tested now). Grey and colour pictures of 1 to 16 bits, signed or not,
+  with sRGB or sYCC (and chroma at a lower resolution) are handled; CMYK and e-YCC are refused.
 - `tools/native-allowlist.txt` lists `libippjp2.so`. `tools/check-apk.sh` fails unless the APK has it, unless it exports
   exactly `Java_org_smartsocialcontracts_passportproof_jp2_Jpeg2000_decode`, unless the app's code names that class, and unless
   it imports **exactly** the functions of `tools/libippjp2-imports.txt` from the system (memory, strings, numbers and the

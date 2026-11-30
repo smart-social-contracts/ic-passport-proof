@@ -165,6 +165,9 @@ class MainActivity : Activity() {
         if (ref != null) fetch(ref) else showHome()
     }
 
+    /** Counts the screens shown: work that finishes later (the photo being decoded) goes on only if the user is still on the screen that asked for it. */
+    private var screenNumber = 0
+
     /** What the back button does on the screen being shown; null leaves the app. */
     private var onBack: (() -> Unit)? = null
 
@@ -173,6 +176,7 @@ class MainActivity : Activity() {
      * read and the proof. Every other screen lets the display sleep again.
      */
     private fun show(view: View, back: (() -> Unit)? = null, landscape: Boolean = false, stayAwake: Boolean = false) {
+        screenNumber++
         stopScan()
         stopCamera()
         clock.removeCallbacksAndMessages(null)
@@ -651,17 +655,20 @@ class MainActivity : Activity() {
     /**
      * Makes the small picture of the photo [chip] holds, off the main thread (decoding a picture takes a moment on a slow
      * phone), and calls [then] on the main thread with it: null if the chip has no photo, it does not match the SOD, or it
-     * cannot be decoded. This is the only way a photo reaches the decoder (`FacePhotos` checks its hash first).
+     * cannot be decoded. This is the only way a photo reaches the decoder (`FacePhotos` checks its hash first). If the user
+     * has left the screen that asked for it while the picture was being made, [then] is not called: what they asked for is
+     * gone with the screen.
      */
     private fun withThumbnail(chip: ChipData, then: (ByteArray?) -> Unit) {
         if (chip.photo !is PhotoOutcome.Read) return then(null)
+        val asked = screenNumber
         worker.execute {
             val thumbnail = try {
                 facePhotos.thumbnail(chip)
             } catch (e: Exception) {
                 null
             }
-            runOnUiThread { if (!isDestroyed) then(thumbnail) }
+            runOnUiThread { if (!isDestroyed && asked == screenNumber) then(thumbnail) }
         }
     }
 

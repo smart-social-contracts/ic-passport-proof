@@ -2,14 +2,24 @@
  * Decodes the JPEG 2000 face picture of a passport (DG2) to pixels, in memory, with OpenJPEG.
  *
  * What goes in is untrusted: the chip's bytes match the hash in its security object, but nothing on the phone checks
- * who signed that object. So what the file promises is read and limited before OpenJPEG is given the file: the SIZ
- * marker segment that opens every codestream (the picture's size, its number of components, its tiles) is parsed here
- * first, because OpenJPEG allocates for the tiles and the components while it reads that header, and so are the marker
- * segments that follow it (markers_acceptable), because a file of a thousand bytes can ask for 63491 quality layers and
- * 28 resolution levels and keep a decoder busy for twenty seconds (a finding of the fuzzer). Whatever OpenJPEG then reads
- * is checked again, for every component. Every failure ends in the same way: the function returns null. The library is
- * given no file, no network and no logging: it reads from the array it is handed, and no message handler is set, so it
- * prints nothing. HTJ2K (the high throughput code-blocks) is left out: ht_stub.c refuses it.
+ * who signed that object. So what the file promises is read and limited before OpenJPEG is given the file. What is bounded,
+ * exactly:
+ *   - the size of the input (1 MiB), and, for a JP2 file, that its codestream box reaches the end of the input (OpenJPEG
+ *     reads the codestream to the end of the input, so a box that ends early would hide what follows it from the checks);
+ *   - the SIZ marker segment that opens every codestream (the picture's size, its number of components, its tiles), because
+ *     OpenJPEG allocates for the tiles and the components while it reads that header;
+ *   - every marker segment after it (markers_acceptable), against an allow-list of the markers a face picture has: the
+ *     number of quality layers, wavelet levels and precincts, and no progression order changes, because a file of a thousand
+ *     bytes can ask for 63491 layers and 28 levels and keep a decoder busy for twenty seconds (a finding of the fuzzer). A
+ *     marker that is not on the list is refused, because OpenJPEG skips an unknown marker by looking for the next one it
+ *     knows, not by the length the file gives, so a segment this walk skipped could hold what OpenJPEG then reads;
+ *   - a palette: a JP2 file with a palette box (pclr, cmap) is refused, and OpenJPEG is told to ignore the palette, the
+ *     component mapping and the channel definitions (OPJ_DPARAMETERS_IGNORE_PCLR_CMAP_CDEF_FLAG), because it applies a
+ *     palette while it decodes, after everything above, and turns one component into up to 255;
+ *   - what OpenJPEG read, once more, for every component.
+ * Not bounded: the time a decode takes (what a file may ask is bounded, not timed). Every failure ends in the same way: the
+ * function returns null. The library is given no file, no network and no logging: it reads from the array it is handed, and
+ * no message handler is set, so it prints nothing. HTJ2K (the high throughput code-blocks) is left out: ht_stub.c refuses it.
  *
  * The picture is decoded at the smallest scale that still has at least the wanted size (a JPEG 2000 codestream can
  * be decoded at half, a quarter, ... of its size by leaving out its finest levels), which is also what keeps the
@@ -151,9 +161,24 @@ static uint32_t be16(const uint8_t *p) { return ((uint32_t)p[0] << 8) | p[1]; }
 
 static uint64_t be32(const uint8_t *p) { return ((uint64_t)p[0] << 24) | ((uint64_t)p[1] << 16) | ((uint64_t)p[2] << 8) | p[3]; }
 
+/* Whether the header box of a JP2 file (the payload of "jp2h") holds a palette or a component mapping: none of a face's does. */
+static int jp2_header_has_palette(const uint8_t *header, size_t length) {
+    size_t position = 0;
+    for (int boxes = 0; boxes < 64 && position + 8 <= length; boxes++) {
+        uint64_t box = be32(header + position);
+        if (box == 0) box = length - position;
+        if (box < 8 || box > length - position) return 1; /* a length that does not hold together is not a face either */
+        if (memcmp(header + position + 4, "pclr", 4) == 0 || memcmp(header + position + 4, "cmap", 4) == 0) return 1;
+        position += (size_t)box;
+    }
+    return 0;
+}
+
 /*
  * Where the codestream is: at the start of a bare one, inside the first "jp2c" box of a JP2 file (the boxes are walked
- * the way OpenJPEG walks them: each says its own length, 0 meaning "to the end", 1 meaning a 64 bit length follows).
+ * the way OpenJPEG walks them: each says its own length, 0 meaning "to the end", 1 meaning a 64 bit length follows). A JP2
+ * file with a palette is refused, and so is one whose codestream box ends before the end of the input: OpenJPEG goes on
+ * reading the codestream to the end of the input, so what followed the box would not have been checked.
  */
 static int codestream_of(const uint8_t *bytes, size_t size, const uint8_t **start, size_t *length) {
     if (size >= sizeof J2K_SIGNATURE && memcmp(bytes, J2K_SIGNATURE, sizeof J2K_SIGNATURE) == 0) {
@@ -173,7 +198,9 @@ static int codestream_of(const uint8_t *bytes, size_t size, const uint8_t **star
             box = size - position;
         }
         if (box < header || box > size - position) return 0;
+        if (memcmp(bytes + position + 4, "jp2h", 4) == 0 && jp2_header_has_palette(bytes + position + header, (size_t)box - header)) return 0;
         if (memcmp(bytes + position + 4, "jp2c", 4) == 0) {
+            if ((size_t)box != size - position) return 0;
             *start = bytes + position + header;
             *length = (size_t)box - header;
             return *length >= sizeof J2K_SIGNATURE && memcmp(*start, J2K_SIGNATURE, sizeof J2K_SIGNATURE) == 0;
@@ -234,11 +261,13 @@ static int coding_style_acceptable(const uint8_t *parameters, size_t length, int
 }
 
 /*
- * The marker segments after SIZ, up to the end of the codestream, with the limits above: the main header's COD and COC may
- * not ask for more than MAX_LAYERS layers, MAX_DECOMPOSITION_LEVELS levels or precincts smaller than 16 samples; the headers
- * of the tile-parts may carry no COD, COC or POC at all (so the limits hold for every tile), and no POC is accepted anywhere
- * (progression order changes make the number of packets a product nobody bounded). The segments are walked by their own
- * lengths, and each tile-part by the Psot of its SOT, as a decoder does: a malformed length ends the walk and the picture.
+ * The marker segments after SIZ, up to the end of the codestream, against an allow-list: SOT, SOD, EOC, COD, COC, QCD, QCC,
+ * RGN, COM, TLM, PLM, PLT, PPM, PPT and CRG, and nothing else (not POC, CAP, CPF, CBD, MCT, MCC, MCO, and not a marker
+ * this does not know: OpenJPEG skips those by hunting for the next marker it knows, not by their length). The main header's
+ * COD and COC may not ask for more than MAX_LAYERS layers, MAX_DECOMPOSITION_LEVELS levels or precincts smaller than 16
+ * samples, and the headers of the tile-parts may carry no COD or COC at all (so the limits hold for every tile). The
+ * segments are walked by their own lengths, and each tile-part by the Psot of its SOT, as OpenJPEG does: a malformed length
+ * ends the walk and the picture. Whatever follows the EOC is not read by OpenJPEG either.
  */
 static int markers_acceptable(const uint8_t *cs, size_t length) {
     size_t position = 4 + (size_t)be16(cs + 4); /* SOC, then SIZ with its two marker bytes and its Lsiz bytes */
@@ -266,8 +295,6 @@ static int markers_acceptable(const uint8_t *cs, size_t length) {
             if (psot != 0 && psot < 14) return 0;
             tile_part_end = psot == 0 ? 0 : position + (size_t)psot;
             in_tile_part = 1;
-        } else if (marker == 0x5F) { /* POC */
-            return 0;
         } else if (marker == 0x52) { /* COD: Scod (1), progression (1), layers (2), colour transform (1), then SPcod */
             if (in_tile_part || body_length < 5 + 5) return 0;
             if (be16(body + 2) < 1 || be16(body + 2) > MAX_LAYERS) return 0;
@@ -275,6 +302,9 @@ static int markers_acceptable(const uint8_t *cs, size_t length) {
         } else if (marker == 0x53) { /* COC: Ccoc (1 byte with at most 256 components), Scoc (1), then SPcoc */
             if (in_tile_part || body_length < 2 + 5) return 0;
             if (!coding_style_acceptable(body + 2, body_length - 2, body[1] & 1)) return 0;
+        } else if (marker != 0x5C && marker != 0x5D && marker != 0x5E && marker != 0x64 && marker != 0x55 && marker != 0x57 &&
+                   marker != 0x58 && marker != 0x60 && marker != 0x61 && marker != 0x63) {
+            return 0; /* QCD, QCC, RGN, COM, TLM, PLM, PLT, PPM, PPT, CRG are the others that may stay; everything else goes */
         }
         position += 2 + segment;
     }
@@ -327,6 +357,8 @@ static jint *decode(const uint8_t *bytes, size_t size, int wanted_width, int wan
     opj_stream_set_user_data_length(stream, size);
 
     opj_set_default_decoder_parameters(&parameters);
+    /* A palette is applied while the picture is decoded, after every check here, and one component becomes up to 255. */
+    parameters.flags |= OPJ_DPARAMETERS_IGNORE_PCLR_CMAP_CDEF_FLAG;
     if (!opj_setup_decoder(codec, &parameters)) goto done;
     if (!opj_read_header(stream, codec, &image) || image == NULL) goto done;
 
