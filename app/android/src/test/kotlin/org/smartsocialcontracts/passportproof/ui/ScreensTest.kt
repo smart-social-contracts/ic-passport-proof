@@ -96,7 +96,7 @@ class ScreensTest {
     fun deleteAllIsOfferedWheneverAnythingIsKeptEvenIfNothingCanBeShown() {
         val ui = Ui(paparazzi.context)
         var deleted = false
-        val actions = DocumentActions(add = null, showName = { _, _ -> }, keepChipKey = { _, _ -> }, showPhoto = { _, _ -> }, readPhoto = {}, open = {}, rename = {}, delete = {}, deleteAll = { deleted = true }, back = {})
+        val actions = DocumentActions(add = null, showName = { _, _ -> }, keepChipKey = { _, _ -> }, answerWithoutChip = { _, _ -> }, showPhoto = { _, _ -> }, readPhoto = {}, open = {}, rename = {}, delete = {}, deleteAll = { deleted = true }, back = {})
         fun deleteAll(kept: Int) = buttons(documentsScreen(ui, Words(paparazzi.context), emptyList(), usable = false, kept = kept, remark = null, actions = actions))
             .singleOrNull { it.text == ui.text(R.string.delete_all) }
 
@@ -111,7 +111,7 @@ class ScreensTest {
         val ui = Ui(paparazzi.context)
         val catalogue = ScreenCatalogue(paparazzi.context)
         val changes = mutableListOf<Boolean>()
-        val actions = DocumentActions(add = null, showName = { _, _ -> }, keepChipKey = { _, _ -> }, showPhoto = { _, on -> changes.add(on) }, readPhoto = {}, open = {}, rename = {}, delete = {}, deleteAll = {}, back = {})
+        val actions = DocumentActions(add = null, showName = { _, _ -> }, keepChipKey = { _, _ -> }, answerWithoutChip = { _, _ -> }, showPhoto = { _, on -> changes.add(on) }, readPhoto = {}, open = {}, rename = {}, delete = {}, deleteAll = {}, back = {})
         val screen = documentsScreen(ui, Words(paparazzi.context), listOf(catalogue.withoutPhoto), usable = true, kept = 1, remark = null, actions = actions)
         val labels = switches(screen).map { it.text.toString() }
         assertTrue("Show photo is there, next to Show name", ui.text(R.string.document_show_name) in labels && ui.text(R.string.document_show_photo) in labels)
@@ -127,7 +127,7 @@ class ScreensTest {
         val ui = Ui(paparazzi.context)
         val catalogue = ScreenCatalogue(paparazzi.context)
         var opened: String? = null
-        val actions = DocumentActions(add = null, showName = { _, _ -> }, keepChipKey = { _, _ -> }, showPhoto = { _, _ -> }, readPhoto = {}, open = { opened = it.nickname }, rename = {}, delete = {}, deleteAll = {}, back = {})
+        val actions = DocumentActions(add = null, showName = { _, _ -> }, keepChipKey = { _, _ -> }, answerWithoutChip = { _, _ -> }, showPhoto = { _, _ -> }, readPhoto = {}, open = { opened = it.nickname }, rename = {}, delete = {}, deleteAll = {}, back = {})
         val screen = documentsScreen(ui, Words(paparazzi.context), listOf(catalogue.withPhoto, catalogue.withoutPhoto), usable = true, kept = 2, remark = null, actions = actions)
         val pictures = images(screen)
         assertEquals("one photo and one figure", 2, pictures.size)
@@ -156,7 +156,7 @@ class ScreensTest {
         val ui = Ui(paparazzi.context)
         val catalogue = ScreenCatalogue(paparazzi.context)
         val changed = mutableListOf<Pair<String, Boolean>>()
-        val actions = DocumentActions(add = null, showName = { _, _ -> }, keepChipKey = { document, on -> changed += document.nickname to on }, showPhoto = { _, _ -> }, readPhoto = {}, open = {}, rename = {}, delete = {}, deleteAll = {}, back = {})
+        val actions = DocumentActions(add = null, showName = { _, _ -> }, keepChipKey = { document, on -> changed += document.nickname to on }, answerWithoutChip = { _, _ -> }, showPhoto = { _, _ -> }, readPhoto = {}, open = {}, rename = {}, delete = {}, deleteAll = {}, back = {})
         val documents = catalogue.documentsForTests
         val screen = documentsScreen(ui, Words(paparazzi.context), documents, usable = true, kept = documents.size, remark = null, actions = actions)
         val label = ui.text(R.string.document_keep_key)
@@ -285,6 +285,79 @@ class ScreensTest {
 
         buttons(screen(have = 13)).forEach { if (it.text.toString() in listOf(everything, delete)) it.performClick() }
         assertEquals(listOf("all", "delete"), done)
+    }
+
+    /**
+     * "Answer without the chip" is a switch of each remembered document, off unless the user turned it on, with the one
+     * sentence that says what it does and what it keeps. Turning it reaches the activity, which deletes or keeps the data.
+     */
+    @Test
+    fun everyRememberedDocumentHasASwitchToAnswerWithoutTheChipThatIsOffUnlessTurnedOn() {
+        val ui = Ui(paparazzi.context)
+        val catalogue = ScreenCatalogue(paparazzi.context)
+        val changed = mutableListOf<Pair<String, Boolean>>()
+        val actions = DocumentActions(
+            add = null, showName = { _, _ -> }, keepChipKey = { _, _ -> }, answerWithoutChip = { document, on -> changed += document.nickname to on },
+            showPhoto = { _, _ -> }, readPhoto = {}, open = {}, rename = {}, delete = {}, deleteAll = {}, back = {},
+        )
+        val documents = listOf(catalogue.withoutPhoto, catalogue.answersWithoutChip)
+        val screen = documentsScreen(ui, Words(paparazzi.context), documents, usable = true, kept = 2, remark = null, actions = actions)
+        val withoutChip = switches(screen).filter { it.text == ui.text(R.string.document_without_chip) }
+        assertEquals("off for a document that was not asked to, on for one that was", listOf(false, true), withoutChip.map { it.isChecked })
+        val sentence = "Answer requests that don't need the chip without holding the passport to the phone."
+        assertEquals("the sentence that says what it does, under each switch", 2, texts(screen).count { it.startsWith(sentence) })
+        withoutChip[0].performClick()
+        withoutChip[1].performClick()
+        assertEquals(listOf("Work passport" to true, "My passport" to false), changed)
+
+        // Where a document is remembered or added, the switch is there too, and off.
+        val forms = listOf(
+            proveScreen(ui, "", known = null, notChosen = null, canRemember = true, actions = ProveActions({}, null, {}, {})),
+            addDocumentScreen(ui, known = null, photo = PhotoRead.NOT_ASKED, problem = null, onAdd = {}, onCancel = {}),
+        )
+        for (form in forms) assertEquals(listOf(false), switches(form).filter { it.text == ui.text(R.string.document_without_chip) }.map { it.isChecked })
+    }
+
+    /** What the user chose in the form reaches the activity: remembered with or without answering without the chip. */
+    @Test
+    fun theFormsPassOnWhetherTheDocumentMayAnswerWithoutItsChip() {
+        val ui = Ui(paparazzi.context)
+        val wanted = mutableListOf<Boolean>()
+        for (turnOn in listOf(false, true)) {
+            val form = addDocumentScreen(ui, known = null, photo = PhotoRead.NOT_ASKED, problem = null, onAdd = { wanted += it.answerWithoutChip }, onCancel = {})
+            if (turnOn) switches(form).single { it.text == ui.text(R.string.document_without_chip) }.performClick()
+            buttons(form).single { it.text == ui.text(R.string.add_save) }.performClick()
+        }
+        assertEquals(listOf(false, true), wanted)
+    }
+
+    /**
+     * Before a proof is made from what the phone keeps, the screen says that the chip will not be read and what the proof
+     * will say about the chip, and the chip can be read instead. A document that must be registered first has only that way.
+     */
+    @Test
+    fun beforeAnAnswerWithoutTheChipTheScreenSaysThatTheChipWillNotBeRead() {
+        val ui = Ui(paparazzi.context)
+        val done = mutableListOf<String>()
+        val actions = WithoutChipActions({ done += "start" }, { done += "chip" }, {}, {})
+        fun screen(hasChipKey: Boolean, mustReadChip: String? = null) = withoutChipScreen(ui, "My passport", "Riverside", hasChipKey, mustReadChip, actions)
+
+        val withKey = texts(screen(hasChipKey = true))
+        assertTrue(ui.text(R.string.without_chip_title) in withKey)
+        assertEquals("The chip will not be read", ui.text(R.string.without_chip_title))
+        assertTrue("the result will say aa_skipped", ui.text(R.string.without_chip_key) in withKey)
+        assertTrue("the result will say none_unsupported", ui.text(R.string.chip_none) in texts(screen(hasChipKey = false)))
+        assertTrue(ui.text(R.string.chip_none) !in withKey)
+
+        buttons(screen(true)).single { it.text == ui.text(R.string.without_chip_start) }.performClick()
+        buttons(screen(true)).single { it.text == ui.text(R.string.without_chip_read) }.performClick()
+        assertEquals(listOf("start", "chip"), done)
+
+        val notRegistered = screen(true, mustReadChip = ui.text(R.string.flow_registering_needs_chip))
+        assertTrue(ui.text(R.string.flow_registering_needs_chip) in texts(notRegistered))
+        assertTrue("no way to answer without the chip is offered", buttons(notRegistered).none { it.text == ui.text(R.string.without_chip_start) })
+        buttons(notRegistered).single { it.text == ui.text(R.string.scan_title) }.performClick()
+        assertEquals(listOf("start", "chip", "chip"), done)
     }
 
     private fun buttons(view: View): List<Button> = when (view) {

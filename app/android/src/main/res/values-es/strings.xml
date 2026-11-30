@@ -215,6 +215,8 @@
     <string name="flow_no_chip_key">El solicitante necesita que el chip demuestre que de verdad está aquí, y este pasaporte no puede hacerlo: no tiene clave del chip.</string>
     <string name="flow_chip_not_asked">No se pidió al chip que demostrara que de verdad está aquí. Lee el pasaporte de nuevo.</string>
     <string name="flow_chip_no_answer">El solicitante necesita que el chip demuestre que de verdad está aquí, pero el chip no respondió a la comprobación. Lee el pasaporte de nuevo.</string>
+    <string name="flow_chip_needed">Esta solicitud necesita el chip para demostrar que de verdad está aquí, así que no se puede responder sin leer el pasaporte.</string>
+    <string name="flow_registering_needs_chip">Este pasaporte aún no está registrado en este registro, y para registrarlo hace falta el chip. Apoya el pasaporte en el teléfono por esta vez.</string>
     <string name="prover_missing">La biblioteca que genera las pruebas no forma parte de esta compilación, así que no se puede crear ninguna prueba.</string>
     <string name="prover_refused">El generador de pruebas rechazó los datos de entrada de este circuito, o no pudo leer sus archivos.</string>
     <string name="error_files_not_served">El registro no ofrece ahora los archivos de prueba, así que no se pudieron descargar. Inténtalo más tarde.</string>
@@ -298,6 +300,14 @@
     <string name="document_key_on">Guarda un código hecho con el número y las fechas, cifrado tras el bloqueo de pantalla, para que no tengas que escanearlos ni escribirlos otra vez. Desactivarlo lo borra.</string>
     <string name="document_key_later">Todavía no se guarda nada. El código se guarda la próxima vez que leas este pasaporte con datos escritos.</string>
     <string name="document_key_off">No se guarda ningún código. Escaneas o escribes los datos cada vez.</string>
+    <string name="document_without_chip">Responder sin el chip</string>
+    <string name="document_without_chip_note">Responder a las solicitudes que no necesitan el chip sin apoyar el pasaporte en el teléfono. Para ello, este teléfono guarda la página de datos del pasaporte (nombre, número, fecha de nacimiento), cifrada tras tu bloqueo de pantalla, y quien pueda desbloquear el teléfono puede responder a esas solicitudes con ella. Desactivarlo la borra.</string>
+    <string name="document_without_chip_later">Todavía no se guarda nada. Los datos del pasaporte se guardan la próxima vez que leas este pasaporte.</string>
+    <string name="without_chip_title">No se leerá el chip</string>
+    <string name="without_chip_lead">«%1$s» puede responder a «%2$s» con lo que este teléfono guarda de él. No hace falta apoyar el pasaporte en el teléfono.</string>
+    <string name="without_chip_key">Tu pasaporte tiene una clave del chip, pero esta prueba no la usará, así que no demostrará que el propio chip estuvo aquí.</string>
+    <string name="without_chip_start">Responder sin el chip</string>
+    <string name="without_chip_read">Leer el chip en su lugar</string>
     <string name="document_rename">Renombrar</string>
     <string name="document_save">Guardar</string>
     <string name="document_delete">Eliminar %s</string>

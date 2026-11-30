@@ -150,12 +150,12 @@ If any check fails, stop and do not publish. Nothing is lost: the draft can be d
 | dex code | 1 | 6.6 MiB | 2.6 MiB | 2.5% |
 | JPEG 2000 decoder (`libippjp2.so`) | 1 | 0.2 MiB | 0.2 MiB | 0.2% |
 | resources, manifest, licences, zip structure | 45 | 0.5 MiB | 0.4 MiB | 0.4% |
-| **APK file** | | | **103.9 MiB** (108,948,092 bytes) | |
+| **APK file** | | | **103.9 MiB** (108,957,740 bytes) | |
 
 - **The compiled circuits are not in the APK.** The app downloads the ones a document needs from the registry canister
   and holds each to the sha256 pins in its code (app/README.md, "Circuit files"); `app/tools/check-apk.sh` fails on an APK
   that has one. With all 48 of them (109.1 MiB, 76.5 MiB after the zip's compression) a debug build of main was
-  182.2 MiB (191,065,342 bytes); the same debug build without them is 105.7 MiB (110,838,806 bytes). A phone then
+  182.2 MiB (191,065,342 bytes); the same debug build without them is 105.9 MiB (111,043,761 bytes). A phone then
   fetches 20 to 31 MiB for the first document of a kind (2 to 16 MiB that the document needs, and others so that the
   download says less about it), or all 109 MiB at once if the user asks for that.
 - **The SRS is now the largest part, and it stays.** It does not compress (64.0 MiB in the zip for 64.0 MiB of file): it

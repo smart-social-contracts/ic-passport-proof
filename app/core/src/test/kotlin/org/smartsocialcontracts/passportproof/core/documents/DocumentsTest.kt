@@ -2,6 +2,7 @@ package org.smartsocialcontracts.passportproof.core.documents
 
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
@@ -256,7 +257,7 @@ class DocumentsTest {
 
         assertEquals(firstPassport.key, documents.seen(old, first, firstPassport.key).chipKey)
         val again = documents.all().single()
-        assertEquals("the record was written again in the newest format (the photo made it version 3)", 3, storage.records.getValue(again.id)[0].toInt())
+        assertEquals("the record was written again in the newest format (answering without the chip made it version 4)", 4, storage.records.getValue(again.id)[0].toInt())
         assertEquals(firstPassport.key, again.chipKey)
         assertEquals(written.opening(first).leaf, again.opening(first).leaf)
     }
@@ -265,6 +266,95 @@ class DocumentsTest {
     fun aKeyCannotBeKeptForARecordThatDoesNotWantIt() {
         val document = documents.remember(DocumentOpening.from(first), "Mine", showName = false, keepChipKey = false)
         assertThrows(IllegalArgumentException::class.java) { document.copy(chipKey = firstPassport.key) }
+    }
+
+    // Answering without the chip (the maintainer's decision of 29-30 Nov 2026): off unless the user turns it on, per document.
+
+    private val personal = listOf("SPECIMEN", "SYNTHETIC", "ALPHA", "X0000000A", "900101")
+
+    @Test
+    fun theChipsFilesAreKeptOnlyForADocumentThatTheUserLetAnswerWithoutItsChip() {
+        val plain = documents.remember(DocumentOpening.from(first), "Mine", showName = false)
+        assertFalse("off unless the user turns it on", plain.answerWithoutChip)
+        assertNull(plain.chipFiles)
+        assertNull("so there is nothing to answer from", plain.keptOpening())
+        documents.delete(plain)
+
+        // One document with a chip key (DG15) and one without: both come back from what is stored, as after the app was closed.
+        for (chip in listOf(first, second)) {
+            val opening = DocumentOpening.from(chip)
+            val answering = documents.remember(opening, "Answers", showName = false, answerWithoutChip = true)
+            val stored = Documents(storage, MemoryFirstVersion()).all().single { it.id == answering.id }
+            assertTrue(stored.answerWithoutChip)
+            assertArrayEquals(chip.dg1, stored.chipFiles!!.dg1)
+            assertArrayEquals(chip.dg15, stored.chipFiles!!.dg15)
+            assertEquals("what is kept opens the leaf that was registered", opening.leaf, stored.keptOpening()!!.leaf)
+            assertEquals(opening.privateNullifier, stored.keptOpening()!!.privateNullifier)
+            assertTrue("it is DG1 itself that is kept, in the sealed record", storage.records.getValue(answering.id).toHex().contains(chip.dg1.toHex()))
+            assertTrue("nothing else of the chip: not its security file", !storage.records.getValue(answering.id).toHex().contains(chip.sod.toHex().take(200)))
+        }
+    }
+
+    @Test
+    fun turningAnswerWithoutTheChipOffDeletesTheChipsFilesAtOnce() {
+        val answering = documents.remember(DocumentOpening.from(first), "Mine", showName = false, answerWithoutChip = true)
+        assertTrue(String(storage.records.getValue(answering.id), Charsets.ISO_8859_1).contains("X0000000A"))
+
+        val off = documents.answerWithoutChip(answering, false)
+        assertFalse(off.answerWithoutChip)
+        assertNull(off.chipFiles)
+        assertNull(off.keptOpening())
+        val record = storage.records.getValue(answering.id)
+        assertTrue("DG1 is gone from what is stored", !record.toHex().contains(first.dg1.toHex()))
+        assertTrue("and DG15", !record.toHex().contains(first.dg15!!.toHex()))
+        for (word in personal) assertTrue("the record must not contain $word", !String(record, Charsets.ISO_8859_1).contains(word))
+        assertNull(Documents(storage, MemoryFirstVersion()).all().single().chipFiles)
+        assertEquals("the document itself stays, and is still found by its chip", answering.id, documents.find(first)!!.id)
+    }
+
+    @Test
+    fun turnedOnLaterTheFilesAreKeptFromTheNextReadOfThatChipAndOfNoOther() {
+        val plain = documents.remember(DocumentOpening.from(first), "Mine", showName = false)
+        val on = documents.answerWithoutChip(plain, true)
+        assertTrue(on.answerWithoutChip)
+        assertNull("DG1 is not on the phone, so nothing is kept yet", on.chipFiles)
+        assertTrue(!storage.records.getValue(plain.id).toHex().contains(first.dg1.toHex()))
+
+        assertNull("another passport's read fills in nothing", documents.seen(on, second, readWith = null).chipFiles)
+        val seen = documents.seen(on, first, readWith = null)
+        assertArrayEquals(first.dg1, seen.chipFiles!!.dg1)
+        val stored = Documents(storage, MemoryFirstVersion()).all().single()
+        assertArrayEquals(first.dg15, stored.chipFiles!!.dg15)
+        assertEquals(DocumentOpening.from(first, plain.salt).leaf, stored.keptOpening()!!.leaf)
+    }
+
+    @Test
+    fun aDocumentThatDoesNotAnswerWithoutItsChipKeepsNothingOfARead() {
+        val plain = documents.remember(DocumentOpening.from(first), "Mine", showName = false)
+        val before = storage.records.getValue(plain.id).copyOf()
+        assertNull(documents.seen(plain, first, readWith = null).chipFiles)
+        assertArrayEquals("nothing was written", before, storage.records.getValue(plain.id))
+    }
+
+    @Test
+    fun aRecordFromBeforeTheSwitchReadsAsOneThatDoesNotAnswerWithoutItsChip() {
+        // Version 3, as the app wrote it before this existed: the same fields without the two at the end.
+        val now = documents.remember(DocumentOpening.from(first), "Mine", showName = true, readWith = firstPassport.key)
+        val written = now.encode()
+        assertEquals(4, written[0].toInt())
+        val old = RememberedDocument.decode(now.id, byteArrayOf(3) + written.copyOfRange(1, written.size - 2))
+        assertFalse(old.answerWithoutChip)
+        assertNull(old.chipFiles)
+        assertEquals("Mine", old.nickname)
+        assertEquals(now.name, old.name)
+        assertEquals(now.chipKey, old.chipKey)
+        assertEquals("it is written in the newest format when it is next saved", 4, old.encode()[0].toInt())
+    }
+
+    @Test
+    fun theChipsFilesCannotBeKeptForARecordThatDoesNotWantThem() {
+        val answering = documents.remember(DocumentOpening.from(first), "Mine", showName = false, answerWithoutChip = true)
+        assertThrows(IllegalArgumentException::class.java) { answering.copy(answerWithoutChip = false) }
     }
 
     @Test

@@ -64,6 +64,10 @@ more phones and documents, and what needs the maintainer (signing, mainnet, the 
   document, and holds every file to sha256 pins in its code ([app/README.md](../app/README.md), "Circuit files"). The
   draft release below is from before that (156.8 MiB, with 36 circuits).
 - **A return link:** after a verified answer the app offers to open the link a request names, showing its host.
+- **Answering without the chip:** a remembered document can, if the user turns it on for that document, answer the
+  requests that do not need the chip's own proof from what the phone keeps of it (DG1 and DG15, sealed with the rest,
+  deleted when the switch is turned off). A screen says first that the chip will not be read; the result says
+  `aa_skipped` or `none_unsupported`.
 
 **Phase 3: the reproducible pipeline** ([REBUILDING](REBUILDING.md), [RELEASING](RELEASING.md)).
 - A Debian build container pinned by digest, with every toolchain pinned by sha256.

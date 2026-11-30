@@ -13,9 +13,10 @@ import org.smartsocialcontracts.passportproof.core.progress.StepStatus
 
 /**
  * The user wants the document remembered, under [nickname], with or without the holder's name and the key that opens its
- * chip. [showPhoto] is only ever set when a passport is added: the photo was asked for in the same read.
+ * chip, and with or without the chip's files that let it answer without the chip ([answerWithoutChip], off unless the
+ * user turns it on). [showPhoto] is only ever set when a passport is added: the photo was asked for in the same read.
  */
-class Remember(val nickname: String, val showName: Boolean, val keepChipKey: Boolean, val showPhoto: Boolean = false)
+class Remember(val nickname: String, val showName: Boolean, val keepChipKey: Boolean, val answerWithoutChip: Boolean, val showPhoto: Boolean = false)
 
 class ProveActions(
     /** With what to remember, or null to remember nothing. */
@@ -48,10 +49,13 @@ fun proveScreen(ui: Ui, chipSays: String, known: String?, notChosen: String?, ca
             val nickname = ui.field(ui.text(R.string.document_nickname), ui.text(R.string.document_nickname_hint))
             val showName = ui.switch(ui.text(R.string.document_show_name), checked = false) {}
             val keepKey = ui.switch(ui.text(R.string.document_keep_key), checked = true) {}
-            val more = ui.column(nickname.view, showName, keepKey, ui.note(ui.text(R.string.document_key_on))).apply { visibility = View.GONE }
+            val withoutChip = ui.switch(ui.text(R.string.document_without_chip), checked = false) {}
+            val more = ui.column(
+                nickname.view, showName, keepKey, ui.note(ui.text(R.string.document_key_on)), withoutChip, ui.note(ui.text(R.string.document_without_chip_note)),
+            ).apply { visibility = View.GONE }
             val wanted = ui.switch(ui.text(R.string.prove_remember), checked = false) { on -> more.visibility = if (on) View.VISIBLE else View.GONE }
             content.add(ui.card(wanted, more, ui.note(ui.text(R.string.prove_remember_note))))
-            remember = { if (wanted.isChecked) Remember(nickname.input.text.toString().trim(), showName.isChecked, keepKey.isChecked) else null }
+            remember = { if (wanted.isChecked) Remember(nickname.input.text.toString().trim(), showName.isChecked, keepKey.isChecked, withoutChip.isChecked) else null }
         }
     }
     val buttons = listOfNotNull(
@@ -60,6 +64,35 @@ fun proveScreen(ui: Ui, chipSays: String, known: String?, notChosen: String?, ca
         ui.textButton(ui.text(R.string.cancel), actions.cancel),
     )
     return ui.screen(ui.text(R.string.prove_title), actions.back, content, buttons)
+}
+
+class WithoutChipActions(val start: () -> Unit, val readChip: () -> Unit, val cancel: () -> Unit, val back: () -> Unit)
+
+/**
+ * A remembered document is about to answer from what the phone keeps of it, without its chip: the user's consent to
+ * that. The screen says that the chip will not be read, for whom ([label], the requester's own) and what the proof will
+ * therefore say about the chip ([hasChipKey]: the registry will record `aa_skipped`, else `none_unsupported`), and
+ * offers to read the chip instead. [mustReadChip] is why the document cannot answer so after all: then reading the chip
+ * is the only way on.
+ */
+fun withoutChipScreen(ui: Ui, document: String, label: String, hasChipKey: Boolean, mustReadChip: String?, actions: WithoutChipActions): View {
+    val cancel = ui.textButton(ui.text(R.string.cancel), actions.cancel)
+    if (mustReadChip != null) {
+        val content = listOf(ui.title(ui.text(R.string.scan_title)), ui.alert(mustReadChip))
+        return ui.screen(ui.text(R.string.scan_title), actions.back, content, listOf(ui.primaryButton(ui.text(R.string.scan_title), actions.readChip), cancel))
+    }
+    val content = listOf(
+        ui.title(ui.text(R.string.without_chip_title)),
+        ui.lead(ui.text(R.string.without_chip_lead, document, label)),
+        ui.section(ui.text(R.string.consent_chip)),
+        ui.body(ui.text(if (hasChipKey) R.string.without_chip_key else R.string.chip_none)),
+    )
+    val buttons = listOf(
+        ui.primaryButton(ui.text(R.string.without_chip_start), actions.start),
+        ui.secondaryButton(ui.text(R.string.without_chip_read), actions.readChip),
+        cancel,
+    )
+    return ui.screen(ui.text(R.string.without_chip_title), actions.back, content, buttons)
 }
 
 /**

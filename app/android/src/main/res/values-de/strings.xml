@@ -215,6 +215,8 @@
     <string name="flow_no_chip_key">Die anfragende Stelle braucht den Chip, um zu zeigen, dass er wirklich da ist, und dieser Reisepass kann das nicht: Er hat keinen Chip-Schlüssel.</string>
     <string name="flow_chip_not_asked">Der Chip wurde nicht gebeten zu zeigen, dass er wirklich da ist. Lesen Sie den Reisepass erneut.</string>
     <string name="flow_chip_no_answer">Die anfragende Stelle braucht den Chip, um zu zeigen, dass er wirklich da ist, aber der Chip hat die Prüfung nicht beantwortet. Lesen Sie den Reisepass erneut.</string>
+    <string name="flow_chip_needed">Diese Anfrage braucht den Chip, um zu zeigen, dass er wirklich da ist. Sie kann deshalb nicht beantwortet werden, ohne den Reisepass zu lesen.</string>
+    <string name="flow_registering_needs_chip">Dieser Reisepass ist bei diesem Register noch nicht registriert, und zum Registrieren wird der Chip gebraucht. Halten Sie den Reisepass dieses eine Mal ans Smartphone.</string>
     <string name="prover_missing">Die Prover-Bibliothek ist nicht Teil dieses Builds, daher kann kein Nachweis erstellt werden.</string>
     <string name="prover_refused">Der Prover hat die Eingaben dieses Schaltkreises zurückgewiesen oder konnte seine Dateien nicht lesen.</string>
     <string name="error_files_not_served">Das Register bietet die Nachweisdateien gerade nicht an, deshalb konnten sie nicht heruntergeladen werden. Versuchen Sie es später erneut.</string>
@@ -298,6 +300,14 @@
     <string name="document_key_on">Bewahrt einen aus Nummer und Daten gebildeten Code auf, verschlüsselt hinter Ihrer Bildschirmsperre, damit Sie sie nicht erneut scannen oder eingeben müssen. Ausschalten löscht ihn.</string>
     <string name="document_key_later">Noch nichts gespeichert. Der Code wird beim nächsten Lesen dieses Reisepasses mit eingegebenen Angaben gespeichert.</string>
     <string name="document_key_off">Es wird kein Code gespeichert. Sie scannen oder geben die Angaben jedes Mal neu ein.</string>
+    <string name="document_without_chip">Ohne den Chip antworten</string>
+    <string name="document_without_chip_note">Anfragen, die den Chip nicht brauchen, beantworten, ohne den Reisepass ans Smartphone zu halten. Dafür bewahrt dieses Smartphone die Datenseite des Reisepasses auf (Name, Nummer, Geburtsdatum), verschlüsselt hinter Ihrer Bildschirmsperre, und wer das Smartphone entsperren kann, kann solche Anfragen damit beantworten. Ausschalten löscht sie.</string>
+    <string name="document_without_chip_later">Noch nichts gespeichert. Die Daten des Reisepasses werden gespeichert, wenn Sie diesen Reisepass das nächste Mal lesen.</string>
+    <string name="without_chip_title">Der Chip wird nicht gelesen</string>
+    <string name="without_chip_lead">„%1$s“ kann „%2$s“ aus dem beantworten, was dieses Smartphone davon aufbewahrt. Sie müssen den Reisepass nicht ans Smartphone halten.</string>
+    <string name="without_chip_key">Ihr Reisepass hat einen Chip-Schlüssel, aber dieser Nachweis wird ihn nicht verwenden. Er wird also nicht zeigen, dass der Chip selbst da war.</string>
+    <string name="without_chip_start">Ohne den Chip antworten</string>
+    <string name="without_chip_read">Stattdessen den Chip lesen</string>
     <string name="document_rename">Umbenennen</string>
     <string name="document_save">Speichern</string>
     <string name="document_delete">%s löschen</string>

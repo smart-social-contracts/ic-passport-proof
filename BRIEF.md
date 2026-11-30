@@ -162,7 +162,7 @@ and a measurement.
     the expiry date and the last three characters of the document number.
   - What is personal is opt-in on top of that: the holder's name is stored and shown only while the user has "Show
     name" on for that document, and turning it off deletes it. DG1 itself, the full document number and the date of
-    birth are not stored.
+    birth are not stored, with one exception that the user has to turn on (answering without the chip, below).
   - *The key that opens the chip (maintainer's decision, 29 Nov 2026):* so that a remembered document is read again
     without the camera and without typing, the app also stores, for each document, the **derived access key**: the
     SHA-1 over the document number, the date of birth and the expiry date with their check digits (ICAO Doc 9303
@@ -175,6 +175,20 @@ and a measurement.
     photo" switch the user turned on, a small picture made from DG2 (see R9) is stored in the same sealed record, shown
     in My documents only (the list and the document's own screen), and deleted at once when the switch is turned off,
     when the document is deleted and when everything is.
+  - *Answering without the chip (maintainer's decision, 29-30 Nov 2026):* off by default, per document. For a document
+    whose switch "Answer without the chip" the user turned on ("Answer requests that don't need the chip without holding
+    the passport to the phone"), the app also stores what a request proof is made from: **DG1** (the machine readable
+    zone: name, document number, nationality, date of birth, expiry) and **DG15** (the chip's public key, if the document
+    has one). This is the one case in which DG1 is stored. It is kept in the same sealed record behind the screen lock,
+    shown nowhere, never copied or sent (it enters a proof as a private input, exactly as when it is read from the
+    chip), and deleted at once when the user turns the switch off or deletes the document. The SOD is never stored, so
+    nothing that could register the document is on the phone.
+    - It is used only for a request that does not require fresh chip authentication (mask bit 8), only for a document
+      that is registered already, and only after a screen that says the chip will not be read and what the result will
+      therefore say. The result says `aa_skipped` (the document has DG15) or `none_unsupported` (it has none), as for
+      any proof that does not use the chip's signature (protocol section 4).
+    - What it costs: whoever can unlock the phone and My documents can answer such requests as that document, without
+      the passport. A requester for whom that is not enough asks for the chip itself (bit 8), which stored data cannot give.
   - All of it stays on the phone, encrypted with an Android Keystore key that works only after the user authenticated
     to the device (fingerprint or screen lock). Opening the list asks for that. Each document can be deleted, and all
     of them at once.

@@ -223,6 +223,8 @@
     <string name="flow_no_chip_key">The requester needs the chip to show that it is really here, and this passport cannot do that: it has no chip key.</string>
     <string name="flow_chip_not_asked">The chip was not asked to show that it is really here. Read the passport again.</string>
     <string name="flow_chip_no_answer">The requester needs the chip to show that it is really here, but the chip did not answer the check. Read the passport again.</string>
+    <string name="flow_chip_needed">This request needs the chip to show that it is really here, so it cannot be answered without reading the passport.</string>
+    <string name="flow_registering_needs_chip">This passport is not registered with this registry yet, and registering needs the chip. Hold the passport to the phone this once.</string>
     <string name="prover_missing">The prover library is not part of this build, so no proof can be made.</string>
     <string name="prover_refused">The prover refused the inputs of this circuit, or could not read its files.</string>
     <string name="error_files_not_served">The registry does not offer the proof files right now, so they could not be downloaded. Try again later.</string>
@@ -306,6 +308,14 @@
     <string name="document_key_on">Keeps a code made from the number and dates, encrypted behind your screen lock, so you need not scan or type them again. Turning this off deletes it.</string>
     <string name="document_key_later">Nothing is kept yet. The code is saved the next time you read this passport with typed details.</string>
     <string name="document_key_off">No code is kept. You scan or type the details each time.</string>
+    <string name="document_without_chip">Answer without the chip</string>
+    <string name="document_without_chip_note">Answer requests that don\'t need the chip without holding the passport to the phone. For that, this phone keeps the passport\'s data page (name, number, date of birth), encrypted behind your screen lock, and anyone who can unlock the phone can answer such requests with it. Turning this off deletes it.</string>
+    <string name="document_without_chip_later">Nothing is kept yet. The passport\'s data is saved the next time you read this passport.</string>
+    <string name="without_chip_title">The chip will not be read</string>
+    <string name="without_chip_lead">“%1$s” can answer “%2$s” from what this phone keeps of it. You need not hold the passport to the phone.</string>
+    <string name="without_chip_key">Your passport has a chip key, but this proof will not use it, so it will not show that the chip itself was here.</string>
+    <string name="without_chip_start">Answer without the chip</string>
+    <string name="without_chip_read">Read the chip instead</string>
     <string name="document_rename">Rename</string>
     <string name="document_save">Save</string>
     <string name="document_delete">Delete %s</string>

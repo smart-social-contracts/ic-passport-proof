@@ -38,8 +38,12 @@ reveal the same values every time and let the canister link requests. So:
    Authentication) the chip signed a challenge derived from this request." The proof reveals R, not the leaf, so
    requests are unlinkable to each other and to the registration, except by timing (documented in the threat model).
 
-The phone keeps the leaf opening (salts and data) encrypted with an Android Keystore key, only if the user opts in
-(R1). Without it, the phone registers again before the next request.
+The phone keeps the leaf opening encrypted with an Android Keystore key, only if the user opts in (R1): the salt and
+the private nullifier for a document the user remembers, so that it is not registered again, and the data (DG1, DG15)
+only if the user also lets that document answer without its chip. Without the opening, the phone registers again
+before the next request. With the data, a request that does not set mask bit 8 can be answered without the chip: the
+proof is the one without a signature check (`chip_auth` 2 or 0, section 4), which is why a requester that needs the
+chip itself sets bit 8.
 
 ## 3. Identifiers
 

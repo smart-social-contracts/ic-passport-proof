@@ -204,6 +204,8 @@ class Words(private val context: Context) {
                     FlowFailure.NO_CHIP_KEY -> R.string.flow_no_chip_key
                     FlowFailure.CHIP_NOT_ASKED -> R.string.flow_chip_not_asked
                     FlowFailure.CHIP_DID_NOT_ANSWER -> R.string.flow_chip_no_answer
+                    FlowFailure.CHIP_NEEDED -> R.string.flow_chip_needed
+                    FlowFailure.REGISTERING_NEEDS_CHIP -> R.string.flow_registering_needs_chip
                 },
             ),
         )

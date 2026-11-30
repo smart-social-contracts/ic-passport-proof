@@ -215,6 +215,8 @@
     <string name="flow_no_chip_key">Le demandeur a besoin que la puce montre qu\'elle est bien présente, et ce passeport ne peut pas le faire : il n\'a pas de clé de puce.</string>
     <string name="flow_chip_not_asked">On n\'a pas demandé à la puce de montrer qu\'elle est bien présente. Lisez de nouveau le passeport.</string>
     <string name="flow_chip_no_answer">Le demandeur a besoin que la puce montre qu\'elle est bien présente, mais la puce n\'a pas répondu au contrôle. Lisez de nouveau le passeport.</string>
+    <string name="flow_chip_needed">Cette demande a besoin de la puce pour montrer qu\'elle est bien présente : on ne peut donc pas y répondre sans lire le passeport.</string>
+    <string name="flow_registering_needs_chip">Ce passeport n\'est pas encore inscrit auprès de ce registre, et l\'inscription a besoin de la puce. Tenez le passeport contre le téléphone cette fois-ci.</string>
     <string name="prover_missing">La bibliothèque de preuve ne fait pas partie de cette version de l\'application, donc aucune preuve ne peut être créée.</string>
     <string name="prover_refused">Le module de preuve a refusé les entrées de ce circuit, ou n\'a pas pu lire ses fichiers.</string>
     <string name="error_files_not_served">Le registre ne propose pas les fichiers de preuve pour le moment : ils n\'ont pas pu être téléchargés. Réessayez plus tard.</string>
@@ -298,6 +300,14 @@
     <string name="document_key_on">Conserve un code formé du numéro et des dates, chiffré derrière le verrouillage de l\'écran, pour que vous n\'ayez plus à les scanner ni à les saisir. Le désactiver le supprime.</string>
     <string name="document_key_later">Rien n\'est encore conservé. Le code est enregistré à la prochaine lecture de ce passeport avec des informations saisies.</string>
     <string name="document_key_off">Aucun code n\'est conservé. Vous scannez ou saisissez les informations à chaque fois.</string>
+    <string name="document_without_chip">Répondre sans la puce</string>
+    <string name="document_without_chip_note">Répondre aux demandes qui n\'ont pas besoin de la puce sans tenir le passeport contre le téléphone. Pour cela, ce téléphone conserve la page de données du passeport (nom, numéro, date de naissance), chiffrée derrière votre verrouillage d\'écran, et toute personne capable de déverrouiller le téléphone peut répondre à ces demandes avec elle. Le désactiver la supprime.</string>
+    <string name="document_without_chip_later">Rien n\'est encore conservé. Les données du passeport seront enregistrées à la prochaine lecture de ce passeport.</string>
+    <string name="without_chip_title">La puce ne sera pas lue</string>
+    <string name="without_chip_lead">« %1$s » peut répondre à « %2$s » à partir de ce que ce téléphone en conserve. Vous n\'avez pas besoin de tenir le passeport contre le téléphone.</string>
+    <string name="without_chip_key">Votre passeport a une clé de puce, mais cette preuve ne l\'utilisera pas, donc elle ne montrera pas que la puce elle-même était présente.</string>
+    <string name="without_chip_start">Répondre sans la puce</string>
+    <string name="without_chip_read">Lire la puce à la place</string>
     <string name="document_rename">Renommer</string>
     <string name="document_save">Enregistrer</string>
     <string name="document_delete">Supprimer %s</string>

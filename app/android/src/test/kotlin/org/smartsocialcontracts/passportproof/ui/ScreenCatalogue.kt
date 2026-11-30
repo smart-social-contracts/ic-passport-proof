@@ -6,6 +6,7 @@ import android.view.ViewGroup
 import android.widget.Switch
 import org.smartsocialcontracts.passportproof.R
 import org.smartsocialcontracts.passportproof.core.chip.ChipAccessKey
+import org.smartsocialcontracts.passportproof.core.documents.ChipFiles
 import org.smartsocialcontracts.passportproof.core.documents.RememberedDocument
 import org.smartsocialcontracts.passportproof.core.files.FileException
 import org.smartsocialcontracts.passportproof.core.files.FileFailure
@@ -63,9 +64,12 @@ class ScreenCatalogue(private val context: Context) {
         chipKey: ChipAccessKey?,
         showPhoto: Boolean = false,
         photo: ByteArray? = null,
+        answerWithoutChip: Boolean = false,
+        chipFiles: ChipFiles? = null,
     ) = RememberedDocument(
         "0001795000000-0000000a", nickname, country, "350101", tail, showName, name, showPhoto = showPhoto, photo = photo,
         salt = BigInteger.ONE, privateNullifier = BigInteger.TWO, fingerprint = ByteArray(32), keepChipKey = keepChipKey, chipKey = chipKey,
+        answerWithoutChip = answerWithoutChip, chipFiles = chipFiles,
     )
 
     // The three states of the key that opens the chip: kept, to be kept at the next typed read, and not kept.
@@ -81,12 +85,20 @@ class ScreenCatalogue(private val context: Context) {
     val withPhoto = document("My passport", "UTO", "00A", showName = true, name = "ANNA MARIA ERIKSSON", keepChipKey = true, chipKey = ChipAccessKey(ByteArray(20), null), showPhoto = true, photo = face)
     private val photoPending = document("Work passport", "NLD", "X7K", showName = false, name = null, keepChipKey = true, chipKey = null, showPhoto = true)
 
+    // Answering without the chip: off unless the user turns it on; on with the chip's files kept; on and still to be read.
+    val answersWithoutChip = document(
+        "My passport", "UTO", "00A", showName = false, name = null, keepChipKey = true, chipKey = ChipAccessKey(ByteArray(20), null),
+        answerWithoutChip = true, chipFiles = ChipFiles(ByteArray(93), ByteArray(162)),
+    )
+    private val answersWithoutChipLater = document("Work passport", "NLD", "X7K", showName = false, name = null, keepChipKey = true, chipKey = null, answerWithoutChip = true)
+    private val withoutChipActions = WithoutChipActions({}, {}, {}, {})
+
     private val homeActions = HomeActions({}, {}, {}, {}, {}, {})
     private val mrzActions = MrzActions({}, {}, {}, {}, {}, {}, {})
     private val scanActions = ScanActions({}, {}, {}, {}, {})
-    private val noLockActions = DocumentActions(add = null, showName = { _, _ -> }, keepChipKey = { _, _ -> }, showPhoto = { _, _ -> }, readPhoto = {}, open = {}, rename = {}, delete = {}, deleteAll = {}, back = {})
+    private val noLockActions = DocumentActions(add = null, showName = { _, _ -> }, keepChipKey = { _, _ -> }, answerWithoutChip = { _, _ -> }, showPhoto = { _, _ -> }, readPhoto = {}, open = {}, rename = {}, delete = {}, deleteAll = {}, back = {})
     private val addActions = MrzActions({}, {}, {}, {}, choose = null, cancel = {}, back = {})
-    val documentActions = DocumentActions(add = {}, showName = { _, _ -> }, keepChipKey = { _, _ -> }, showPhoto = { _, _ -> }, readPhoto = {}, open = {}, rename = {}, delete = {}, deleteAll = {}, back = {})
+    val documentActions = DocumentActions(add = {}, showName = { _, _ -> }, keepChipKey = { _, _ -> }, answerWithoutChip = { _, _ -> }, showPhoto = { _, _ -> }, readPhoto = {}, open = {}, rename = {}, delete = {}, deleteAll = {}, back = {})
     private val detailsTitle = text(R.string.mrz_title)
     private val antenna = AntennaSpot.of(deviceWidthMm = 71, deviceHeightMm = 152, antennaXMm = 36, antennaYMm = 40)
 
@@ -241,5 +253,10 @@ class ScreenCatalogue(private val context: Context) {
         Shot("proof-files-none-no-registry") { filesScreen(ui, FilesState(0, 48, words.megabytes(0), words.megabytes(114_400_000)), null, FilesActions(downloadAll = null, delete = {}, back = {})) },
         Shot("proof-files-download-failed") { filesScreen(ui, FilesState(5, 48, words.megabytes(7_300_000), words.megabytes(114_400_000)), words.of(filesNotServed), filesActions) },
         Shot("proof-files-downloading") { downloadScreen(ui) {}.apply { status.text = text(R.string.files_downloading, words.megabytes(34_600_000), words.megabytes(114_400_000)) }.view },
+        // Answering without the chip: opt-in per document, and said before the proof is made.
+        Shot("documents-answer-without-chip") { documentsScreen(ui, words, listOf(answersWithoutChip, answersWithoutChipLater), usable = true, kept = 2, remark = null, actions = documentActions) },
+        Shot("without-chip") { withoutChipScreen(ui, "My passport", label, hasChipKey = true, mustReadChip = null, actions = withoutChipActions) },
+        Shot("without-chip-no-chip-key") { withoutChipScreen(ui, "My passport", label, hasChipKey = false, mustReadChip = null, actions = withoutChipActions) },
+        Shot("without-chip-not-registered") { withoutChipScreen(ui, "My passport", label, hasChipKey = true, mustReadChip = text(R.string.flow_registering_needs_chip), actions = withoutChipActions) },
     )
 }

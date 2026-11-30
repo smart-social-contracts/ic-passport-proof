@@ -144,11 +144,12 @@ class DocumentPhotoTest {
             RememberedDocument(
                 document.id, "Mine", document.country, document.expiry, document.numberTail, showName = false, name = null,
                 showPhoto = false, photo = thumbnail, salt = document.salt, privateNullifier = document.privateNullifier, fingerprint = document.fingerprint,
-                keepChipKey = false, chipKey = null,
+                keepChipKey = false, chipKey = null, answerWithoutChip = false, chipFiles = null,
             )
         }
-        // A stored record whose switch byte is off (the last byte) while it still holds a picture is read without it.
-        val bytes = storage.records.getValue(document.id).copyOf().also { it[it.size - 1] = 0 }
+        // A stored record whose switch byte is off while it still holds a picture is read without it. The switch is the third
+        // byte from the end: the two after it say whether the document answers without its chip, and whether it has the files for it.
+        val bytes = storage.records.getValue(document.id).copyOf().also { it[it.size - 3] = 0 }
         val read = RememberedDocument.decode("x", bytes)
         assertFalse(read.showPhoto)
         assertNull(read.photo)
@@ -192,7 +193,7 @@ class DocumentPhotoTest {
         assertEquals(made.opening(withPhoto).leaf, old.opening(withPhoto).leaf)
 
         documents.rename(old, "Renamed")
-        assertEquals("saved again, it is in the new format", 3, storage.records.getValue(made.id)[0].toInt())
+        assertEquals("saved again, it is in the new format", 4, storage.records.getValue(made.id)[0].toInt())
         assertEquals("Renamed", documents.all().single().nickname)
         assertFalse(documents.all().single().showPhoto)
     }
@@ -210,7 +211,7 @@ class DocumentPhotoTest {
     }
 
     @Test
-    fun aRecordOfTheSecondFormatKeepsItsKeyAndOpensWithThePhotoOffAndIsWrittenInTheThirdFormat() {
+    fun aRecordOfTheSecondFormatKeepsItsKeyAndOpensWithThePhotoOffAndIsWrittenInTheNewestFormat() {
         val made = documents.remember(DocumentOpening.from(withPhoto), "Mine", showName = true)
         val key = ToolPassport.withPhoto("rsa_aa_jpeg").key
         storage.records[made.id] = formatTwo(made, key)
@@ -223,7 +224,7 @@ class DocumentPhotoTest {
 
         val on = documents.showPhoto(old, true)
         assertEquals("the key is still there after the photo was turned on", key, documents.all().single().chipKey)
-        assertEquals(3, storage.records.getValue(made.id)[0].toInt())
+        assertEquals(4, storage.records.getValue(made.id)[0].toInt())
         assertTrue(on.photoPending)
     }
 

@@ -39,6 +39,8 @@ import org.smartsocialcontracts.passportproof.core.files.FileDownloader
 import org.smartsocialcontracts.passportproof.core.files.FileStore
 import org.smartsocialcontracts.passportproof.core.flow.DocumentOpening
 import org.smartsocialcontracts.passportproof.core.flow.FlowEvent
+import org.smartsocialcontracts.passportproof.core.flow.FlowException
+import org.smartsocialcontracts.passportproof.core.flow.FlowFailure
 import org.smartsocialcontracts.passportproof.core.flow.NoirWitnessBuilder
 import org.smartsocialcontracts.passportproof.core.flow.ProofFlow
 import org.smartsocialcontracts.passportproof.core.flow.TechnicalDetails
@@ -92,6 +94,7 @@ import org.smartsocialcontracts.passportproof.ui.ReturnTo
 import org.smartsocialcontracts.passportproof.ui.ScanActions
 import org.smartsocialcontracts.passportproof.ui.ScanState
 import org.smartsocialcontracts.passportproof.ui.Ui
+import org.smartsocialcontracts.passportproof.ui.WithoutChipActions
 import org.smartsocialcontracts.passportproof.ui.Words
 import org.smartsocialcontracts.passportproof.ui.addDocumentScreen
 import org.smartsocialcontracts.passportproof.ui.cameraScreen
@@ -112,6 +115,7 @@ import org.smartsocialcontracts.passportproof.ui.proveScreen
 import org.smartsocialcontracts.passportproof.ui.renameScreen
 import org.smartsocialcontracts.passportproof.ui.scanScreen
 import org.smartsocialcontracts.passportproof.ui.unsupportedScreen
+import org.smartsocialcontracts.passportproof.ui.withoutChipScreen
 import java.io.File
 import java.io.InterruptedIOException
 import java.security.GeneralSecurityException
@@ -403,6 +407,7 @@ class MainActivity : Activity() {
             add = if (auth.available) { { showMrz(info = null) } } else null,
             showName = { document, show -> change { documents.showName(document, show) } },
             keepChipKey = { document, keep -> change { documents.keepChipKey(document, keep) } },
+            answerWithoutChip = { document, answer -> change { documents.answerWithoutChip(document, answer) } },
             showPhoto = { document, show -> change { documents.showPhoto(document, show) } },
             readPhoto = ::readPhoto,
             open = { document -> show(documentScreen(ui, words, document, ::showDocuments), back = ::showDocuments) },
@@ -537,18 +542,40 @@ class MainActivity : Activity() {
     private fun chooseDocument(info: RequestInfo) {
         unlockDocuments(
             onOpen = {
-                // A document that keeps how to open its chip goes straight to the chip: nothing to type or scan.
                 val pick = { document: RememberedDocument ->
                     chosen = document
-                    document.chipKey?.let {
-                        photoAsked = wantsPhoto(info)
-                        showScan(info, it, savedFor = document)
-                    } ?: showMrz(info)
+                    // A document that may answer without its chip does so only for a request that does not need the chip's own proof.
+                    val kept = document.keptOpening().takeUnless { info.query.requiresChipAuth }
+                    if (kept != null) showWithoutChip(info, document, kept) else readChosen(info, document)
                 }
                 show(documentPickerScreen(ui, words, unlocked.orEmpty(), pick, onBack = { showMrz(info) }), back = { showMrz(info) })
             },
             onLocked = { showMrz(info, problem = getString(R.string.documents_locked)) },
         )
+    }
+
+    /** Reads the chip of the document the user chose. One that keeps how to open its chip goes straight to the chip: nothing to type or scan. */
+    private fun readChosen(info: RequestInfo, document: RememberedDocument) {
+        document.chipKey?.let {
+            photoAsked = wantsPhoto(info)
+            showScan(info, it, savedFor = document)
+        } ?: showMrz(info)
+    }
+
+    /**
+     * The chosen document can answer this request from what the phone keeps of it. Before anything is proved the user is
+     * told that the chip will not be read and what the proof will therefore say about the chip, and can have the chip
+     * read instead. [mustReadChip] is why the document cannot answer so after all: it is not registered with this registry.
+     */
+    private fun showWithoutChip(info: RequestInfo, document: RememberedDocument, kept: DocumentOpening, mustReadChip: String? = null) {
+        val back = { showMrz(info) }
+        val actions = WithoutChipActions(
+            start = { runFlow(info, { onEvent -> runWithoutChip(info, kept, onEvent) }) { e, last -> onWithoutChipFailure(info, document, kept, e, last) } },
+            readChip = { readChosen(info, document) },
+            cancel = ::showHome,
+            back = back,
+        )
+        show(withoutChipScreen(ui, nameOf(document), info.scope, hasChipKey = kept.dg15 != null, mustReadChip, actions), back = back)
     }
 
     // The camera reads the machine readable zone and the QR code of a request, so that less has to be typed. Typing
@@ -761,7 +788,9 @@ class MainActivity : Activity() {
                     val known = unlocked.orEmpty().any { it.isFor(chip) }
                     var remark: String? = null
                     if (!known) {
-                        val added = documents.remember(DocumentOpening.from(chip), wanted.nickname, wanted.showName, readWith, wanted.keepChipKey, wanted.showPhoto, thumbnail)
+                        val added = documents.remember(
+                            DocumentOpening.from(chip), wanted.nickname, wanted.showName, readWith, wanted.keepChipKey, wanted.showPhoto, thumbnail, wanted.answerWithoutChip,
+                        )
                         unlocked = unlocked.orEmpty() + added
                         // The photo was read but is not a picture this app can decode: it was not kept, and the switch stays on.
                         if (added.photoPending && chip.photo is PhotoOutcome.Read) remark = getString(R.string.documents_photo_not_shown)
@@ -823,7 +852,9 @@ class MainActivity : Activity() {
                 documents.seen(known, chip, readWith, thumbnail).opening(chip)
             } else {
                 DocumentOpening.from(chip).also {
-                    if (remember != null) added = documents.remember(it, remember.nickname, remember.showName, readWith, remember.keepChipKey)
+                    if (remember != null) {
+                        added = documents.remember(it, remember.nickname, remember.showName, readWith, remember.keepChipKey, answerWithoutChip = remember.answerWithoutChip)
+                    }
                 }
             }
         } catch (e: UserNotAuthenticatedException) {
@@ -833,10 +864,14 @@ class MainActivity : Activity() {
         } catch (e: Exception) {
             return showFailure(info, clean, e, maybeSent = false)
         }
-        runFlow(info, clean, opening, added)
+        runFlow(info, { onEvent -> run(info, clean, opening, onEvent) }) { e, last -> onFlowFailure(info, clean, e, last, added) }
     }
 
-    private fun runFlow(info: RequestInfo, chip: ChipData, opening: DocumentOpening, added: RememberedDocument?) {
+    /**
+     * Makes and sends the proof with [answer], showing its steps. [onFailure] is told why it failed, and the last step
+     * that was reached.
+     */
+    private fun runFlow(info: RequestInfo, answer: ProofFlow.((FlowEvent) -> Unit) -> Verified, onFailure: (Throwable, FlowEvent?) -> Unit) {
         val progress = ProofProgress(settings.provingSpeed)
         val screen = ProvingScreen(ui, words)
         var last: FlowEvent? = null
@@ -848,7 +883,7 @@ class MainActivity : Activity() {
                 val registry = registry(info.registry)
                 val flow = ProofFlow(registry, NativeProverAdapter(this), circuits(registry), NoirWitnessBuilder(), merklePath = ::nativeMerklePath)
                 Result.success(
-                    flow.run(info, chip, opening) { event ->
+                    flow.answer { event ->
                         runOnUiThread {
                             last = event
                             progress.on(event)
@@ -868,7 +903,7 @@ class MainActivity : Activity() {
                         note(info, Outcome.ACCEPTED)
                         showDone(info, it)
                     },
-                    onFailure = { onFlowFailure(info, chip, it, last, added) },
+                    onFailure = { onFailure(it, last) },
                 )
             }
         }
@@ -881,20 +916,34 @@ class MainActivity : Activity() {
     }
 
     /**
-     * The registry answers a proof once, and only the requester can read the result. If the proof was sent and the
-     * registry's answer is not a clear refusal, the proof may have been recorded: say so, and note it as uncertain.
+     * Notes what became of a proof that failed, if it had left the phone. The registry answers a proof once, and only the
+     * requester can read the result: if the proof was sent and the registry's answer is not a clear refusal, the proof
+     * may have been recorded, which is noted as uncertain, and true is returned so that the screen says so.
      */
-    private fun onFlowFailure(info: RequestInfo, chip: ChipData, e: Throwable, last: FlowEvent?, added: RememberedDocument?) {
+    private fun noteFailure(info: RequestInfo, e: Throwable, last: FlowEvent?): Boolean {
         val sent = last == FlowEvent.Submitting
         val refused = e is RegistryRefusedException || e is IcRejectedException
         if (sent) note(info, if (refused) Outcome.REFUSED else Outcome.UNCERTAIN)
+        return sent && !refused
+    }
+
+    private fun onFlowFailure(info: RequestInfo, chip: ChipData, e: Throwable, last: FlowEvent?, added: RememberedDocument?) {
+        val maybeSent = noteFailure(info, e, last)
         // A document remembered for this request that never got registered would only be a dead entry in the list.
-        val registered = sent || last == FlowEvent.Proving
+        val registered = last == FlowEvent.Submitting || last == FlowEvent.Proving
         if (added != null && !registered) {
             documents.delete(added)
             unlocked = unlocked.orEmpty().filterNot { it.id == added.id }
         }
-        showFailure(info, chip, e, maybeSent = sent && !refused)
+        showFailure(info, chip, e, maybeSent)
+    }
+
+    /** The answer without the chip was not made. A document that is not registered goes on to its chip; anything else can be tried again. */
+    private fun onWithoutChipFailure(info: RequestInfo, document: RememberedDocument, kept: DocumentOpening, e: Throwable, last: FlowEvent?) {
+        val maybeSent = noteFailure(info, e, last)
+        if ((e as? FlowException)?.failure == FlowFailure.REGISTERING_NEEDS_CHIP) return showWithoutChip(info, document, kept, mustReadChip = words.of(e).text)
+        val again = { showWithoutChip(info, document, kept) }
+        show(failureScreen(ui, words.of(e), maybeSent, onRetry = again, onHome = ::showHome, onBack = again), back = again)
     }
 
     private fun showFailure(info: RequestInfo, chip: ChipData, e: Throwable, maybeSent: Boolean) {

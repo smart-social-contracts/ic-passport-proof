@@ -338,7 +338,7 @@ them from source, and CI and the release build check that the manifest is what t
 process, so fetching it on demand would save nobody a byte: it would only move 64 MiB from the installation to the first
 proof (about a minute more at 10 Mbit/s, on top of a registration that takes about as long, while a request is waiting),
 and make the first proof of every user depend on a download with no fallback. Without the circuits the release APK is
-103.9 MiB (a debug build 105.7 MiB, where it was 182.2 MiB with them); without the SRS as well it would be 39.9 MiB, at
+103.9 MiB (a debug build 105.9 MiB, where it was 182.2 MiB with them); without the SRS as well it would be 39.9 MiB, at
 that price. What shipping it costs: every update of the app carries the same 64 MiB again. The table of what the APK is
 made of is in docs/RELEASING.md.
 
@@ -515,7 +515,8 @@ up, sealed with AES-256-GCM keys that live in the Android Keystore (`store/Keyst
   has "Show name" on for that document; turning it off deletes the stored name. What is stored per document is the
   leaf salt and the private nullifier (what links the phone to the registration), a SHA-256 over that salt, DG1 and DG15
   by which the chip is recognised, and those few facts; **not DG1**, so the name, the full number and the date of
-  birth are not on the phone unless the name was asked for. Because DG1 is not kept, a name switched on later appears
+  birth are not on the phone unless the name was asked for (or the user turned on "Answer without the chip" for that
+  document, below: the one case in which DG1 is kept). Because DG1 is not kept, a name switched on later appears
   the next time the document is read. There is one file per document; "Delete" removes one, "Delete all" removes the
   files and the key. "Delete all" is offered whenever anything is kept, also when nothing can be shown: a record whose
   key is dead can still be deleted.
@@ -560,6 +561,41 @@ up, sealed with AES-256-GCM keys that live in the Android Keystore (`store/Keyst
     else (the screen that asks which document a request is about shows the figure). It is never sent, never part of a proof or a request, and not in "Copy technical details", which never reads
     DG2; the app writes no log, no cache and no clipboard text of it, the files are not backed up, and the window is
     `FLAG_SECURE`. `DocumentPhotoTest`, `PhotoTest` and the policy tests check the parts of this that a test can see.
+- **Answering without the chip** (the maintainer's decision of 29-30 Nov 2026). **Off unless the user turns it on, per
+  document**: each remembered document has a switch "Answer without the chip" (also, off, in the forms "Remember this
+  document" and "Add a passport"), with the sentence "Answer requests that don't need the chip without holding the
+  passport to the phone", what it keeps, and that anyone who can unlock the phone can then answer such requests with it.
+  - *What is kept.* What the request proof is made from, and nothing more: **DG1** (the machine readable zone as the
+    chip holds it: name, number, nationality, date of birth, expiry; 93 bytes for a passport) and **DG15** (the chip's
+    public key) if the document has one, which the proof takes as its hash. With the salt and the private nullifier the
+    record already has, that is the opening of the document's leaf (`RememberedDocument.keptOpening`). It is in the same
+    sealed record as everything else (version 4 of the record: the switch and the two files at its end; an older record
+    opens with the switch off), behind the screen lock, shown nowhere, never sent, not in "Copy technical details", and
+    it enters a proof only as a private input, as when it is read from the chip. **Not kept: the SOD**, so nothing that
+    could register the document is on the phone, and not the chip's answer to a challenge, which cannot be kept.
+  - *Turning it off* deletes the two files at once (`Documents.answerWithoutChip`: the record is written again without
+    them); "Delete" and "Delete all" remove them with the record. Turned on for a document that is remembered already,
+    it keeps nothing yet: DG1 is not on the phone, so the files are kept from the next read of that chip
+    (`Documents.seen`), and the card says so.
+  - *When it is used.* In a request the user chooses the document from My documents (the screen lock was confirmed for
+    that). If the request **does not require fresh chip authentication** (mask bit 8 is not set) and the document has its
+    files, the app does not go to the chip: a screen titled "The chip will not be read" names the document and the
+    requester's label, says what the proof will therefore say about the chip, and offers "Answer without the chip" or
+    "Read the chip instead". Nothing is proved before the user taps. For a request that does require the chip the
+    document is read as always; the core refuses to answer such a request from stored data whatever the screens do
+    (`ProofFlow.runWithoutChip`, `FlowFailure.CHIP_NEEDED`), before it asks the registry anything.
+  - *What the result says.* The proof is `request_noaa`, the same proof as from a chip that was read but not asked to
+    sign, built from the same inputs (`WitnessVectorsTest` compares them for every synthetic profile, and with the
+    reference where the reference made that proof). The registry therefore records `aa_skipped` for a document with a
+    chip key and `none_unsupported` for one without, exactly as the protocol defines them (section 4), and the done
+    screen says which, in the same words as always. A requester cannot tell such an answer from one made with the chip
+    but without its signature: one that needs the chip itself asks for it.
+  - *Only a registered document.* A registration is made from the SOD, which is not kept. A document whose leaf is not
+    in the registry's tree (it was added without a request, or this registry is another one) cannot answer without its
+    chip: the app says so ("...registering needs the chip. Hold the passport to the phone this once.") and offers to
+    read it (`FlowFailure.REGISTERING_NEEDS_CHIP`).
+  - *What it costs.* Whoever can unlock the phone and open My documents can answer requests that do not need the chip
+    as that document, without holding the passport. That is the user's choice per document, and the switch says it.
 - **Add a passport** (the maintainer's decision of 29 Nov 2026) puts a passport in the list without a request: from My
   documents, and from the home screen while the list is empty. It is the same path as in a request (the details typed
   or read by the camera, the chip read with the same guidance, the same checks of what was read), then a nickname and
@@ -585,7 +621,8 @@ up, sealed with AES-256-GCM keys that live in the Android Keystore (`store/Keyst
   the app goes to the details screen with a plain message, and the typed details replace the stored key if the chip
   that opens is the remembered one. A document without a key (the switch is off, or it was remembered before keys
   existed) asks for its details as before, with its expiry date filled in, and says so if another document is then
-  read. The chip is always read; the document number and the date of birth are never stored. The document that was
+  read. The chip is always read, and the document number and the date of birth are never stored, unless the user
+  turned on "Answer without the chip" for the chosen document (above). The document that was
   read is matched to the list by its chip, whichever was chosen. A document remembered for a
   request that then fails to register is forgotten again.
 - A document remembered by version 0.1.0-rc.1 (one opening, with DG1 in it, under a key that asked for nothing) moves
@@ -608,7 +645,9 @@ up, sealed with AES-256-GCM keys that live in the Android Keystore (`store/Keyst
 **Not run on a phone**: BAC and PACE on a real chip (BAC is run against a scripted chip that checks the keys and the MAC;
 PACE from kept bytes is tested only by the spec being equal to the one JMRTD builds from the fields), the Keystore keys (the 30 seconds, StrongBox, the locked phone), the confirm screen and the
 two sealed files of `FirstVersionOpening` are as the platform documents them and are untested. Unit tested with the
-storage replaced (`DocumentsTest`, `HistoryTest`): the records, the list's rules, and what happens to the first
+storage replaced (`DocumentsTest`, `HistoryTest`, `ProofFlowTest`): the records, the list's rules, answering without the
+chip (the files come back from the record, turning the switch off deletes them, a request that needs the chip is
+refused before the registry is asked, an unregistered document is sent to its chip), and what happens to the first
 version's document (moved when the list is unlocked, kept if the list cannot be written, deleted when it cannot be
 opened or the phone has no screen lock). A passport added without a request is tested through the same parts
 (`ProofFlowTest`): the record is kept and the registry is neither asked nor told anything, the first request answered

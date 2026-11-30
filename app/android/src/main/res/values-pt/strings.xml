@@ -215,6 +215,8 @@
     <string name="flow_no_chip_key">O solicitante precisa que o chip mostre que está mesmo presente, e este passaporte não consegue: ele não tem chave do chip.</string>
     <string name="flow_chip_not_asked">Não foi pedido ao chip que mostrasse que está mesmo presente. Leia o passaporte de novo.</string>
     <string name="flow_chip_no_answer">O solicitante precisa que o chip mostre que está mesmo presente, mas o chip não respondeu à verificação. Leia o passaporte de novo.</string>
+    <string name="flow_chip_needed">Este pedido precisa do chip para mostrar que ele está mesmo presente, por isso não pode ser respondido sem ler o passaporte.</string>
+    <string name="flow_registering_needs_chip">Este passaporte ainda não está registrado neste registro, e para registrar é preciso o chip. Segure o passaporte contra o telefone desta vez.</string>
     <string name="prover_missing">A biblioteca do gerador de provas não faz parte desta versão, então nenhuma prova pode ser criada.</string>
     <string name="prover_refused">O gerador de provas recusou as entradas deste circuito ou não conseguiu ler os arquivos dele.</string>
     <string name="error_files_not_served">O registro não oferece os arquivos da prova no momento, por isso não foi possível baixá-los. Tente de novo mais tarde.</string>
@@ -298,6 +300,14 @@
     <string name="document_key_on">Guarda um código feito com o número e as datas, cifrado atrás do bloqueio de tela, para que você não precise escaneá-los nem digitá-los de novo. Desativar apaga o código.</string>
     <string name="document_key_later">Ainda não há nada guardado. O código é guardado na próxima vez que você ler este passaporte com dados digitados.</string>
     <string name="document_key_off">Nenhum código é guardado. Você escaneia ou digita os dados a cada vez.</string>
+    <string name="document_without_chip">Responder sem o chip</string>
+    <string name="document_without_chip_note">Responder a pedidos que não precisam do chip sem segurar o passaporte contra o telefone. Para isso, este telefone guarda a página de dados do passaporte (nome, número, data de nascimento), criptografada e protegida pelo seu bloqueio de tela, e quem conseguir desbloquear o telefone pode responder a esses pedidos com ela. Desativar apaga esses dados.</string>
+    <string name="document_without_chip_later">Ainda não há nada guardado. Os dados do passaporte são guardados na próxima vez que você ler este passaporte.</string>
+    <string name="without_chip_title">O chip não será lido</string>
+    <string name="without_chip_lead">“%1$s” pode responder a “%2$s” com o que este telefone guarda dele. Não é preciso segurar o passaporte contra o telefone.</string>
+    <string name="without_chip_key">Seu passaporte tem uma chave do chip, mas esta prova não vai usá-la, então não vai mostrar que o próprio chip esteve presente.</string>
+    <string name="without_chip_start">Responder sem o chip</string>
+    <string name="without_chip_read">Ler o chip mesmo assim</string>
     <string name="document_rename">Renomear</string>
     <string name="document_save">Salvar</string>
     <string name="document_delete">Excluir %s</string>

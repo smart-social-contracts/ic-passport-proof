@@ -72,3 +72,7 @@ documents in them are made up. Written by `tools/sandbox.sh tools/build.sh :andr
 | 63 proof files none no registry | <img src="63-proof-files-none-no-registry-light.png" width="240"> | <img src="63-proof-files-none-no-registry-dark.png" width="240"> |
 | 64 proof files download failed | <img src="64-proof-files-download-failed-light.png" width="240"> | <img src="64-proof-files-download-failed-dark.png" width="240"> |
 | 65 proof files downloading | <img src="65-proof-files-downloading-light.png" width="240"> | <img src="65-proof-files-downloading-dark.png" width="240"> |
+| 66 documents answer without chip | <img src="66-documents-answer-without-chip-light.png" width="240"> | <img src="66-documents-answer-without-chip-dark.png" width="240"> |
+| 67 without chip | <img src="67-without-chip-light.png" width="240"> | <img src="67-without-chip-dark.png" width="240"> |
+| 68 without chip no chip key | <img src="68-without-chip-no-chip-key-light.png" width="240"> | <img src="68-without-chip-no-chip-key-dark.png" width="240"> |
+| 69 without chip not registered | <img src="69-without-chip-not-registered-light.png" width="240"> | <img src="69-without-chip-not-registered-dark.png" width="240"> |
