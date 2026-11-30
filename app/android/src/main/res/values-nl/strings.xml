@@ -234,6 +234,8 @@
     <string name="done_title">Klaar</string>
     <string name="done_back_to">Je kunt nu teruggaan naar “%s”.</string>
     <string name="done_return">Terug naar “%s”</string>
+    <string name="done_return_note">De aanvrager heeft het adres op de knop gekozen. De app kan niet controleren wie erachter zit.</string>
+    <string name="done_return_no_app">Geen app op deze telefoon kan die link openen. Je antwoord is toch ontvangen.</string>
     <string name="done_test_title">Geaccepteerd door een testregister</string>
     <string name="result_sees">De aanvrager kan nu zien</string>
     <string name="result_once">Dat dit paspoort voor hen één keer meetelt</string>

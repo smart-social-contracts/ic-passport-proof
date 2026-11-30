@@ -2,16 +2,16 @@ name: android
 
 # The Android app (app/): build, unit tests, policy checks, and a double build to check reproducibility (R10, R11).
 # Nothing is published and no APK is uploaded: only test reports.
-# The tests read files of the other parts of the repository (the registry's Candid file, the circuits' fixtures, the
+# The tests read files of the other parts of the repository (the registry's Candid file and its rules for a return link, the circuits' fixtures, the
 # reference encodings, the synthetic documents, the scenario that makes the witness vectors), so a change to those runs
 # this workflow too.
 
 on:
   pull_request:
-    paths: ['app/**', '.github/workflows/android.yml', 'canisters/registry/registry.did', 'canisters/registry/files.manifest.json', 'canisters/scripts/files-manifest', 'circuits/fixtures/**', 'circuits/bin/**', 'crypto-py/**', 'tools/synthetic-passport/**', 'circuits/scripts/scenario.py', 'circuits/scripts/noir.py']
+    paths: ['app/**', '.github/workflows/android.yml', 'canisters/registry/registry.did', 'canisters/registry/src/return_url.rs', 'canisters/registry/files.manifest.json', 'canisters/scripts/files-manifest', 'circuits/fixtures/**', 'circuits/bin/**', 'crypto-py/**', 'tools/synthetic-passport/**', 'circuits/scripts/scenario.py', 'circuits/scripts/noir.py']
   push:
     branches: [main]
-    paths: ['app/**', '.github/workflows/android.yml', 'canisters/registry/registry.did', 'canisters/registry/files.manifest.json', 'canisters/scripts/files-manifest', 'circuits/fixtures/**', 'circuits/bin/**', 'crypto-py/**', 'tools/synthetic-passport/**', 'circuits/scripts/scenario.py', 'circuits/scripts/noir.py']
+    paths: ['app/**', '.github/workflows/android.yml', 'canisters/registry/registry.did', 'canisters/registry/src/return_url.rs', 'canisters/registry/files.manifest.json', 'canisters/scripts/files-manifest', 'circuits/fixtures/**', 'circuits/bin/**', 'crypto-py/**', 'tools/synthetic-passport/**', 'circuits/scripts/scenario.py', 'circuits/scripts/noir.py']
   workflow_dispatch:
 
 permissions:

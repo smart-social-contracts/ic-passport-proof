@@ -12,7 +12,7 @@ class RequestException(message: String) : Exception(message)
  *
  * Fields read from the Candid record: `requester` (principal), `scope` (text), `mask` and `min_age` (nat8),
  * `expires_at_ns` (nat64), `nonce` (blob), `scope_id` (blob, big-endian, or nat), `binding` (blob),
- * `aa_challenge` (blob), `status` (variant) and `environment` (text). Other fields are ignored.
+ * `aa_challenge` (blob), `status` (variant), `environment` (text) and `return_url` (opt text). Other fields are ignored.
  */
 class RequestInfo(
     val registry: Principal,
@@ -29,6 +29,11 @@ class RequestInfo(
     val status: String,
     /** "production" or "test"; see [Environment]. */
     val environment: String,
+    /**
+     * Where the requester would like the user sent after an answer, if the request names a link that passes the app's
+     * own check. It is not part of the binding: the requester's claim, and nothing more ([ReturnLink]).
+     */
+    val returnLink: ReturnLink? = null,
 ) {
     val isTestRegistry get() = Environment.isTest(environment)
 
@@ -58,6 +63,8 @@ class RequestInfo(
                 registry, requestId, requester, scope, Query(mask, minAge), expiresAtNs, blob("nonce"), scopeId,
                 blob("binding"), blob("aa_challenge"), statusName(record["status"]),
                 (record["environment"] as? CandidValue.Text)?.value ?: "unknown",
+                // A registry from before the field has none, and a link the app's own rules refuse is as good as none.
+                ((record["return_url"] as? CandidValue.Opt)?.value as? CandidValue.Text)?.value?.let(ReturnLink::of),
             )
             info.checkConsistency()
             return info

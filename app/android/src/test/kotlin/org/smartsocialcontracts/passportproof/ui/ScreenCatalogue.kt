@@ -175,14 +175,14 @@ class ScreenCatalogue(private val context: Context) {
         },
         Shot("done") {
             val sees = listOf(text(R.string.result_once), text(R.string.result_nationality, "UTO"), text(R.string.result_age, 18))
-            doneScreen(ui, label, test = false, sees = sees, chipSays = words.of(ChipAuth.AA_FRESH), identifier = "3fa9c1d27be04a61", inHistory = true, onReturn = null, onHome = {})
+            doneScreen(ui, label, test = false, sees = sees, chipSays = words.of(ChipAuth.AA_FRESH), identifier = "3fa9c1d27be04a61", inHistory = true, returnTo = null, onHome = {})
         },
         Shot("done-test-registry-no-chip-key") {
             val sees = listOf(text(R.string.result_once), text(R.string.result_not_expired))
             doneScreen(ui, "Demo desk", true, sees, words.of(ChipAuth.NONE_UNSUPPORTED), "9b10e4aa07c35d2f", false, null) {}
         },
         Shot("done-with-return-link") {
-            doneScreen(ui, label, false, listOf(text(R.string.result_once)), words.of(ChipAuth.AA_SKIPPED), "3fa9c1d27be04a61", false, onReturn = {}, onHome = {})
+            doneScreen(ui, label, false, listOf(text(R.string.result_once)), words.of(ChipAuth.AA_SKIPPED), "3fa9c1d27be04a61", false, returnTo = ReturnTo("members.riverside-housing.example") {}, onHome = {})
         },
         Shot("history") { historyScreen(ui, words, on = true, entries = history, actions = HistoryActions({}, {}, {}, {})) },
         Shot("history-off") { historyScreen(ui, words, on = false, entries = emptyList(), actions = HistoryActions({}, {}, {}, {})) },

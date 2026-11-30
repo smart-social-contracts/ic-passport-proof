@@ -197,11 +197,16 @@ fun unsupportedScreen(ui: Ui, found: String, details: String, onCopy: () -> Unit
 }
 
 /**
- * The registry accepted the proof. [label] is the requester's own label, quoted as theirs. [onReturn] opens the way
- * back to the requester; it is null today, because a request carries no return link yet (protocol section 9): when
- * the registry's API gives one, the activity passes the action and the button appears.
+ * The way back to the requester after an answer: the [host] of the request's return link, as it stands in the link, and
+ * what opens the link. Nothing vouches for the link, so the button shows the host and not only the requester's label.
  */
-fun doneScreen(ui: Ui, label: String, test: Boolean, sees: List<String>, chipSays: String, identifier: String, inHistory: Boolean, onReturn: (() -> Unit)?, onHome: () -> Unit): View {
+class ReturnTo(val host: String, val open: () -> Unit)
+
+/**
+ * The registry accepted the proof. [label] is the requester's own label, quoted as theirs. [returnTo] is set when the
+ * request carries a return link that passed the app's check: the button then names the label and, under it, the host.
+ */
+fun doneScreen(ui: Ui, label: String, test: Boolean, sees: List<String>, chipSays: String, identifier: String, inHistory: Boolean, returnTo: ReturnTo?, onHome: () -> Unit): View {
     val content = listOfNotNull(
         if (test) ui.banner(ui.text(R.string.test_registry)) else null,
         ui.sign(R.drawable.ic_done),
@@ -215,8 +220,9 @@ fun doneScreen(ui: Ui, label: String, test: Boolean, sees: List<String>, chipSay
         if (inHistory) ui.note(ui.text(R.string.result_in_history)) else null,
     )
     val buttons = listOfNotNull(
-        onReturn?.let { ui.primaryButton(ui.text(R.string.done_return, label), it) },
-        if (onReturn == null) ui.primaryButton(ui.text(R.string.home), onHome) else ui.textButton(ui.text(R.string.home), onHome),
+        returnTo?.let { ui.note(ui.text(R.string.done_return_note)) },
+        returnTo?.let { ui.primaryButton(ui.text(R.string.done_return, label) + "\n" + it.host, it.open) },
+        if (returnTo == null) ui.primaryButton(ui.text(R.string.home), onHome) else ui.textButton(ui.text(R.string.home), onHome),
     )
     return ui.screen(ui.text(R.string.done_title), onBack = null, content = content, actions = buttons)
 }

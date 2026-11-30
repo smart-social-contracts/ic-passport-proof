@@ -1,5 +1,6 @@
 package org.smartsocialcontracts.passportproof.ui
 
+import android.content.Intent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
@@ -20,6 +21,8 @@ import org.junit.Test
 import org.smartsocialcontracts.passportproof.R
 import org.smartsocialcontracts.passportproof.core.documents.RememberedDocument
 import org.smartsocialcontracts.passportproof.core.protocol.RegistryRefusedException
+import org.smartsocialcontracts.passportproof.core.protocol.ReturnLink
+import org.smartsocialcontracts.passportproof.returnIntent
 
 /**
  * Draws every screen of the app on the JVM, in light and dark, with text twice as large and in German, and checks each
@@ -207,6 +210,37 @@ class ScreensTest {
         assertEquals("This passport has already answered this service for this purpose. Each passport counts once.", answered.text)
         assertEquals("the registry's text stays as the technical detail", registrysText, answered.detail)
         assertEquals("The registry refused.", words.of(RegistryRefusedException("request already answered")).text)
+    }
+
+    /** The way back names the host of the link exactly as the registry stored it, never decoded, and opens only on a tap. */
+    @Test
+    fun theWayBackShowsTheLinksHostAsStoredAndOpensOnlyOnATap() {
+        val ui = Ui(paparazzi.context)
+        var opened = 0
+        fun done(returnTo: ReturnTo?) = doneScreen(ui, "Riverside", false, emptyList(), "", "00", false, returnTo, onHome = {})
+        val goBack = ui.text(R.string.done_return, "Riverside")
+        val host = "xn--bcher-kva.example"
+        val button = buttons(done(ReturnTo(host) { opened++ })).single { goBack in it.text }
+        assertEquals("$goBack\n$host", button.text.toString())
+        assertEquals("showing the screen opens nothing", 0, opened)
+        button.performClick()
+        assertEquals(1, opened)
+        assertTrue("a request without a link has no such button", buttons(done(null)).none { goBack in it.text })
+    }
+
+    /** What is handed to the phone to open the link is the link, and nothing of this app. */
+    @Test
+    fun theReturnIntentCarriesTheLinkAndNothingElse() {
+        val url = "https://service.example/done?r=7"
+        val intent = returnIntent(ReturnLink.of(url)!!)
+        assertEquals(Intent.ACTION_VIEW, intent.action)
+        assertEquals(url, intent.dataString)
+        assertEquals(setOf(Intent.CATEGORY_BROWSABLE), intent.categories)
+        assertNull(intent.extras)
+        assertNull(intent.clipData)
+        assertNull(intent.component)
+        assertNull(intent.`package`)
+        assertEquals(0, intent.flags)
     }
 
     private fun buttons(view: View): List<Button> = when (view) {

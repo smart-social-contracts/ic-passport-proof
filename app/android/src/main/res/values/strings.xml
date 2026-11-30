@@ -242,6 +242,8 @@
     <string name="done_title">Done</string>
     <string name="done_back_to">You can go back to “%s” now.</string>
     <string name="done_return">Go back to “%s”</string>
+    <string name="done_return_note">The requester chose the address on the button. The app cannot check who is behind it.</string>
+    <string name="done_return_no_app">No app on this phone can open that link. Your answer was received all the same.</string>
     <string name="done_test_title">Accepted by a test registry</string>
     <string name="result_sees">The requester can now see</string>
     <string name="result_once">That this passport counts once for them</string>

@@ -234,6 +234,8 @@
     <string name="done_title">Listo</string>
     <string name="done_back_to">Ya puedes volver a «%s».</string>
     <string name="done_return">Volver a «%s»</string>
+    <string name="done_return_note">El solicitante eligió la dirección del botón. La app no puede comprobar quién está detrás.</string>
+    <string name="done_return_no_app">Ninguna app de este teléfono puede abrir ese enlace. Tu respuesta se recibió de todos modos.</string>
     <string name="done_test_title">Aceptado por un registro de ensayo</string>
     <string name="result_sees">El solicitante ahora puede ver</string>
     <string name="result_once">Que este pasaporte cuenta una vez para él</string>

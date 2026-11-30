@@ -178,9 +178,18 @@ real passport test.
   the document's own keys, signatures and certificate serial number in decimal or hex. One of its tests plants each of
   these in the text and expects the check to object, so that the check cannot go blind unnoticed.
 - After a proof the app says "Done. You can go back to <the requester's label> now", what the requester can now see,
-  and what level of chip proof the passport gave (`aa_fresh`, `aa_skipped`, `none_unsupported`) in plain words. A
-  request carries no return link yet (it needs a change of the registry's API): `doneScreen` takes the action for a "go
-  back" button and gets none today.
+  and what level of chip proof the passport gave (`aa_fresh`, `aa_skipped`, `none_unsupported`) in plain words.
+- **The return link.** A request may name one (`return_url` of `request_info`, protocol section 8, "The return link"). It
+  is the requester's claim: it is not in the binding and nothing vouches for it. `ReturnLink.of` checks it again with the
+  registry's rules (`https://` in lower case, at most 512 bytes of printable ASCII, a DNS host name that is not an IP
+  address, no user name, no backslash, no fragment), and a link that fails any of them is treated as no link.
+  `ReturnLinkTest` reads the registry's own examples out of `canisters/registry/src/return_url.rs`, so the two sets of
+  rules cannot drift apart unnoticed. The done screen is reached only with the registry's `Verified` answer; with a
+  link it has a button "Go back to <label>" that shows, under the label, the link's host exactly as it is stored (ASCII;
+  punycode is not decoded), and a line that says the requester chose the address and the app cannot check who is behind
+  it. Nothing is opened until the user taps. The tap hands the link to the phone with `ACTION_VIEW` (category
+  `BROWSABLE`) and nothing else: no extras, no flags, no named app (`returnIntent`). The link is not kept: the history
+  does not note it.
 - A proof the registry refuses because this passport already answered this requester and scope (its text ends "...
   (nullifier used)", `RegistryRefusedException.alreadyAnswered`) is said in plain words, in the six languages: "This
   passport has already answered this service for this purpose. Each passport counts once." The registry's own text

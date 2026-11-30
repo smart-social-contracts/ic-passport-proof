@@ -2,6 +2,7 @@ package org.smartsocialcontracts.passportproof
 
 import android.Manifest
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
@@ -53,6 +54,7 @@ import org.smartsocialcontracts.passportproof.core.protocol.RegistryClient
 import org.smartsocialcontracts.passportproof.core.protocol.RegistryRefusedException
 import org.smartsocialcontracts.passportproof.core.protocol.RequestInfo
 import org.smartsocialcontracts.passportproof.core.protocol.RequestRef
+import org.smartsocialcontracts.passportproof.core.protocol.ReturnLink
 import org.smartsocialcontracts.passportproof.core.protocol.Verified
 import org.smartsocialcontracts.passportproof.core.qr.QrCode
 import org.smartsocialcontracts.passportproof.nfc.NfcScan
@@ -76,6 +78,7 @@ import org.smartsocialcontracts.passportproof.ui.PhotoRead
 import org.smartsocialcontracts.passportproof.ui.ProveActions
 import org.smartsocialcontracts.passportproof.ui.ProvingScreen
 import org.smartsocialcontracts.passportproof.ui.Remember
+import org.smartsocialcontracts.passportproof.ui.ReturnTo
 import org.smartsocialcontracts.passportproof.ui.ScanActions
 import org.smartsocialcontracts.passportproof.ui.ScanState
 import org.smartsocialcontracts.passportproof.ui.Ui
@@ -843,11 +846,19 @@ class MainActivity : Activity() {
             getString(if (verified.expiryChecked) R.string.result_not_expired else R.string.result_expiry_unchecked).takeIf { info.query.notExpired },
         )
         val identifier = verified.nullifier.take(8).joinToString("") { "%02x".format(it) }
-        // A request carries no return link yet (it comes with a change of the registry's API). When it does, this is
-        // where it becomes the action of the screen's "go back" button; until then the screen only names the requester.
-        val onReturn: (() -> Unit)? = null
-        val view = doneScreen(ui, info.scope, verified.isTestResult, sees, words.of(verified.chipAuth), identifier, settings.historyOn, onReturn, onHome = ::showHome)
+        // The return link is offered here and nowhere else: this screen is reached only with the registry's verified answer.
+        val returnTo = info.returnLink?.let { link -> ReturnTo(link.host) { openReturnLink(link) } }
+        val view = doneScreen(ui, info.scope, verified.isTestResult, sees, words.of(verified.chipAuth), identifier, settings.historyOn, returnTo, onHome = ::showHome)
         show(view, back = ::showHome)
+    }
+
+    /** The user tapped the way back to the requester: hand the link to whatever app opens links on this phone. */
+    private fun openReturnLink(link: ReturnLink) {
+        try {
+            startActivity(returnIntent(link))
+        } catch (e: ActivityNotFoundException) {
+            showHome(remark = getString(R.string.done_return_no_app))
+        }
     }
 
     @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")

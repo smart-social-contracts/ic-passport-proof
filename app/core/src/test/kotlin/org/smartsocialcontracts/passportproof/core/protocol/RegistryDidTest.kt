@@ -119,11 +119,14 @@ class RegistryDidTest {
     @Test
     fun theRequestRecordHasEveryFieldTheAppReads() {
         val fields = did.record("RequestInfo").fields.map { it.first }
-        for (name in listOf("requester", "scope", "mask", "min_age", "expires_at_ns", "nonce", "scope_id", "binding", "aa_challenge", "status", "environment")) {
+        for (name in listOf("requester", "scope", "mask", "min_age", "expires_at_ns", "nonce", "scope_id", "binding", "aa_challenge", "status", "environment", "return_url")) {
             assertTrue("RequestInfo.$name", name in fields)
         }
         val info = RegistryClient(Scripted { n, _ -> reply(n, TestRequests.fields()) }, canister).requestInfo(7)!!
         assertEquals("production", info.environment)
+        assertNull("the sample text is no link", info.returnLink)
+        val link = TestRequests.fields() + ("return_url" to CandidValue.Opt(CandidValue.Text("https://service.example/done")))
+        assertEquals("service.example", RegistryClient(Scripted { n, _ -> reply(n, link) }, canister).requestInfo(7)!!.returnLink?.host)
         assertNull(RegistryClient(Scripted { n, _ -> reply(n, value = CandidValue.Opt(null)) }, canister).requestInfo(7))
     }
 

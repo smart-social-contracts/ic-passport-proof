@@ -234,6 +234,8 @@
     <string name="done_title">Fatto</string>
     <string name="done_back_to">Ora puoi tornare a «%s».</string>
     <string name="done_return">Torna a «%s»</string>
+    <string name="done_return_note">Il richiedente ha scelto l\'indirizzo sul pulsante. L\'app non può verificare chi c\'è dietro.</string>
+    <string name="done_return_no_app">Nessuna app su questo telefono può aprire quel link. La tua risposta è stata comunque ricevuta.</string>
     <string name="done_test_title">Accettata da un registro di test</string>
     <string name="result_sees">Ora il richiedente può vedere</string>
     <string name="result_once">Che questo passaporto conta una volta per lui</string>

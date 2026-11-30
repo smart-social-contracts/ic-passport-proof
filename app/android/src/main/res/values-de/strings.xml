@@ -234,6 +234,8 @@
     <string name="done_title">Fertig</string>
     <string name="done_back_to">Sie können jetzt zu „%s“ zurückgehen.</string>
     <string name="done_return">Zurück zu „%s“</string>
+    <string name="done_return_note">Die Adresse auf der Schaltfläche hat die anfragende Stelle gewählt. Die App kann nicht prüfen, wer dahintersteht.</string>
+    <string name="done_return_no_app">Keine App auf diesem Smartphone kann diesen Link öffnen. Ihre Antwort ist trotzdem angekommen.</string>
     <string name="done_test_title">Von einem Testregister angenommen</string>
     <string name="result_sees">Die anfragende Stelle sieht jetzt</string>
     <string name="result_once">Dass dieser Reisepass für sie einmal zählt</string>
