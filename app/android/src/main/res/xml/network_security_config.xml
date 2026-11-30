@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- R2: the app talks to IC boundary nodes only. HTTPS only, system trust anchors only. -->
+<!-- R2: the app talks to IC boundary nodes only, and only to the hosts of their API: no host below them. HTTPS only, system trust anchors only. -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="false">
         <trust-anchors>
@@ -7,8 +7,8 @@
         </trust-anchors>
     </base-config>
     <domain-config cleartextTrafficPermitted="false">
-        <domain includeSubdomains="true">icp-api.io</domain>
-        <domain includeSubdomains="true">icp0.io</domain>
-        <domain includeSubdomains="true">ic0.app</domain>
+        <domain includeSubdomains="false">icp-api.io</domain>
+        <domain includeSubdomains="false">icp0.io</domain>
+        <domain includeSubdomains="false">ic0.app</domain>
     </domain-config>
 </network-security-config>

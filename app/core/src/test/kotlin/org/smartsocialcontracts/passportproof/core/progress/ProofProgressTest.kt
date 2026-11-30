@@ -8,6 +8,28 @@ import org.smartsocialcontracts.passportproof.core.flow.CircuitSelection
 import org.smartsocialcontracts.passportproof.core.flow.FlowEvent
 
 class ProofProgressTest {
+    @Test
+    fun fetchingCircuitFilesIsAStepOfItsOwnThatSaysHowFarItIs() {
+        val progress = progress()
+        progress.on(FlowEvent.Plan(registration, "request_noaa"))
+        assertTrue("no step for a download until one starts", progress.steps().none { it.step == ProofStep.DOWNLOAD })
+
+        now = 1_500
+        progress.on(FlowEvent.Downloading(1_048_576, 5_000_000))
+        assertEquals(ProofStep.entries, progress.steps().map { it.step })
+        assertEquals(StepState(ProofStep.PREPARE, StepStatus.DONE, 1_500, null), progress.steps()[0])
+        now = 4_000
+        progress.on(FlowEvent.Downloading(2_097_152, 5_000_000))
+        assertEquals(StepState(ProofStep.DOWNLOAD, StepStatus.RUNNING, 2_500, null, Download(2_097_152, 5_000_000)), progress.steps()[1])
+
+        now = 9_000
+        progress.on(FlowEvent.Downloading(5_000_000, 5_000_000))
+        progress.on(FlowEvent.Registering(1, 3))
+        assertEquals(StepState(ProofStep.DOWNLOAD, StepStatus.DONE, 7_500, null, Download(5_000_000, 5_000_000)), progress.steps()[1])
+        assertEquals(ProofStep.PROVE_CERTIFICATE, progress.current)
+        assertNull("the other steps carry no download", progress.steps()[2].download)
+    }
+
     private var now = 0L
     private val registration = listOf("reg_dsc_rsa4096_sha256", "reg_sod_rsa2048_sha256", "reg_dg_sha256")
 
@@ -46,7 +68,7 @@ class ProofProgressTest {
     fun aNewDocumentListsItsRegistrationAndEachProofCorrectsTheNextEstimates() {
         val progress = progress()
         progress.on(FlowEvent.Plan(registration, "request_aa_rsa"))
-        assertEquals(ProofStep.entries, progress.steps().map { it.step })
+        assertEquals("nothing is fetched, so there is no step for it", ProofStep.entries - ProofStep.DOWNLOAD, progress.steps().map { it.step })
         assertEquals(13_618L, progress.steps().single { it.step == ProofStep.PROVE_DATA }.estimateMillis)
 
         now = 1_000

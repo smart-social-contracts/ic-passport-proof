@@ -66,3 +66,9 @@ documents in them are made up. Written by `tools/sandbox.sh tools/build.sh :andr
 | 57 passport details photo document | <img src="57-passport-details-photo-document-light.png" width="240"> | <img src="57-passport-details-photo-document-dark.png" width="240"> |
 | 58 chip reading photo | <img src="58-chip-reading-photo-light.png" width="240"> | <img src="58-chip-reading-photo-dark.png" width="240"> |
 | 59 licences | <img src="59-licences-light.png" width="240"> | <img src="59-licences-dark.png" width="240"> |
+| 60 proving downloading files | <img src="60-proving-downloading-files-light.png" width="240"> | <img src="60-proving-downloading-files-dark.png" width="240"> |
+| 61 failure files not served | <img src="61-failure-files-not-served-light.png" width="240"> | <img src="61-failure-files-not-served-dark.png" width="240"> |
+| 62 proof files | <img src="62-proof-files-light.png" width="240"> | <img src="62-proof-files-dark.png" width="240"> |
+| 63 proof files none no registry | <img src="63-proof-files-none-no-registry-light.png" width="240"> | <img src="63-proof-files-none-no-registry-dark.png" width="240"> |
+| 64 proof files download failed | <img src="64-proof-files-download-failed-light.png" width="240"> | <img src="64-proof-files-download-failed-dark.png" width="240"> |
+| 65 proof files downloading | <img src="65-proof-files-downloading-light.png" width="240"> | <img src="65-proof-files-downloading-dark.png" width="240"> |

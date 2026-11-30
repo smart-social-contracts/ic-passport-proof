@@ -21,6 +21,7 @@ import android.view.WindowManager
 import org.smartsocialcontracts.passportproof.camera.BackCamera
 import org.smartsocialcontracts.passportproof.camera.CameraFailure
 import org.smartsocialcontracts.passportproof.camera.Frame
+import org.smartsocialcontracts.passportproof.core.KnownRegistries
 import org.smartsocialcontracts.passportproof.core.RegistryPolicy
 import org.smartsocialcontracts.passportproof.core.chip.ChipAccessKey
 import org.smartsocialcontracts.passportproof.core.chip.ChipChecks
@@ -31,6 +32,11 @@ import org.smartsocialcontracts.passportproof.core.chip.ChipFailure
 import org.smartsocialcontracts.passportproof.core.chip.PhotoOutcome
 import org.smartsocialcontracts.passportproof.core.documents.Documents
 import org.smartsocialcontracts.passportproof.core.documents.RememberedDocument
+import org.smartsocialcontracts.passportproof.core.files.Blur
+import org.smartsocialcontracts.passportproof.core.files.CircuitPins
+import org.smartsocialcontracts.passportproof.core.files.DownloadedCircuits
+import org.smartsocialcontracts.passportproof.core.files.FileDownloader
+import org.smartsocialcontracts.passportproof.core.files.FileStore
 import org.smartsocialcontracts.passportproof.core.flow.DocumentOpening
 import org.smartsocialcontracts.passportproof.core.flow.FlowEvent
 import org.smartsocialcontracts.passportproof.core.flow.NoirWitnessBuilder
@@ -43,6 +49,7 @@ import org.smartsocialcontracts.passportproof.core.ic.CertificateVerifier
 import org.smartsocialcontracts.passportproof.core.ic.IcAgent
 import org.smartsocialcontracts.passportproof.core.ic.IcHttpTransport
 import org.smartsocialcontracts.passportproof.core.ic.IcRejectedException
+import org.smartsocialcontracts.passportproof.core.ic.Principal
 import org.smartsocialcontracts.passportproof.core.photo.FacePhotos
 import org.smartsocialcontracts.passportproof.core.mrz.FrameCrop
 import org.smartsocialcontracts.passportproof.core.mrz.MrzException
@@ -50,6 +57,7 @@ import org.smartsocialcontracts.passportproof.core.mrz.MrzKey
 import org.smartsocialcontracts.passportproof.core.mrz.MrzScanner
 import org.smartsocialcontracts.passportproof.core.progress.ProofProgress
 import org.smartsocialcontracts.passportproof.core.protocol.Consent
+import org.smartsocialcontracts.passportproof.core.protocol.RegistryApi
 import org.smartsocialcontracts.passportproof.core.protocol.RegistryClient
 import org.smartsocialcontracts.passportproof.core.protocol.RegistryRefusedException
 import org.smartsocialcontracts.passportproof.core.protocol.RequestInfo
@@ -69,6 +77,8 @@ import org.smartsocialcontracts.passportproof.store.Settings
 import org.smartsocialcontracts.passportproof.ui.CameraScreen
 import org.smartsocialcontracts.passportproof.ui.DocumentActions
 import org.smartsocialcontracts.passportproof.ui.Failure
+import org.smartsocialcontracts.passportproof.ui.FilesActions
+import org.smartsocialcontracts.passportproof.ui.FilesState
 import org.smartsocialcontracts.passportproof.ui.FrameGuideView
 import org.smartsocialcontracts.passportproof.ui.HistoryActions
 import org.smartsocialcontracts.passportproof.ui.HomeActions
@@ -90,8 +100,10 @@ import org.smartsocialcontracts.passportproof.ui.documentPickerScreen
 import org.smartsocialcontracts.passportproof.ui.documentScreen
 import org.smartsocialcontracts.passportproof.ui.documentsScreen
 import org.smartsocialcontracts.passportproof.ui.doneScreen
+import org.smartsocialcontracts.passportproof.ui.downloadScreen
 import org.smartsocialcontracts.passportproof.ui.failureScreen
 import org.smartsocialcontracts.passportproof.ui.fetchingScreen
+import org.smartsocialcontracts.passportproof.ui.filesScreen
 import org.smartsocialcontracts.passportproof.ui.historyScreen
 import org.smartsocialcontracts.passportproof.ui.homeScreen
 import org.smartsocialcontracts.passportproof.ui.licencesScreen
@@ -100,6 +112,8 @@ import org.smartsocialcontracts.passportproof.ui.proveScreen
 import org.smartsocialcontracts.passportproof.ui.renameScreen
 import org.smartsocialcontracts.passportproof.ui.scanScreen
 import org.smartsocialcontracts.passportproof.ui.unsupportedScreen
+import java.io.File
+import java.io.InterruptedIOException
 import java.security.GeneralSecurityException
 import java.util.concurrent.Executors
 
@@ -124,6 +138,15 @@ class MainActivity : Activity() {
     private val documents by lazy { Documents(DocumentFiles(this), FirstVersionOpening(this)) }
     private val facePhotos by lazy { FacePhotos(AndroidPhotoMaker()) }
     private val auth by lazy { DeviceAuth(this) }
+
+    /** The compiled circuits the app has fetched: public files, in a folder of its own that the system does not back up. */
+    private val fileStore by lazy { FileStore(File(noBackupFilesDir, "circuits")) }
+
+    /**
+     * The registry of the request that was opened last. "Download everything" fetches from it; without one, from the
+     * first registry this build lists. (A debug build pointed at a local replica has no list: its registry is the link's.)
+     */
+    private var lastRegistry: Principal? = null
 
     /** The remembered documents while they are open: from the user's confirming the screen lock until the home screen. */
     private var unlocked: List<RememberedDocument>? = null
@@ -168,7 +191,11 @@ class MainActivity : Activity() {
         if (ref != null) fetch(ref) else showHome()
     }
 
-    /** Counts the screens shown: work that finishes later (the photo being decoded) goes on only if the user is still on the screen that asked for it. */
+    /**
+     * Counts the screens shown: work that finishes later (the photo being decoded, a download) goes on only if the user is
+     * still on the screen that asked for it. The worker thread reads it too.
+     */
+    @Volatile
     private var screenNumber = 0
 
     /** What the back button does on the screen being shown; null leaves the app. */
@@ -265,7 +292,54 @@ class MainActivity : Activity() {
         )
         val files = if (file == LICENCES) texts.map { name -> name.removeSuffix(".txt").replace('-', ' ') to { showLicences(name) } } else emptyList()
         val back = { if (file == LICENCES) showHome() else showLicences() }
-        show(licencesScreen(ui, text, files, back), back)
+        val pins = CircuitPins.ALL.values
+        val proofFiles = if (file == LICENCES) getString(R.string.files_count, fileStore.count(pins), pins.size) to { showFiles() } else null
+        show(licencesScreen(ui, text, files, proofFiles, back), back)
+    }
+
+    // The proof files: the compiled circuits, fetched from the registry when a document needs them, or all at once here.
+
+    /** The circuits as this phone has them, fetched from [registry] where they are missing. */
+    private fun circuits(registry: RegistryApi) = DownloadedCircuits(fileStore, FileDownloader(registry::fileChunk), Blur(settings.downloadSeed)::with)
+
+    private fun registry(canister: Principal): RegistryApi =
+        RegistryClient(IcAgent(config.baseUrl, IcHttpTransport(config.allowLocal), CertificateVerifier(config.rootKey)), canister)
+
+    private fun showFiles(problem: Failure? = null) {
+        val pins = CircuitPins.ALL.values
+        val state = FilesState(fileStore.count(pins), pins.size, words.megabytes(fileStore.bytes), words.megabytes(pins.sumOf { it.bytes }))
+        val from = lastRegistry ?: KnownRegistries.canisterIds.firstOrNull()?.let(Principal::fromText)
+        val actions = FilesActions(
+            downloadAll = from?.let { { downloadAll(it) } },
+            delete = {
+                fileStore.clear()
+                showFiles()
+            },
+            back = { showLicences() },
+        )
+        show(filesScreen(ui, state, problem, actions), back = { showLicences() })
+    }
+
+    /**
+     * Fetches every circuit, so that no document needs a download later. It goes on only while its screen is the one
+     * shown: stopping it, or leaving the screen any other way, ends it at the next chunk and keeps what has arrived.
+     */
+    private fun downloadAll(from: Principal) {
+        val screen = downloadScreen(ui, onStop = { showFiles() })
+        show(screen.view, back = { showFiles() }, stayAwake = true)
+        val shown = screenNumber
+        worker.execute {
+            val failure = try {
+                circuits(registry(from)).fetchAll { done, total ->
+                    if (screenNumber != shown) throw InterruptedIOException()
+                    runOnUiThread { if (screenNumber == shown) screen.status.text = getString(R.string.files_downloading, words.megabytes(done), words.megabytes(total)) }
+                }
+                null
+            } catch (e: Exception) {
+                e
+            }
+            runOnUiThread { if (!isDestroyed && screenNumber == shown) showFiles(failure?.let(words::of)) }
+        }
     }
 
     private fun showHistory() {
@@ -379,11 +453,11 @@ class MainActivity : Activity() {
     private fun fetch(ref: RequestRef) {
         // A link can name any canister; the app answers only the registries it was built for, before it asks anything.
         RegistryPolicy().refusal(ref.canister, anyRegistry = config.allowLocal)?.let { return showHome(Failure(words.of(it, ref.canister))) }
+        lastRegistry = ref.canister
         show(fetchingScreen(ui, ::showHome), back = ::showHome)
         worker.execute {
             val result = try {
-                val agent = IcAgent(config.baseUrl, IcHttpTransport(config.allowLocal), CertificateVerifier(config.rootKey))
-                Result.success(RegistryClient(agent, ref.canister).requestInfo(ref.requestId))
+                Result.success(registry(ref.canister).requestInfo(ref.requestId))
             } catch (e: Exception) {
                 Result.failure(e)
             }
@@ -770,8 +844,9 @@ class MainActivity : Activity() {
         tick { screen.show(progress.steps()) }
         worker.execute {
             val result = try {
-                val agent = IcAgent(config.baseUrl, IcHttpTransport(config.allowLocal), CertificateVerifier(config.rootKey))
-                val flow = ProofFlow(RegistryClient(agent, info.registry), NativeProverAdapter(this), AssetCircuitSource(this), NoirWitnessBuilder(), merklePath = ::nativeMerklePath)
+                // The circuits come from the registry of the request, which was checked against this build's list when the link was opened.
+                val registry = registry(info.registry)
+                val flow = ProofFlow(registry, NativeProverAdapter(this), circuits(registry), NoirWitnessBuilder(), merklePath = ::nativeMerklePath)
                 Result.success(
                     flow.run(info, chip, opening) { event ->
                         runOnUiThread {

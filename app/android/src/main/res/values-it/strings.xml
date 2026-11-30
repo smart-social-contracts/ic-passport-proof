@@ -160,7 +160,7 @@
     <string name="prove_chip_no_key">Questo passaporto non ha una chiave del chip, quindi il suo chip non può mostrare di essere davvero presente.</string>
     <string name="prove_chip_not_asked">Al chip non è stato chiesto di mostrare di essere davvero presente.</string>
     <string name="prove_chip_no_answer">Il chip ha una chiave, ma non ha risposto alla verifica.</string>
-    <string name="prove_local">La prova viene creata su questo telefono. La prima volta il passaporto viene anche registrato, e ci vuole più tempo.</string>
+    <string name="prove_local">La prova viene creata su questo telefono. La prima volta vengono scaricati i file necessari e il passaporto viene registrato, e ci vuole più tempo.</string>
     <string name="prove_remember">Ricorda questo documento</string>
     <string name="prove_remember_note">La prossima volta la registrazione viene saltata e il documento compare nei miei documenti. Restano solo su questo telefono, cifrati dietro il blocco schermo: un soprannome, il paese, la data di scadenza e gli ultimi tre caratteri del numero, e un codice che apre il chip, a meno che tu non lo disattivi. Non il tuo nome, a meno che tu non lo attivi.</string>
     <string name="prove_no_lock">Imposta un blocco schermo su questo telefono per ricordare i documenti.</string>
@@ -180,6 +180,8 @@
     <string name="step_register">Registrazione del passaporto</string>
     <string name="step_request">Prova di quanto richiesto</string>
     <string name="step_send">Invio della prova</string>
+    <string name="step_download">Download dei file per la prova</string>
+    <string name="step_bytes">%1$s di %2$s MB</string>
     <string name="step_now">Passo %1$d di %2$d: %3$s.</string>
     <string name="step_now_about">Passo %1$d di %2$d: %3$s. Circa %4$s.</string>
     <string name="step_about">circa %s</string>
@@ -215,7 +217,8 @@
     <string name="flow_chip_no_answer">Il richiedente ha bisogno che il chip mostri di essere davvero presente, ma il chip non ha risposto alla verifica. Leggi di nuovo il passaporto.</string>
     <string name="prover_missing">La libreria del generatore di prove non fa parte di questa versione, quindi non si può creare nessuna prova.</string>
     <string name="prover_refused">Il generatore di prove ha rifiutato i dati di questo circuito, o non è riuscito a leggere i suoi file.</string>
-    <string name="circuit_missing">Il circuito «%s» non fa parte di questa versione.</string>
+    <string name="error_files_not_served">Il registro al momento non offre i file per la prova, quindi non è stato possibile scaricarli. Riprova più tardi.</string>
+    <string name="error_files_wrong">Un file per la prova scaricato non era quello che questa app si aspetta, quindi non è stato usato. Riprova.</string>
 
     <!-- A document the app cannot prove yet -->
     <string name="unsupported_title">Questo documento non è ancora supportato</string>
@@ -301,6 +304,19 @@
 
     <!-- About and licences -->
     <string name="licences_title">Informazioni e licenze</string>
+    <string name="files_title">File per la prova</string>
+    <string name="files_count">%1$d di %2$d</string>
+    <string name="files_lead">Per creare una prova, l\'app ha bisogno di file di programma adatti al modo in cui un passaporto protegge i suoi dati. Sono pubblici e uguali per tutti. L\'app usa un file solo se corrisponde all\'impronta inclusa nell\'app.</string>
+    <string name="files_have">Su questo telefono: %1$d file su %2$d, %3$s MB.</string>
+    <string name="files_tells_title">Cosa rivela un download</string>
+    <string name="files_tells">I file di cui un passaporto ha bisogno vengono scaricati la prima volta che lo usi, insieme ad altri che non gli servono, così che il download dica meno su di lui. Chi osserva il download potrebbe comunque restringere il modo in cui il tuo passaporto protegge i suoi dati e, con questo, i paesi che possono averlo rilasciato. Se prima scarichi tutto, un download non dice nulla sul tuo passaporto.</string>
+    <string name="files_download_all">Scarica tutto ora (%s MB)</string>
+    <string name="files_delete">Elimina i file scaricati</string>
+    <string name="files_downloading">Download in corso: %1$s di %2$s MB</string>
+    <string name="files_starting">Avvio del download…</string>
+    <string name="files_downloading_note">Tieni aperta l\'app. Lo schermo resta acceso. Se il download si interrompe, riprenderà più tardi da dove si era fermato.</string>
+    <string name="files_stop">Interrompi</string>
+    <string name="files_no_registry">In questa versione dell\'app non è configurato nessun registro, quindi non c\'è ancora un posto da cui scaricare i file.</string>
     <!-- The photo (R9) -->
     <string name="document_show_photo">Mostra la foto</string>
     <string name="document_photo_later">La foto viene letta la prossima volta che scegli questo documento per una richiesta, oppure ora con il pulsante qui sotto.</string>

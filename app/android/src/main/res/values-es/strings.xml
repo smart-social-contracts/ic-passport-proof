@@ -160,7 +160,7 @@
     <string name="prove_chip_no_key">Este pasaporte no tiene clave del chip, así que su chip no puede demostrar que de verdad está aquí.</string>
     <string name="prove_chip_not_asked">No se pidió al chip que demostrara que de verdad está aquí.</string>
     <string name="prove_chip_no_answer">El chip tiene una clave, pero no respondió a la comprobación.</string>
-    <string name="prove_local">La prueba se crea en este teléfono. La primera vez también se registra el pasaporte, y eso tarda más.</string>
+    <string name="prove_local">La prueba se crea en este teléfono. La primera vez se descargan los archivos necesarios y se registra el pasaporte, y eso tarda más.</string>
     <string name="prove_remember">Recordar este documento</string>
     <string name="prove_remember_note">La próxima vez no hará falta registrarlo, y el documento aparecerá en Mis documentos. Se guarda solo en este teléfono, cifrado tras tu bloqueo de pantalla: un apodo, el país, la fecha de caducidad y los tres últimos caracteres del número, y un código que abre el chip, salvo que lo desactives. No tu nombre, salvo que lo actives.</string>
     <string name="prove_no_lock">Configura un bloqueo de pantalla en este teléfono para recordar documentos.</string>
@@ -180,6 +180,8 @@
     <string name="step_register">Registrar el pasaporte</string>
     <string name="step_request">Demostrar lo que se pidió</string>
     <string name="step_send">Enviar la prueba</string>
+    <string name="step_download">Descargar los archivos de prueba</string>
+    <string name="step_bytes">%1$s de %2$s MB</string>
     <string name="step_now">Paso %1$d de %2$d: %3$s.</string>
     <string name="step_now_about">Paso %1$d de %2$d: %3$s. Unos %4$s.</string>
     <string name="step_about">unos %s</string>
@@ -215,7 +217,8 @@
     <string name="flow_chip_no_answer">El solicitante necesita que el chip demuestre que de verdad está aquí, pero el chip no respondió a la comprobación. Lee el pasaporte de nuevo.</string>
     <string name="prover_missing">La biblioteca que genera las pruebas no forma parte de esta compilación, así que no se puede crear ninguna prueba.</string>
     <string name="prover_refused">El generador de pruebas rechazó los datos de entrada de este circuito, o no pudo leer sus archivos.</string>
-    <string name="circuit_missing">El circuito «%s» no forma parte de esta compilación.</string>
+    <string name="error_files_not_served">El registro no ofrece ahora los archivos de prueba, así que no se pudieron descargar. Inténtalo más tarde.</string>
+    <string name="error_files_wrong">Un archivo de prueba descargado no era el que esta app espera, así que no se usó. Inténtalo de nuevo.</string>
 
     <!-- A document the app cannot prove yet -->
     <string name="unsupported_title">Este documento aún no es compatible</string>
@@ -301,6 +304,19 @@
 
     <!-- About and licences -->
     <string name="licences_title">Acerca de y licencias</string>
+    <string name="files_title">Archivos de prueba</string>
+    <string name="files_count">%1$d de %2$d</string>
+    <string name="files_lead">Para crear una prueba, la app necesita archivos de programa que se ajusten a cómo un pasaporte protege sus datos. Son públicos e iguales para todos. La app solo usa un archivo si coincide con la huella incluida en la app.</string>
+    <string name="files_have">En este teléfono: %1$d de %2$d archivos, %3$s MB.</string>
+    <string name="files_tells_title">Lo que revela una descarga</string>
+    <string name="files_tells">Los archivos que necesita un pasaporte se descargan la primera vez que se usa, junto con otros que no necesita, para que la descarga diga menos sobre él. Quien observe la descarga podría aun así acotar cómo protege sus datos tu pasaporte y, con ello, qué países pueden haberlo expedido. Si antes lo descargas todo, una descarga no dice nada sobre tu pasaporte.</string>
+    <string name="files_download_all">Descargar todo ahora (%s MB)</string>
+    <string name="files_delete">Eliminar los archivos descargados</string>
+    <string name="files_downloading">Descargando: %1$s de %2$s MB</string>
+    <string name="files_starting">Iniciando la descarga…</string>
+    <string name="files_downloading_note">Mantén la app abierta. La pantalla sigue encendida. Si la descarga se interrumpe, continuará más tarde donde se quedó.</string>
+    <string name="files_stop">Detener</string>
+    <string name="files_no_registry">Esta versión de la app no tiene ningún registro configurado, así que todavía no hay de dónde descargar los archivos.</string>
     <!-- The photo (R9) -->
     <string name="document_show_photo">Mostrar la foto</string>
     <string name="document_photo_later">La foto se lee la próxima vez que elijas este documento para una solicitud, o ahora con el botón de abajo.</string>

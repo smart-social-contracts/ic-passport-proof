@@ -47,6 +47,9 @@ sealed class FlowEvent {
      * the steps and say how long each may take.
      */
     data class Plan(val registration: List<String>, val request: String) : FlowEvent()
+
+    /** Circuit files are being fetched: so many bytes of so many. Sent only if a circuit of the plan is not on the phone yet. */
+    data class Downloading(val doneBytes: Long, val totalBytes: Long) : FlowEvent()
     data class Registering(val step: Int, val of: Int) : FlowEvent()
     object SendingRegistration : FlowEvent()
     object Proving : FlowEvent()
@@ -85,7 +88,9 @@ class ProofFlow(
         var tree = Tree.download(registry, pageSize)
         var index = tree.indexOf(opening.leaf)
         val registration = if (index < 0) witness.registration(chip, opening, trustAnchors()) else emptyList()
-        onEvent(FlowEvent.Plan(registration.map { it.circuitId }, witness.requestCircuit(chip, request)))
+        val plan = FlowEvent.Plan(registration.map { it.circuitId }, witness.requestCircuit(chip, request))
+        onEvent(plan)
+        circuits.prepare(plan.registration + plan.request) { done, total -> onEvent(FlowEvent.Downloading(done, total)) }
         if (registration.isNotEmpty()) {
             register(request, registration, opening, onEvent)
             // Registering takes a while and changes the tree: read it again before proving the request.

@@ -9,6 +9,8 @@ import org.smartsocialcontracts.passportproof.core.chip.ChipEvent
 import org.smartsocialcontracts.passportproof.core.chip.ChipFailure
 import org.smartsocialcontracts.passportproof.core.chip.ChipProblem
 import org.smartsocialcontracts.passportproof.core.chip.ReadStep
+import org.smartsocialcontracts.passportproof.core.files.FileException
+import org.smartsocialcontracts.passportproof.core.files.FileFailure
 import org.smartsocialcontracts.passportproof.core.flow.FlowException
 import org.smartsocialcontracts.passportproof.core.flow.FlowFailure
 import org.smartsocialcontracts.passportproof.core.flow.SodException
@@ -155,6 +157,7 @@ class Words(private val context: Context) {
     fun of(step: ProofStep): String = text(
         when (step) {
             ProofStep.PREPARE -> R.string.step_prepare
+            ProofStep.DOWNLOAD -> R.string.step_download
             ProofStep.PROVE_CERTIFICATE -> R.string.step_certificate
             ProofStep.PROVE_SIGNATURE -> R.string.step_signature
             ProofStep.PROVE_DATA -> R.string.step_data
@@ -204,6 +207,15 @@ class Words(private val context: Context) {
                 },
             ),
         )
+        is FileException -> Failure(
+            text(
+                when (e.failure) {
+                    FileFailure.NOT_SERVED -> R.string.error_files_not_served
+                    FileFailure.NOT_THE_FILE -> R.string.error_files_wrong
+                },
+            ),
+            e.message,
+        )
         is UnknownAuthorityException -> Failure(text(R.string.error_authority))
         is ProverException -> Failure(text(R.string.error_proof), e.message)
         is SodException -> Failure(text(R.string.error_security_file), e.message)
@@ -223,6 +235,9 @@ class Words(private val context: Context) {
         val seconds = (millis + 500) / 1000
         return if (seconds < 60) text(R.string.time_seconds, seconds.toInt()) else text(R.string.time_minutes, (seconds / 60).toInt(), (seconds % 60).toInt())
     }
+
+    /** Bytes as megabytes with one decimal place, written as the user's language writes numbers. */
+    fun megabytes(bytes: Long): String = String.format(Locale.getDefault(), "%.1f", bytes / BYTES_IN_A_MEGABYTE)
 
     fun time(millis: Long): String = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(millis))
 
@@ -248,5 +263,6 @@ class Words(private val context: Context) {
     private companion object {
         /** Germany's documents say "D", not the ISO code DEU (ICAO Doc 9303 part 3). */
         const val GERMANY_IN_DOCUMENTS = "D"
+        const val BYTES_IN_A_MEGABYTE = 1_000_000.0
     }
 }

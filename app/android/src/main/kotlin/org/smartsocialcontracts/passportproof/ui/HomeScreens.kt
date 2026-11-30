@@ -2,6 +2,7 @@ package org.smartsocialcontracts.passportproof.ui
 
 import android.text.InputType
 import android.view.View
+import android.widget.TextView
 import org.smartsocialcontracts.passportproof.R
 import org.smartsocialcontracts.passportproof.core.protocol.Consent
 
@@ -93,8 +94,61 @@ fun consentScreen(ui: Ui, words: Words, consent: Consent, onApprove: () -> Unit,
     return ui.screen(ui.text(R.string.consent_title), onBack, content, actions)
 }
 
-/** The notices the licences of the libraries require, and their full texts. [files] are the texts that can be opened from here. */
-fun licencesScreen(ui: Ui, text: String, files: List<Pair<String, () -> Unit>>, onBack: () -> Unit): View {
-    val content = listOf(ui.title(ui.text(R.string.licences_title)), ui.note(text)) + files.flatMap { (name, open) -> listOf(ui.divider(), ui.link(name, onClick = open)) }
+/**
+ * About the app: the way to the proof files, with how many of them are on the phone ([proofFiles]; null on a licence's
+ * own page), then the notices the licences of the libraries require. [files] are the full texts that can be opened from here.
+ */
+fun licencesScreen(ui: Ui, text: String, files: List<Pair<String, () -> Unit>>, proofFiles: Pair<String, () -> Unit>?, onBack: () -> Unit): View {
+    val content = listOfNotNull(
+        ui.title(ui.text(R.string.licences_title)),
+        proofFiles?.let { (have, open) -> ui.link(ui.text(R.string.files_title), have, open) },
+        proofFiles?.let { ui.divider() },
+        ui.note(text),
+    ) + files.flatMap { (name, open) -> listOf(ui.divider(), ui.link(name, onClick = open)) }
     return ui.screen(ui.text(R.string.licences_title), onBack, content)
+}
+
+/** What the phone holds of the proof files: how many of how many, and the megabytes they take and all of them would take. */
+class FilesState(val have: Int, val of: Int, val megabytes: String, val allMegabytes: String)
+
+class FilesActions(
+    /** Null when this build knows no registry to fetch them from. */
+    val downloadAll: (() -> Unit)?,
+    val delete: () -> Unit,
+    val back: () -> Unit,
+)
+
+/**
+ * The proof files: the compiled circuits, which the app fetches from the registry. What they are, how many are on the
+ * phone, what a download can tell a watcher (docs/THREAT_MODEL.md, T16) and the two things to do about it: fetch all of
+ * them now, or delete what is there. [problem] is why the last download stopped.
+ */
+fun filesScreen(ui: Ui, state: FilesState, problem: Failure?, actions: FilesActions): View {
+    val content = listOfNotNull(
+        ui.title(ui.text(R.string.files_title)),
+        ui.lead(ui.text(R.string.files_lead)),
+        problem?.let { ui.alert(it.text) },
+        problem?.detail?.let(ui::mono),
+        ui.body(ui.text(R.string.files_have, state.have, state.of, state.megabytes)),
+        if (actions.downloadAll == null) ui.alert(ui.text(R.string.files_no_registry)) else null,
+        ui.section(ui.text(R.string.files_tells_title)),
+        ui.body(ui.text(R.string.files_tells)),
+    )
+    val buttons = listOfNotNull(
+        actions.downloadAll?.takeIf { state.have < state.of }?.let { ui.primaryButton(ui.text(R.string.files_download_all, state.allMegabytes), it) },
+        if (state.have > 0) ui.secondaryButton(ui.text(R.string.files_delete), actions.delete) else null,
+    )
+    return ui.screen(ui.text(R.string.files_title), actions.back, content, buttons)
+}
+
+/** [status] says how far the download is. */
+class DownloadScreen(val view: View, val status: TextView)
+
+/** Every proof file is being fetched: how far it is, and the way to stop it. */
+fun downloadScreen(ui: Ui, onStop: () -> Unit): DownloadScreen {
+    val (line, status) = ui.busy(ui.text(R.string.files_starting))
+    // The megabytes change a hundred times: a screen reader would read every one of them out.
+    status.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_NONE
+    val content = listOf(ui.title(ui.text(R.string.files_title)), line, ui.note(ui.text(R.string.files_downloading_note)))
+    return DownloadScreen(ui.screen(ui.text(R.string.files_title), onStop, content, listOf(ui.secondaryButton(ui.text(R.string.files_stop), onStop))), status)
 }

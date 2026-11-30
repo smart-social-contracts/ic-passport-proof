@@ -16,7 +16,6 @@ PARTS = [
     ("JPEG 2000 decoder (libippjp2.so)", lambda n: n == "lib/arm64-v8a/libippjp2.so"),
     ("other native libraries (MRZ reader)", lambda n: n.startswith("lib/") and n.endswith(".so")),
     ("SRS (assets/srs)", lambda n: n.startswith("assets/srs/")),
-    ("compiled circuits (assets/circuits)", lambda n: n.startswith("assets/circuits/")),
     ("MRZ language data (assets/tessdata)", lambda n: n.startswith("assets/tessdata/")),
     ("dex code (classes*.dex)", lambda n: n.startswith("classes") and n.endswith(".dex")),
     ("other (resources, manifest, licences)", lambda n: True),

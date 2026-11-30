@@ -21,11 +21,13 @@ env:
   TOOLS: ${{ github.workspace }}/../ipp-toolchain
 
 jobs:
-  # The circuits, compiled from source with the pinned nargo and bb (circuits/scripts/build-app-assets, which compiles
-  # twice and fails if the two results differ). The jobs below check every file against circuits/app-assets.manifest.json
-  # before it goes into an APK, so what is handed over here need not be trusted. Kept one day, deleted after.
-  circuit-assets:
-    name: circuit files (nargo and bb)
+  # The circuits are not in the APK: the app downloads them from the registry canister and uses a file only if it is the
+  # one it pins. The build takes the pins from canisters/registry/files.manifest.json (app/core/build.gradle.kts). Here the
+  # circuits are compiled from source with the pinned nargo and bb (circuits/scripts/build-app-assets, which compiles
+  # twice and fails if the two results differ), and that manifest must be what they give: so the pins of every APK built
+  # below are those of the circuits this commit compiles to. The app jobs do not wait for this one.
+  circuit-pins:
+    name: the circuit pins are those of the compiled circuits (nargo and bb)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -40,17 +42,13 @@ jobs:
         run: circuits/deps.sh fetch
       - name: Build the circuit files
         run: circuits/scripts/build-app-assets "$RUNNER_TEMP/circuit-assets"
-      # The registry canister can serve these files and the SRS (canisters/README.md, "Files") and accepts only the
-      # chunks of its manifest, which scripts/files-manifest writes from them: it must be what they give now.
-      - name: The canister's manifest of files is what these files and the SRS give
+      # The registry canister serves these files and the SRS (canisters/README.md, "Files") and accepts only the chunks
+      # of its manifest, which scripts/files-manifest writes from them; the app pins the same chunks. It must be what
+      # they give now.
+      - name: The manifest of files, which the canister and the app pin, is what these files and the SRS give
         run: |
           app/prover-native/srs.sh "$RUNNER_TEMP/srs"
           canisters/scripts/files-manifest check "$RUNNER_TEMP/circuit-assets" "$RUNNER_TEMP/srs"
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
-        with:
-          name: circuit-assets
-          path: ${{ runner.temp }}/circuit-assets
-          retention-days: 1
 
   # The on-device prover, libippprover.so, built from source (app/prover-native; the prover-native workflow builds it twice
   # and compares). Compiling Barretenberg takes most of an hour, so the result is cached under a key made from everything it is
@@ -112,16 +110,12 @@ jobs:
 
   test:
     name: build, test, policy checks
-    needs: [circuit-assets, prover-library]
+    needs: [prover-library]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6.0.0
-        with:
-          name: circuit-assets
-          path: app/circuit-assets
       - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6.0.0
         with:
           name: prover-library
@@ -165,7 +159,7 @@ jobs:
   # hash, and the last job compares them.
   build-a:
     name: unsigned APK, ubuntu-24.04
-    needs: [circuit-assets, prover-library]
+    needs: [prover-library]
     runs-on: ubuntu-24.04
     outputs:
       sha256: ${{ steps.hash.outputs.sha256 }}
@@ -174,10 +168,6 @@ jobs:
         with:
           persist-credentials: false
           path: src-a
-      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6.0.0
-        with:
-          name: circuit-assets
-          path: src-a/app/circuit-assets
       - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6.0.0
         with:
           name: prover-library
@@ -194,7 +184,7 @@ jobs:
 
   build-b:
     name: unsigned APK, ubuntu-22.04
-    needs: [circuit-assets, prover-library]
+    needs: [prover-library]
     runs-on: ubuntu-22.04
     outputs:
       sha256: ${{ steps.hash.outputs.sha256 }}
@@ -206,10 +196,6 @@ jobs:
         with:
           persist-credentials: false
           path: a/much/longer/and/different/checkout/path
-      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6.0.0
-        with:
-          name: circuit-assets
-          path: a/much/longer/and/different/checkout/path/app/circuit-assets
       - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6.0.0
         with:
           name: prover-library

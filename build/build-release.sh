@@ -50,7 +50,7 @@ prepare_source() {
   [ -z "$(source_git --no-optional-locks status --porcelain)" ] || fail "the checkout has uncommitted changes; only commits are built"
   [ -z "$(ls -A "$OUT")" ] || fail "$OUT is not empty"
   # Nothing from an earlier run in this directory may reach this one.
-  rm -rf "$SRC" "${WORK:?}/home" "${WORK:?}/native-sources"
+  rm -rf "$SRC" "${WORK:?}/home" "${WORK:?}/native-sources" "${WORK:?}/circuits"
   mkdir -p "$SRC" "$WORK/home"
   export HOME="$WORK/home" CARGO_HOME="$WORK/home/.cargo" GRADLE_USER_HOME="$WORK/home/.gradle"
   source_git archive --format=tar HEAD | tar -x -C "$SRC"
@@ -68,14 +68,23 @@ build_prover() (
   "$SRC/app/prover-native/build.sh"
 )
 
-# The circuits, compiled twice from source by nargo and bb (which checks that both runs agree). Gradle then checks every
-# file against circuits/app-assets.manifest.json.
+# The circuits, compiled twice from source by nargo and bb (which checks that both runs agree). They do not go into the
+# APK: the app downloads them from the registry canister and uses a file only if it is the one it pins. So they are
+# compiled here to check those pins (check_circuit_pins), not to be shipped.
 build_circuits() (
   export PATH="$NOIR_TOOLS:$PATH"
   "$SRC/circuits/deps.sh" fetch
-  "$SRC/circuits/scripts/build-app-assets" "$SRC/app/circuit-assets"
+  "$SRC/circuits/scripts/build-app-assets" "$WORK/circuits"
   "$SRC/circuits/deps.sh" verify
 )
+
+# The APK pins every circuit by the sha256 of the file and of each of its 1 MiB chunks. The build takes those pins from
+# canisters/registry/files.manifest.json (app/core/build.gradle.kts). That manifest must be exactly what the circuits
+# compiled above and the SRS give: then the files this APK will accept are the ones this source compiles to.
+check_circuit_pins() {
+  "$SRC/canisters/scripts/files-manifest" check "$WORK/circuits" "$SRC/app/android/src/main/assets/srs" \
+    || fail "canisters/registry/files.manifest.json, which the APK's circuit pins come from, is not what the circuits compiled from this source give"
+}
 
 # The SRS goes into the APK's assets: app/tools/build.sh fetches it with srs.sh, which fails unless both files have
 # the sha256 recorded in the repository. Here we only check that the APK holds exactly those files.
@@ -127,6 +136,8 @@ main() {
   log "The APK (also fetches the SRS, the MRZ reader's sources and the Gradle dependencies, all checked by hash)"
   gradle_build_with_retry assembleRelease
   local built="$SRC/app/android/build/outputs/apk/release/android-release-unsigned.apk"
+  log "The circuit pins in the APK are those of the circuits compiled above"
+  check_circuit_pins
 
   log "Checks on the APK"
   check_apk "$built"

@@ -160,7 +160,7 @@
     <string name="prove_chip_no_key">Ce passeport n\'a pas de clé de puce, donc sa puce ne peut pas montrer qu\'elle est bien présente.</string>
     <string name="prove_chip_not_asked">On n\'a pas demandé à la puce de montrer qu\'elle est bien présente.</string>
     <string name="prove_chip_no_answer">La puce a une clé, mais elle n\'a pas répondu au contrôle.</string>
-    <string name="prove_local">La preuve est créée sur ce téléphone. La première fois, le passeport est aussi inscrit au registre, ce qui prend plus de temps.</string>
+    <string name="prove_local">La preuve est créée sur ce téléphone. La première fois, les fichiers nécessaires sont téléchargés et le passeport est inscrit au registre, ce qui prend plus de temps.</string>
     <string name="prove_remember">Mémoriser ce document</string>
     <string name="prove_remember_note">L\'inscription est sautée la prochaine fois, et le document apparaît dans Mes documents. Conservés seulement sur ce téléphone, chiffrés derrière votre verrouillage d\'écran : un surnom, le pays, la date d\'expiration et les trois derniers caractères du numéro, et un code qui ouvre la puce, sauf si vous le désactivez. Pas votre nom, sauf si vous l\'activez.</string>
     <string name="prove_no_lock">Définissez un verrouillage d\'écran sur ce téléphone pour mémoriser des documents.</string>
@@ -180,6 +180,8 @@
     <string name="step_register">Inscrire le passeport</string>
     <string name="step_request">Prouver ce qui a été demandé</string>
     <string name="step_send">Envoyer la preuve</string>
+    <string name="step_download">Télécharger les fichiers de preuve</string>
+    <string name="step_bytes">%1$s sur %2$s Mo</string>
     <string name="step_now">Étape %1$d sur %2$d : %3$s.</string>
     <string name="step_now_about">Étape %1$d sur %2$d : %3$s. Environ %4$s.</string>
     <string name="step_about">environ %s</string>
@@ -215,7 +217,8 @@
     <string name="flow_chip_no_answer">Le demandeur a besoin que la puce montre qu\'elle est bien présente, mais la puce n\'a pas répondu au contrôle. Lisez de nouveau le passeport.</string>
     <string name="prover_missing">La bibliothèque de preuve ne fait pas partie de cette version de l\'application, donc aucune preuve ne peut être créée.</string>
     <string name="prover_refused">Le module de preuve a refusé les entrées de ce circuit, ou n\'a pas pu lire ses fichiers.</string>
-    <string name="circuit_missing">Le circuit « %s » ne fait pas partie de cette version de l\'application.</string>
+    <string name="error_files_not_served">Le registre ne propose pas les fichiers de preuve pour le moment : ils n\'ont pas pu être téléchargés. Réessayez plus tard.</string>
+    <string name="error_files_wrong">Un fichier de preuve téléchargé n\'était pas celui que cette application attend : il n\'a pas été utilisé. Réessayez.</string>
 
     <!-- A document the app cannot prove yet -->
     <string name="unsupported_title">Ce document n\'est pas encore pris en charge</string>
@@ -301,6 +304,19 @@
 
     <!-- About and licences -->
     <string name="licences_title">À propos et licences</string>
+    <string name="files_title">Fichiers de preuve</string>
+    <string name="files_count">%1$d sur %2$d</string>
+    <string name="files_lead">Pour créer une preuve, l\'application a besoin de fichiers de programme adaptés à la façon dont un passeport protège ses données. Ils sont publics et identiques pour tout le monde. L\'application n\'utilise un fichier que s\'il correspond à l\'empreinte intégrée à l\'application.</string>
+    <string name="files_have">Sur ce téléphone : %1$d fichiers sur %2$d, %3$s Mo.</string>
+    <string name="files_tells_title">Ce qu\'un téléchargement révèle</string>
+    <string name="files_tells">Les fichiers dont un passeport a besoin sont téléchargés à sa première utilisation, avec d\'autres dont il n\'a pas besoin, pour que le téléchargement en dise moins sur lui. Quelqu\'un qui observe le téléchargement pourrait tout de même cerner la façon dont votre passeport protège ses données, et donc les pays qui ont pu le délivrer. Si vous téléchargez tout d\'abord, un téléchargement ne dit rien sur votre passeport.</string>
+    <string name="files_download_all">Tout télécharger maintenant (%s Mo)</string>
+    <string name="files_delete">Supprimer les fichiers téléchargés</string>
+    <string name="files_downloading">Téléchargement : %1$s sur %2$s Mo</string>
+    <string name="files_starting">Démarrage du téléchargement…</string>
+    <string name="files_downloading_note">Gardez l\'application ouverte. L\'écran reste allumé. Si le téléchargement s\'interrompt, il reprendra plus tard là où il s\'est arrêté.</string>
+    <string name="files_stop">Arrêter</string>
+    <string name="files_no_registry">Aucun registre n\'est configuré dans cette version de l\'application : il n\'y a donc encore nulle part d\'où télécharger les fichiers.</string>
     <!-- The photo (R9) -->
     <string name="document_show_photo">Afficher la photo</string>
     <string name="document_photo_later">La photo est lue la prochaine fois que vous choisirez ce document pour une demande, ou maintenant avec le bouton ci-dessous.</string>

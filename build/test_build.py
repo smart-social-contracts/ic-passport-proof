@@ -85,11 +85,11 @@ class ApkSizeTest(unittest.TestCase):
     def test_groups_the_parts_and_accounts_for_every_byte(self):
         apk = apk_with({
             "lib/arm64-v8a/libippprover.so": 100, "lib/arm64-v8a/libtesseract.so": 50, "assets/srs/bn254_g1.dat": 400,
-            "assets/circuits/a.json": 30, "assets/circuits/b.json": 20, "assets/tessdata/mrz.traineddata": 10,
+            "assets/srs/bn254_g2.dat": 20, "assets/tessdata/mrz.traineddata": 10,
             "classes.dex": 60, "AndroidManifest.xml": 5,
         })
         output = subprocess.run([sys.executable, "-I", str(HERE / "apk-size.py"), apk], check=True, capture_output=True, text=True).stdout
-        self.assertRegex(output, r"compiled circuits \(assets/circuits\) \| 2 \|")
+        self.assertRegex(output, r"SRS \(assets/srs\) \| 2 \|")
         self.assertRegex(output, r"prover library \(libippprover.so\) \| 1 \|")
         size = pathlib.Path(apk).stat().st_size
         self.assertIn("(%d bytes)" % size, output)

@@ -12,6 +12,7 @@ import org.smartsocialcontracts.passportproof.core.ic.hexToBytes
 import org.smartsocialcontracts.passportproof.core.ic.toHex
 import org.smartsocialcontracts.passportproof.core.protocol.ChipAuth
 import org.smartsocialcontracts.passportproof.core.protocol.CscaEntry
+import org.smartsocialcontracts.passportproof.core.protocol.FileChunk
 import org.smartsocialcontracts.passportproof.core.protocol.LeafInfo
 import org.smartsocialcontracts.passportproof.core.protocol.ProofData
 import org.smartsocialcontracts.passportproof.core.protocol.Protocol
@@ -66,6 +67,9 @@ class FakeRegistry(override val canister: Principal = Principal.fromText("ryjl3-
         submitted.add(requestId to proof)
         return Verified(requestId, ByteArray(32), "UTO", 18, true, ChipAuth.AA_FRESH, 1L, "production")
     }
+
+    /** This registry holds no files. */
+    override fun fileChunk(fileId: String, chunk: Int): FileChunk = FileChunk(404, ByteArray(0)).also { calls++ }
 }
 
 /** A prover that echoes: the "inputs" it is given are the public inputs it reports, as hex. */

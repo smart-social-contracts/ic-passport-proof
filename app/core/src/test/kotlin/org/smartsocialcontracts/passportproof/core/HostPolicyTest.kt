@@ -8,8 +8,26 @@ class HostPolicyTest {
     @Test
     fun acceptsBoundaryHostsOverHttps() {
         assertEquals("icp-api.io", HostPolicy.requireAllowed("https://icp-api.io/api/v4/canister/x/call", false).host)
-        assertEquals("abc.icp0.io", HostPolicy.requireAllowed("https://abc.icp0.io/", false).host)
+        assertEquals("icp0.io", HostPolicy.requireAllowed("https://icp0.io/api/v3/canister/x/query", false).host)
         assertEquals("ic0.app", HostPolicy.requireAllowed("https://ic0.app", false).host)
+    }
+
+    /**
+     * A canister's own host names carry its id where every network on the way can read it (DNS, the TLS server name).
+     * The app asks for everything through the API hosts, so no host below them is reachable, the gateway's `raw` ones included.
+     */
+    @Test
+    fun rejectsEveryHostBelowTheApiHosts() {
+        for (url in listOf(
+            "https://ryjl3-tyaaa-aaaaa-aaaba-cai.raw.icp0.io/files/request_noaa.json",
+            "https://ryjl3-tyaaa-aaaaa-aaaba-cai.icp0.io/",
+            "https://raw.icp0.io/",
+            "https://abc.icp0.io/",
+            "https://abc.ic0.app/",
+            "https://abc.icp-api.io/",
+        )) {
+            assertThrows(url, IllegalArgumentException::class.java) { HostPolicy.requireAllowed(url, false) }
+        }
     }
 
     @Test

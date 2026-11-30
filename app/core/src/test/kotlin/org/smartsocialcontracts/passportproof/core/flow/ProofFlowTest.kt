@@ -9,8 +9,11 @@ import org.smartsocialcontracts.passportproof.core.chip.ChipData
 import org.smartsocialcontracts.passportproof.core.chip.ReplayChipReader
 import org.smartsocialcontracts.passportproof.core.chip.ToolPassport
 import org.smartsocialcontracts.passportproof.core.documents.Documents
+import org.smartsocialcontracts.passportproof.core.files.FileException
+import org.smartsocialcontracts.passportproof.core.files.FileFailure
 import org.smartsocialcontracts.passportproof.core.protocol.Protocol
 import org.smartsocialcontracts.passportproof.core.protocol.RequestInfo
+import org.smartsocialcontracts.passportproof.core.prover.CircuitSource
 import org.smartsocialcontracts.passportproof.core.prover.ProverException
 import java.math.BigInteger
 
@@ -27,7 +30,8 @@ class ProofFlowTest {
         registry: FakeRegistry = FakeRegistry(),
         prover: FakeProver = FakeProver(),
         witness: WitnessBuilder = FakeWitnessBuilder(),
-    ) = ProofFlow(registry, prover, fakeCircuits, witness, clock)
+        circuits: CircuitSource = fakeCircuits,
+    ) = ProofFlow(registry, prover, circuits, witness, clock)
 
     /** Answers with a document that is not remembered: a fresh opening. */
     private fun ProofFlow.answer(request: RequestInfo, chip: ChipData, onEvent: (FlowEvent) -> Unit = noEvents) =
@@ -56,6 +60,46 @@ class ProofFlowTest {
             ),
             events,
         )
+    }
+
+    @Test
+    fun theCircuitsOfThePlanAreFetchedBeforeTheFirstProofAndTheDownloadIsReported() {
+        val prover = FakeProver()
+        val prepared = mutableListOf<List<String>>()
+        val circuits = object : CircuitSource {
+            override fun circuit(circuitId: String) = circuitId.toByteArray()
+
+            override fun prepare(circuitIds: List<String>, onProgress: (doneBytes: Long, totalBytes: Long) -> Unit) {
+                assertTrue("nothing is proved before the circuits are there", prover.proved.isEmpty())
+                prepared.add(circuitIds)
+                onProgress(10, 40)
+                onProgress(40, 40)
+            }
+        }
+        val events = mutableListOf<FlowEvent>()
+        flow(prover = prover, circuits = circuits).answer(request, chip()) { events.add(it) }
+
+        val plan = listOf("reg_dsc_rsa2048_sha256", "reg_sod_rsa2048_sha256", "reg_dg_sha256", "request_aa_rsa")
+        assertEquals("asked once, for every circuit of the run", listOf(plan), prepared)
+        val planned = events.indexOfFirst { it is FlowEvent.Plan }
+        assertEquals(listOf(FlowEvent.Downloading(10, 40), FlowEvent.Downloading(40, 40), FlowEvent.Registering(1, 3)), events.subList(planned + 1, planned + 4))
+        assertEquals(plan, prover.proved)
+    }
+
+    @Test
+    fun withoutTheCircuitFilesNothingIsProvedRegisteredOrSent() {
+        val registry = FakeRegistry()
+        val prover = FakeProver()
+        val circuits = object : CircuitSource {
+            override fun circuit(circuitId: String) = error("no circuit was fetched")
+
+            override fun prepare(circuitIds: List<String>, onProgress: (doneBytes: Long, totalBytes: Long) -> Unit) =
+                throw FileException(FileFailure.NOT_SERVED, "The registry answered 404")
+        }
+        val e = assertThrows(FileException::class.java) { flow(registry, prover, circuits = circuits).answer(request, chip()) }
+        assertEquals(FileFailure.NOT_SERVED, e.failure)
+        assertTrue(prover.proved.isEmpty())
+        assertTrue(registry.registered.isEmpty() && registry.submitted.isEmpty())
     }
 
     @Test

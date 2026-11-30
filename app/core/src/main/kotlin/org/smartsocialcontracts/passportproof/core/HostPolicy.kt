@@ -8,14 +8,18 @@ import java.net.URI
  * even by a code change that forgets the network security config.
  */
 object HostPolicy {
-    /** Boundary node domains, and their subdomains. */
-    val boundaryDomains = listOf("icp-api.io", "icp0.io", "ic0.app")
+    /**
+     * The hosts of the IC's API, exactly: no host below them. A canister also has host names of its own under these
+     * domains (`<canister id>.icp0.io`, `<canister id>.raw.icp0.io`), which put the canister id into DNS and the TLS
+     * server name for every network on the way to read. The app needs none of them: what it wants from a canister,
+     * the files it serves included, it asks through the API.
+     */
+    val boundaryHosts = listOf("icp-api.io", "icp0.io", "ic0.app")
 
     /** A local replica, for tests. Plain HTTP is accepted only for these. */
     val localHosts = listOf("localhost", "127.0.0.1")
 
-    fun isBoundaryHost(host: String): Boolean =
-        boundaryDomains.any { host == it || host.endsWith(".$it") }
+    fun isBoundaryHost(host: String): Boolean = host in boundaryHosts
 
     fun isLocalHost(host: String): Boolean = host in localHosts
 

@@ -20,6 +20,10 @@ import org.junit.Rule
 import org.junit.Test
 import org.smartsocialcontracts.passportproof.R
 import org.smartsocialcontracts.passportproof.core.documents.RememberedDocument
+import org.smartsocialcontracts.passportproof.core.progress.Download
+import org.smartsocialcontracts.passportproof.core.progress.ProofStep
+import org.smartsocialcontracts.passportproof.core.progress.StepState
+import org.smartsocialcontracts.passportproof.core.progress.StepStatus
 import org.smartsocialcontracts.passportproof.core.protocol.RegistryRefusedException
 import org.smartsocialcontracts.passportproof.core.protocol.ReturnLink
 import org.smartsocialcontracts.passportproof.returnIntent
@@ -241,6 +245,46 @@ class ScreensTest {
         assertNull(intent.component)
         assertNull(intent.`package`)
         assertEquals(0, intent.flags)
+    }
+
+    /** While circuit files are fetched, their step says how far the download is, in megabytes. */
+    @Test
+    fun theStepThatFetchesFilesSaysHowFarItIs() {
+        val ui = Ui(paparazzi.context)
+        val words = Words(paparazzi.context)
+        val steps = listOf(
+            StepState(ProofStep.PREPARE, StepStatus.DONE, 2_000, null),
+            StepState(ProofStep.DOWNLOAD, StepStatus.RUNNING, 4_000, null, Download(6_291_456, 21_812_000)),
+            StepState(ProofStep.PROVE_REQUEST, StepStatus.WAITING, 0, 9_000),
+        )
+        val shown = texts(ProvingScreen(ui, words).apply { show(steps) }.view)
+        assertTrue(ui.text(R.string.step_download) in shown)
+        assertTrue("6.3 of 21.8 MB: $shown", ui.text(R.string.step_bytes, words.megabytes(6_291_456), words.megabytes(21_812_000)) in shown)
+    }
+
+    /**
+     * The proof files screen says what a download can tell (T16) whatever is on the phone, offers to fetch everything while
+     * something is missing and there is a registry to fetch from, and to delete only when there is something to delete.
+     */
+    @Test
+    fun theProofFilesScreenOffersToFetchEverythingAndToDeleteWhenThereIsSomethingTo() {
+        val ui = Ui(paparazzi.context)
+        val done = mutableListOf<String>()
+        val everything = ui.text(R.string.files_download_all, "114.4")
+        val delete = ui.text(R.string.files_delete)
+        fun screen(have: Int, registry: Boolean = true) =
+            filesScreen(ui, FilesState(have, 48, "1.0", "114.4"), null, FilesActions(if (registry) { { done += "all" } } else null, { done += "delete" }, {}))
+        fun offered(view: View) = buttons(view).map { it.text.toString() }.filter { it == everything || it == delete }
+
+        assertEquals("nothing here yet", listOf(everything), offered(screen(have = 0)))
+        assertEquals(listOf(everything, delete), offered(screen(have = 13)))
+        assertEquals("all of them are here", listOf(delete), offered(screen(have = 48)))
+        assertEquals("no registry to fetch from", listOf(delete), offered(screen(have = 13, registry = false)))
+        assertTrue(ui.text(R.string.files_no_registry) in texts(screen(have = 0, registry = false)))
+        for (view in listOf(screen(0), screen(48), screen(0, registry = false))) assertTrue(ui.text(R.string.files_tells) in texts(view))
+
+        buttons(screen(have = 13)).forEach { if (it.text.toString() in listOf(everything, delete)) it.performClick() }
+        assertEquals(listOf("all", "delete"), done)
     }
 
     private fun buttons(view: View): List<Button> = when (view) {

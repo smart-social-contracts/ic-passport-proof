@@ -8,6 +8,11 @@
 #   - the requesters in $IPP_REQUESTERS (principals, separated by commas or spaces) are allowed to create requests.
 #     The registry takes requests from nobody else, so with none set it cannot be asked anything until its controller
 #     calls add_requester.
+#   - the files the canister serves to the app, if $IPP_FILES_DIR names a folder with them (each named by its id: the
+#     circuits that circuits/scripts/build-app-assets writes, bn254_g1.dat and bn254_g2.dat of app/prover-native/srs.sh;
+#     under $IPP_BUILD, so that the sandbox sees it). The app downloads its circuits from the registry of the request,
+#     so without them a phone cannot prove against this local IC. As in deploy.sh, a file that is not the one the
+#     canister's manifest names stops the script.
 # Prints (and writes to $IPP_BUILD/deploy-local/canisters.json) the gateway URL, the canister id, the controller
 # and the instance's root key, then keeps running until Ctrl-C.
 #

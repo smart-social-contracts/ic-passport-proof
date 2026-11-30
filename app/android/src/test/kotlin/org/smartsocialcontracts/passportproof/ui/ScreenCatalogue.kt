@@ -7,6 +7,8 @@ import android.widget.Switch
 import org.smartsocialcontracts.passportproof.R
 import org.smartsocialcontracts.passportproof.core.chip.ChipAccessKey
 import org.smartsocialcontracts.passportproof.core.documents.RememberedDocument
+import org.smartsocialcontracts.passportproof.core.files.FileException
+import org.smartsocialcontracts.passportproof.core.files.FileFailure
 import org.smartsocialcontracts.passportproof.core.history.HistoryEntry
 import org.smartsocialcontracts.passportproof.core.history.Outcome
 import org.smartsocialcontracts.passportproof.core.ic.Principal
@@ -14,6 +16,7 @@ import org.smartsocialcontracts.passportproof.core.mrz.MrzException
 import org.smartsocialcontracts.passportproof.core.mrz.MrzField
 import org.smartsocialcontracts.passportproof.core.mrz.MrzKey
 import org.smartsocialcontracts.passportproof.core.mrz.MrzProblem
+import org.smartsocialcontracts.passportproof.core.progress.Download
 import org.smartsocialcontracts.passportproof.core.progress.ProofStep
 import org.smartsocialcontracts.passportproof.core.progress.StepState
 import org.smartsocialcontracts.passportproof.core.progress.StepStatus
@@ -103,7 +106,22 @@ class ScreenCatalogue(private val context: Context) {
         chip key: none
     """.trimIndent()
 
-    private fun step(step: ProofStep, status: StepStatus, elapsed: Long = 0, estimate: Long? = null) = StepState(step, status, elapsed, estimate)
+    private fun step(step: ProofStep, status: StepStatus, elapsed: Long = 0, estimate: Long? = null, download: Download? = null) = StepState(step, status, elapsed, estimate, download)
+
+    // A passport that is new to this phone: its circuits, and the others that come with them, are fetched first.
+    private val downloading = listOf(
+        step(ProofStep.PREPARE, StepStatus.DONE, 2_400),
+        step(ProofStep.DOWNLOAD, StepStatus.RUNNING, 4_000, download = Download(6_291_456, 21_812_000)),
+        step(ProofStep.PROVE_CERTIFICATE, StepStatus.WAITING, 0, 12_000),
+        step(ProofStep.PROVE_SIGNATURE, StepStatus.WAITING, 0, 14_000),
+        step(ProofStep.PROVE_DATA, StepStatus.WAITING, 0, 12_000),
+        step(ProofStep.REGISTER, StepStatus.WAITING),
+        step(ProofStep.PROVE_REQUEST, StepStatus.WAITING, 0, 9_000),
+        step(ProofStep.SEND, StepStatus.WAITING),
+    )
+
+    private val filesNotServed = FileException(FileFailure.NOT_SERVED, "The registry answered 404 for reg_dg_sha256.json")
+    private val filesActions = FilesActions(downloadAll = {}, delete = {}, back = {})
 
     private val registering = listOf(
         step(ProofStep.PREPARE, StepStatus.DONE, 3_200),
@@ -211,7 +229,17 @@ class ScreenCatalogue(private val context: Context) {
         Shot("passport-details-photo-document") { mrzScreen(ui, text(R.string.photo_title), false, null, null, photoPending, false, null, mrzActions).view },
         Shot("chip-reading-photo") { scanScreen(ui, ScanState.Listening, antenna = null, savedFor = null, actions = scanActions).apply { status!!.text = text(R.string.scan_reading_photo) }.view },
         Shot("licences") {
-            licencesScreen(ui, "ic-passport-proof is free software under the Apache License 2.0.\n\nIt contains JMRTD and SCUBA (LGPL), BouncyCastle (MIT), Tesseract and Leptonica, and ZXing (Apache 2.0).", listOf("Apache 2.0" to {}, "LGPL 3.0" to {}), {})
+            licencesScreen(
+                ui, "ic-passport-proof is free software under the Apache License 2.0.\n\nIt contains JMRTD and SCUBA (LGPL), BouncyCastle (MIT), Tesseract and Leptonica, and ZXing (Apache 2.0).",
+                listOf("Apache 2.0" to {}, "LGPL 3.0" to {}), proofFiles = text(R.string.files_count, 13, 48) to {}, onBack = {},
+            )
         },
+        // The proof files: the compiled circuits are not in the APK. They are fetched when a passport first needs them, or all at once.
+        Shot("proving-downloading-files") { proving(downloading) },
+        Shot("failure-files-not-served") { failureScreen(ui, words.of(filesNotServed), maybeSent = false, onRetry = {}, onHome = {}, onBack = {}) },
+        Shot("proof-files") { filesScreen(ui, FilesState(13, 48, words.megabytes(21_812_000), words.megabytes(114_400_000)), null, filesActions) },
+        Shot("proof-files-none-no-registry") { filesScreen(ui, FilesState(0, 48, words.megabytes(0), words.megabytes(114_400_000)), null, FilesActions(downloadAll = null, delete = {}, back = {})) },
+        Shot("proof-files-download-failed") { filesScreen(ui, FilesState(5, 48, words.megabytes(7_300_000), words.megabytes(114_400_000)), words.of(filesNotServed), filesActions) },
+        Shot("proof-files-downloading") { downloadScreen(ui) {}.apply { status.text = text(R.string.files_downloading, words.megabytes(34_600_000), words.megabytes(114_400_000)) }.view },
     )
 }

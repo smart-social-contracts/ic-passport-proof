@@ -8,13 +8,25 @@
 //! name order. <requesters> are the principals (text, separated by commas or spaces) allowed to create requests; the empty
 //! string means nobody can, as on any registry installed without a list.
 //!
+//! With `IPP_FILES_DIR` set to a folder with the files the canister serves to the app (canisters/README.md, "Files":
+//! the circuits that circuits/scripts/build-app-assets writes and the two SRS files, each named by its id), they are
+//! uploaded too, so that an app that downloads its circuits finds them on this local IC.
+//!
 //! The controller is a throwaway Ed25519 identity made by the script in the build folder (its principal is
 //! derived from the public key); PocketIC's management API does not check signatures, the PEM is there so that
 //! an agent (dfx, icp, the app's client) can make controller calls through the gateway later.
-use std::{io::Read, net::IpAddr, path::PathBuf};
+use std::{
+    io::Read,
+    net::IpAddr,
+    path::{Path, PathBuf},
+};
 
 use candid::{decode_one, encode_args, encode_one, CandidType, Deserialize, Principal};
-use ipp_pocketic_tests::{registry::InitArgs, Flavour};
+use ipp_pocketic_tests::{
+    files::{FileStatus, CHUNK},
+    registry::InitArgs,
+    Flavour,
+};
 use pocket_ic::PocketIcBuilder;
 use serde_bytes::ByteBuf;
 use sha2::{Digest, Sha224};
@@ -30,6 +42,32 @@ fn call<A: candid::utils::ArgumentEncoder, R: CandidType + for<'de> Deserialize<
         .update_call(id, sender, method, encode_args(args).unwrap())
         .unwrap_or_else(|e| panic!("{method}: {}", e.reject_message));
     decode_one(&bytes).unwrap_or_else(|e| panic!("{method}: {e}"))
+}
+
+fn file_statuses(pic: &pocket_ic::PocketIc, registry: Principal) -> Vec<FileStatus> {
+    decode_one(&pic.query_call(registry, Principal::anonymous(), "files", encode_args(()).unwrap()).unwrap()).unwrap()
+}
+
+/// Uploads from `dir` every chunk the canister still lacks, as the anonymous principal: `upload_chunk` is open to
+/// anyone. The canister takes only the chunks of its manifest, so a file in `dir` that is not the manifest's stops
+/// the deployment with the canister's reason. Returns how many files it holds completely afterwards.
+fn upload_files(pic: &pocket_ic::PocketIc, registry: Principal, dir: &Path) -> usize {
+    for id in file_statuses(pic, registry).into_iter().map(|f| f.file_id) {
+        // Read again for each file: a chunk that two files share was stored with the first of them.
+        let missing = file_statuses(pic, registry).into_iter().find(|f| f.file_id == id).map(|f| f.missing).unwrap_or_default();
+        if missing.is_empty() {
+            continue;
+        }
+        let path = dir.join(&id);
+        let bytes = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        for index in missing {
+            let chunk = bytes.chunks(CHUNK).nth(index as usize).unwrap_or_else(|| panic!("{} has no chunk {index}", path.display()));
+            let taken: Result<FileStatus, String> =
+                call(pic, registry, Principal::anonymous(), "upload_chunk", (id.clone(), index, ByteBuf::from(chunk.to_vec())));
+            taken.unwrap_or_else(|e| panic!("upload_chunk {id} {index}: {e}"));
+        }
+    }
+    file_statuses(pic, registry).iter().filter(|f| f.complete).count()
 }
 
 fn main() {
@@ -100,6 +138,8 @@ fn main() {
         applied.unwrap_or_else(|e| panic!("apply_update {}: {e}", file.display()));
     }
     let csca_root: ByteBuf = decode_one(&pic.query_call(registry, Principal::anonymous(), "csca_root", encode_args(()).unwrap()).unwrap()).unwrap();
+    let files_dir = std::env::var("IPP_FILES_DIR").ok().filter(|dir| !dir.is_empty());
+    let files_complete = files_dir.as_ref().map_or(0, |dir| upload_files(&pic, registry, Path::new(dir)));
 
     let info = serde_json::json!({
         "gateway": gateway.as_str(),
@@ -113,11 +153,16 @@ fn main() {
         "verification_keys": keys,
         "csca_root": ipp_pocketic_tests::registry::hexs(&csca_root),
         "csca_proposals": files.iter().map(|f| f.display().to_string()).collect::<Vec<_>>(),
+        // how many of the files for the app the registry holds completely (the app asks for them with queries to http_request)
+        "files_complete": files_complete,
         "link_example": format!("ipp://request?c={}&r=<request id>", registry.to_text()),
     });
     std::fs::write(out, serde_json::to_string_pretty(&info).unwrap() + "\n").unwrap();
     println!("{}", serde_json::to_string_pretty(&info).unwrap());
     println!("TEST MODE: results carry environment \"test\". Trust anchors: {proposal}.");
+    if files_dir.is_none() {
+        println!("No files for the app: it cannot download its circuits from this registry. Pass IPP_FILES_DIR=<folder with the files>.");
+    }
     if requesters.is_empty() {
         println!("No requester is allowed: nobody can create requests yet. Pass IPP_REQUESTERS=<principal>,... or call add_requester as the controller.");
     }

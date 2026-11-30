@@ -32,6 +32,9 @@ tools/build.sh :core:test :android:testDebugUnitTest assembleRelease   # unsigne
 tools/check-apk.sh android/build/outputs/apk/release/android-release-unsigned.apk
 ```
 
+The build needs the prover library (`prover-native/out/jniLibs`, see "The prover") and fetches the SRS. It does not need
+the compiled circuits: they are not in the APK (see "Circuit files").
+
 Third-party build code (Gradle, AGP, plugins) should run in a sandbox: `tools/sandbox.sh tools/build.sh ...` runs it in
 `bwrap` with the home directory, `/run` and `/tmp` hidden and only the build folder writable.
 
@@ -52,11 +55,12 @@ Our own client, about 1,100 lines, for an anonymous caller (docs/phase0/app-stac
 | `HashTree.kt`, `Certificate.kt`, `Bls.kt` | state tree, delegation and canister-range checks, BLS12-381 check with BouncyCastle |
 | `IcAgent.kt` | `call` (certified, replicated: v4 then v3, polling `read_state` after a 202) and `query` (not certified) |
 | `IcHttpTransport.kt` | the only class that opens a connection; refuses other hosts, never follows redirects |
-| `Candid.kt` | encoder for the types the app sends, decoder driven by the message's own type table |
+| `Candid.kt` | encoder for the types the app sends, decoder driven by the message's own type table (it reads past a function type, which the registry's `HttpResponse` has, and takes no function value) |
 
 Rules for callers: anything the app shows the user or acts on (`request_info`, `submit_proof`) goes through
-`IcAgent.call`, so a boundary node cannot change it. `IcAgent.query` is for data the proof itself pins (the document
-tree's `leaves`): a wrong answer only makes the proof fail. The mainnet root key is hard-coded in `RootKey`; a local
+`IcAgent.call`, so a boundary node cannot change it. `IcAgent.query` is for data that something else pins: the document
+tree's `leaves`, which the proof pins (a wrong answer only makes the proof fail), and the circuit files, which the
+sha256 built into the app pins (a wrong answer is not used). The mainnet root key is hard-coded in `RootKey`; a local
 replica's key is passed in explicitly. The certificate check is tested on a real mainnet certificate (2022) with a
 delegation, and on every bit-flipped variant of it.
 
@@ -88,7 +92,8 @@ delegation, and on every bit-flipped variant of it.
   points the app at a local replica. Release builds ignore both extras. With the extras a debug build accepts the
   registry named in the link whatever the list says, because a local replica's canister ids are made on the spot.
   Without them a debug build is pinned like a release build. The registry must allow the requester that made the link
-  (`IPP_REQUESTERS` of `canisters/scripts/deploy-local.sh`).
+  (`IPP_REQUESTERS` of `canisters/scripts/deploy-local.sh`), and it must hold the circuit files, which the app downloads
+  from it (`IPP_FILES_DIR` of the same script): without them the app says that the registry does not offer the files.
 
 ## Reading the chip (`core/.../chip`, `android/.../nfc`)
 
@@ -196,12 +201,13 @@ real passport test.
   stays as the technical detail; every other refusal still says "The registry refused."
 - The prover's native library goes to `prover-native/out/jniLibs/arm64-v8a/libippprover.so` (`sourceSets.main.jniLibs` in
   `android/build.gradle.kts`; AGP does not strip it again). It is in `tools/native-allowlist.txt`, so `check-apk.sh`
-  accepts it and rejects any other `.so`. Circuits are read from `assets/circuits/<circuit id>.json`.
+  accepts it and rejects any other `.so`. The circuits are not in the APK: they are downloaded (see "Circuit files").
 
 **The registry's interface** is `canisters/registry/registry.did`. `RegistryDidTest` reads that file and checks the app against it: it
 builds Candid messages from the file's own types (a small `.did` parser and encoder in the tests, independent of the
 app's), feeds them to `RegistryClient`, and compares what the client sends with what the `.did` says for each method it
-calls (`request_info`, `document_tree`, `leaves`, `csca_entries`, `register_document`, `submit_proof`). Every status
+calls (`request_info`, `document_tree`, `leaves`, `csca_entries`, `register_document`, `submit_proof`, and
+`http_request` for a chunk of a file, whose answer it builds from the file's `HttpResponse`). Every status
 case and every `ChipAuth` case of the `.did` must be known to the app, and every field the app reads must exist. A
 rename in the canister fails CI here instead of failing on a phone. `request_info` is called as a replicated call;
 the others that change anything are update calls; the tree, the leaves and the trust anchors are queries. `result()`
@@ -275,13 +281,66 @@ commitments and find it in the registry. The tests fail on a constant or repeate
 data. And a request proof uses the registry's latest root, read just before proving and again after a registration; nothing
 about a tree is kept between runs, so the root of the phone's own registration does not reappear in its requests.
 
-**Circuit files.** `circuits/scripts/build-app-assets <dir>` (nargo 1.0.0 and bb 5.2.1 from `circuits/TOOLCHAIN`) compiles every
-circuit twice from source and writes `<circuit id>.json` (what the prover reads) and `.vk`; the Gradle build takes the
-directory `app/circuit-assets` (or `-Pipp.circuitAssets=<dir>`), checks every file against the committed
-`circuits/app-assets.manifest.json` (the sha256 of each, and that no file is missing or extra) and puts the programs into the
-APK as `assets/circuits/<id>.json`. A release build without them fails; a debug build only warns. In CI a first job
-builds them once and hands them to the build jobs as a one-day artifact; since each build job checks every file against the
-manifest, nothing about that hand-over needs trusting.
+**Circuit files: downloaded, not shipped** (`core/.../files`; the maintainer's decision of 29-30 Nov 2026). The 48 compiled
+circuits (`<circuit id>.json`, 109 MiB, 76 MiB of the old APK) are no longer in the APK, debug or release. The APK holds
+their **pins**: for each program its size, its sha256 and the sha256 of each of its chunks of 1 MiB (`CircuitPins`). The
+build writes them into the code from `canisters/registry/files.manifest.json` (`core/build.gradle.kts`), the manifest the
+registry canister is built with, so the app accepts exactly the files that canister takes in; `CircuitPinsTest` holds
+them to `circuits/app-assets.manifest.json`, the sha256 of the circuits as `circuits/scripts/build-app-assets` compiles
+them from source, and CI and the release build check that the manifest is what the compiled circuits give
+(`canisters/scripts/files-manifest check`). `tools/check-apk.sh` fails on an APK that has a circuit in it.
+
+- *From where.* From the registry of the request, which the app has checked against its own list (`RegistryPolicy`), and
+  from nowhere a link or a reply names. `RegistryClient.fileChunk` sends the query the HTTP gateway would send, to the
+  registry's own `http_request` (`GET /files/<file id>?chunk=<n>`), through the API endpoint the app uses for everything
+  else. **It does not use the gateway's address of the canister** (`<canister id>.raw.icp0.io`), for three reasons. That
+  host name carries the registry's canister id into DNS and the TLS server name, where every network the phone is on
+  reads it; through the API the id stays inside TLS, and the app names no host it did not name before. A local replica's
+  gateway refuses these files on `localhost` (they carry no certificate: 503) and serves them only for a host name a
+  phone does not resolve, so a phone on `adb reverse` could not download. And the raw domain is one dependency less.
+  `HostPolicy` now allows the three API hosts exactly and no host below them, so the app cannot reach a canister's own
+  host names at all.
+- *How.* `FileDownloader` fetches a file chunk by chunk. A chunk is taken only if the registry answered 200 with exactly
+  the pinned number of bytes and they hash to the chunk's pin; then it is appended to `<file id>.part`. When all chunks
+  are there the whole file must hash to its pin, and only then is it renamed into place (one rename). A download that
+  broke goes on where it stopped: the chunks an earlier try left are hashed again before they are built on. A file is
+  hashed once more every time it is read for a proof (`FileStore.read`); one that no longer matches is deleted and fetched
+  again. The answers are not certified, and need not be: the pins are what makes a file the right one (a wrong answer,
+  from the canister or from a node on the way, fails the hash). A query's answer holds one chunk of at most 1 MiB, well
+  under the 2 MiB a message of the IC carries.
+- *When, and what a download tells (T16).* In a request, after the app knows which circuits the document needs and
+  before the first proof (`CircuitSource.prepare`, the step "Download the proof files" with the megabytes so far).
+  Fetching exactly those circuits would tell a watcher which algorithms the document uses, which narrows its country.
+  So (`Blur`): with any request circuit come all four (3.2 MiB; nothing then says which chip key the document has, and
+  a remembered document's later requests fetch nothing); with each of the three registration circuits come two others of
+  the same step (`Blur.OTHERS`); and the order of the files does not depend on which are needed. The others and the
+  order are drawn with a random value the phone makes once (`Settings.downloadSeed`; it says nothing about a document),
+  so the same document always brings the same thirteen files and a second try shows nothing new. **This blurs, it does
+  not hide**: the needed circuits are among those fetched, and someone who knows which combinations real countries use
+  can still narrow it. It has a price: a document needs 1.9 to 15.8 MiB itself (2.7 MiB for the most common kind, an RSA
+  chain with SHA-256), and with the others it fetches 20 to 31 MiB, 25 on average, once. What hides it is "Download
+  everything now" (About and licences, "Proof files": 109 MiB, once, and no document needs a download after it); the
+  same screen says in plain words what a download tells, shows how many files are on the phone and deletes them.
+  The registration that follows names its three circuits to the registry anyway (`circuit_id` in `register_document`),
+  so the blur is against whoever watches the download, not against the registry.
+- *When it does not work.* A registry that does not have the files (404, or one from before it served files), a wrong
+  file and no network each end in the failure screen with a sentence of their own ("The registry does not offer the
+  proof files right now...", "...was not the one this app expects...", "The network could not be reached..."), "Nothing
+  was sent" and "Try again", which goes on with what has arrived. Nothing is proved, registered or sent before the
+  circuits are there (`ProofFlowTest`).
+- *Where they are kept.* In `noBackupFilesDir/circuits`: public files, the same for everyone, with no note of which
+  document they were fetched for (with the others that came along, the folder does not say it either).
+- *Against a real canister.* `LocalRegistryFilesTest` fetches all 48 circuits from the registry of a local IC through the
+  app's own client and checks each against its pin. It runs when the build names a local IC
+  (`tools/build.sh -Pipp.localIc=<canisters.json> :core:test --tests '*LocalRegistryFilesTest'`) and is skipped otherwise.
+
+**The SRS stays in the APK.** Every proof needs it, whatever the document, and the prover loads the whole file once per
+process, so fetching it on demand would save nobody a byte: it would only move 64 MiB from the installation to the first
+proof (about a minute more at 10 Mbit/s, on top of a registration that takes about as long, while a request is waiting),
+and make the first proof of every user depend on a download with no fallback. Without the circuits the release APK is
+103.9 MiB (a debug build 105.7 MiB, where it was 182.2 MiB with them); without the SRS as well it would be 39.9 MiB, at
+that price. What shipping it costs: every update of the app carries the same 64 MiB again. The table of what the APK is
+made of is in docs/RELEASING.md.
 
 **The prover.** `NativeProverAdapter` puts the prover teammate's `NativeProver` (`libippprover.so`, built from source in
 `app/prover-native`) behind `Prover`: `prove` returns the proof and the public inputs decoded from the library's answer, and the
@@ -541,6 +600,10 @@ up, sealed with AES-256-GCM keys that live in the Android Keystore (`store/Keyst
   opts in; the brief for this feature said "default on", so this is a decision for the maintainer, and one constant.
   Turning it off stops the noting and leaves what is there until the user deletes it.
 - The phone's proving speed: one number in the app's preferences (see "Proving").
+- **The circuit files** the app downloaded (see "Circuit files"): public files, the same on every phone, in a folder the
+  system does not back up, and with them one random value in the app's preferences that decides which other files come
+  along with the ones a document needs. Neither says which document was read. "Proof files" (About and licences) shows
+  how many are there and deletes them.
 
 **Not run on a phone**: BAC and PACE on a real chip (BAC is run against a scripted chip that checks the keys and the MAC;
 PACE from kept bytes is tested only by the spec being equal to the one JMRTD builds from the fields), the Keystore keys (the 30 seconds, StrongBox, the locked phone), the confirm screen and the
@@ -612,9 +675,13 @@ documentation: CI draws and checks the screens but compares them with nothing.
 
 They run with the unit tests and in `tools/check-apk.sh`, and fail the build on:
 
-- any URL in shipped code or configuration whose host is not an IC boundary node (`icp-api.io`, `icp0.io`, `ic0.app`,
-  and `localhost` for tests). Keep other URLs out of source comments, put them in docs;
-- any code that opens a connection outside the one transport class, which refuses other hosts itself (`HostPolicy`);
+- any URL in shipped code or configuration whose host is not the API host of an IC boundary node (`icp-api.io`,
+  `icp0.io`, `ic0.app`, and `localhost` for tests). Keep other URLs out of source comments, put them in docs;
+- any code that opens a connection outside the one transport class, which refuses other hosts itself (`HostPolicy`).
+  The three hosts are allowed exactly: no host below them, so not a canister's own names either (`<canister
+  id>.icp0.io`, `<canister id>.raw.icp0.io`), which would put a canister id into DNS and the TLS server name. The network
+  security configuration lists the same three without their subdomains;
+- a compiled circuit in the APK (`assets/circuits/`): the app downloads them;
 - any permission besides NFC, INTERNET and CAMERA, and any service, receiver or provider in the manifest;
 - a dependency from Google services, Firebase, ML Kit, Play, analytics, crash reporting or install referrer, or any
   AndroidX library;

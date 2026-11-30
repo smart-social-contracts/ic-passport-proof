@@ -126,6 +126,8 @@ class ProvingScreen(private val ui: Ui, private val words: Words) {
             val title = words.of(step.step)
             val about = step.estimateMillis?.let(words::duration)
             val took = words.duration(step.elapsedMillis)
+            // A download says how far it is, not how long it may take: that is the network's to know.
+            val fetched = step.download?.let { ui.text(R.string.step_bytes, words.megabytes(it.doneBytes), words.megabytes(it.totalBytes)) }
             done.visibility = visibleIf(step.status == StepStatus.DONE)
             waiting.visibility = visibleIf(step.status == StepStatus.WAITING)
             running.visibility = visibleIf(step.status == StepStatus.RUNNING)
@@ -134,7 +136,7 @@ class ProvingScreen(private val ui: Ui, private val words: Words) {
             name.setTextColor(ui.color(if (step.status == StepStatus.WAITING) R.color.ink_soft else R.color.ink))
             time.text = when (step.status) {
                 StepStatus.DONE -> took
-                StepStatus.RUNNING -> if (about == null) took else ui.text(R.string.step_of_about, took, about)
+                StepStatus.RUNNING -> fetched ?: if (about == null) took else ui.text(R.string.step_of_about, took, about)
                 StepStatus.WAITING -> if (about == null) "" else ui.text(R.string.step_about, about)
             }
             time.visibility = if (time.text.isEmpty()) View.GONE else View.VISIBLE

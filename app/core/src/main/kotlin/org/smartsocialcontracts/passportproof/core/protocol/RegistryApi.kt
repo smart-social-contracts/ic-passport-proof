@@ -18,6 +18,12 @@ class LeafInfo(val index: Long, val root: ByteArray)
 /** One trust-anchor leaf of the registry: the phone builds its own path to `csca_root` from all of them. */
 class CscaEntry(val index: Long, val leaf: ByteArray, val country: String, val notAfter: Long, val fingerprint: ByteArray, val publicKey: ByteArray)
 
+/**
+ * The registry's answer when asked for one chunk of one of the files it serves: the HTTP status its `http_request` gives
+ * (200, or 404 while the file is not uploaded) and the bytes that came with it.
+ */
+class FileChunk(val status: Int, val body: ByteArray)
+
 /** How much the chip proved to the registry (protocol section 4). */
 enum class ChipAuth(val caseName: String) {
     AA_FRESH("aa_fresh"),
@@ -69,12 +75,16 @@ interface RegistryApi {
     /** Registers a document for [requestId], which must be an open request of an allowed requester (protocol section 8). */
     fun registerDocument(requestId: Long, proofs: List<ProofData>): LeafInfo
     fun submitProof(requestId: Long, proof: ProofData): Verified
+
+    /** Chunk [chunk] of the file [fileId], as the registry's `http_request` answers `GET /files/<file id>?chunk=<n>`. */
+    fun fileChunk(fileId: String, chunk: Int): FileChunk
 }
 
 /**
  * [RegistryApi] over the IC client. What the app shows or acts on (`request_info`, the results of `register_document`
  * and `submit_proof`) comes from certified calls. The document tree and its leaves come from plain queries: the proof
  * pins them, since its `tree_root` must be one of the registry's recent roots, so a wrong answer only fails the proof.
+ * The files come from plain queries too, and the sha256 the app pins for each is what makes one the right file.
  */
 class RegistryClient(private val agent: CanisterCalls, override val canister: Principal) : RegistryApi {
     override fun requestInfo(requestId: Long): RequestInfo? {
@@ -126,6 +136,24 @@ class RegistryClient(private val agent: CanisterCalls, override val canister: Pr
         )
     }
 
+    /**
+     * The query the HTTP gateway would send for `GET /files/<file id>?chunk=<n>`, sent by the app itself to the endpoint
+     * it uses for everything else. So a download names no host of its own: the gateway's address for a canister carries
+     * the canister id in the host name, which every network on the way can read. `certificate_version` is left out (it is
+     * optional): the files are not certified.
+     */
+    override fun fileChunk(fileId: String, chunk: Int): FileChunk {
+        val request = CandidValue.record(
+            "method" to CandidValue.Text("GET"),
+            "url" to CandidValue.Text("/files/$fileId?chunk=$chunk"),
+            "headers" to CandidValue.Vec(emptyList()),
+            "body" to CandidValue.Blob(ByteArray(0)),
+        )
+        val reply = record(CandidDecoder.decode(agent.query(canister, "http_request", CandidEncoder.encode(listOf(HTTP_REQUEST_TYPE to request)))).singleOrNull())
+        val status = (reply["status_code"] as? CandidValue.Num)?.value ?: bad("status_code")
+        return FileChunk(status.toInt(), blob(reply, "body"))
+    }
+
     /** `Result<T, text>` is `variant { Ok : T; Err : text }`. Returns the record of `Ok`, or throws what `Err` says. */
     private fun result(reply: List<CandidValue>): CandidValue.Record {
         val variant = reply.singleOrNull() as? CandidValue.Variant ?: bad("result")
@@ -151,5 +179,13 @@ class RegistryClient(private val agent: CanisterCalls, override val canister: Pr
 
     private companion object {
         val PROOF_TYPE = CandidType.Record(listOf("circuit_id" to CandidType.Text, "proof" to CandidType.Blob, "public_inputs" to CandidType.Blob))
+        val HTTP_REQUEST_TYPE = CandidType.Record(
+            listOf(
+                "method" to CandidType.Text,
+                "url" to CandidType.Text,
+                "headers" to CandidType.Vec(CandidType.Tuple(listOf(CandidType.Text, CandidType.Text))),
+                "body" to CandidType.Blob,
+            ),
+        )
     }
 }

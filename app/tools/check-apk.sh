@@ -59,6 +59,10 @@ if [ "$imported" != "$allowed" ]; then
   fail "$jp2 imports other functions than tools/libippjp2-imports.txt lists. Imported but not listed: ${extra:-none}. Listed but not imported: ${missing:-none}"
 fi
 
+# The compiled circuits are not in the APK (they were 76 MiB of it): the app downloads them and holds each to its pin.
+# assets/circuits/ is where the build used to put them, so nothing may be there.
+if found -E '^assets/circuits/' <<<"$entries"; then fail "the APK contains compiled circuits (assets/circuits/); the app downloads them, they are not shipped"; fi
+
 # The dex files go to a file before they are searched (see found).
 unzip -p "$apk" 'classes*.dex' > "$work/classes.dex" || fail "unzip could not read the dex files of $apk"
 found -aq 'org/smartsocialcontracts/passportproof/jp2/Jpeg2000' "$work/classes.dex" || fail "the app's code does not name the class that $jp2 exports its function for"
@@ -68,7 +72,8 @@ if found -aqE 'com/google/android/(gms|play|datatransport)|com/google/firebase|c
   fail "dex files reference Google services, Firebase, ML Kit, Play or AndroidX classes"
 fi
 
-# R2: no URL in the dex files or resources names a host other than a boundary node or a local replica.
+# R2: no URL in the dex files or resources names a host other than a boundary node's API or a local replica. A host below
+# one (<canister id>.icp0.io, <canister id>.raw.icp0.io) is not one: the app asks canisters through the API only.
 # schemas.android.com is an XML namespace, www.bouncycastle.org and similar appear in documentation strings only.
 cp "$work/classes.dex" "$work/text"
 unzip -p "$apk" 'resources.arsc' >> "$work/text" || fail "unzip could not read resources.arsc of $apk"
@@ -77,7 +82,7 @@ urls="$(grep -aoE '(https?|wss?)://[A-Za-z0-9._-]+' "$work/text" || [ $? -eq 1 ]
 hosts="$(sed -E 's|^[a-z]+://||' <<<"$urls" | sort -u)"
 for h in $hosts; do
   case $h in
-    icp-api.io|icp0.io|ic0.app|*.icp0.io|*.ic0.app|localhost|127.0.0.1|schemas.android.com) ;;
+    icp-api.io|icp0.io|ic0.app|localhost|127.0.0.1|schemas.android.com) ;;
     *) found -qxF "$h" <(grep -v '^#' "$here/url-allowlist.txt") || fail "APK contains a URL with host '$h' (add it to tools/url-allowlist.txt only if it is documentation text, never a request target)" ;;
   esac
 done

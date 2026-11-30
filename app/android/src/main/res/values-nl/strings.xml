@@ -160,7 +160,7 @@
     <string name="prove_chip_no_key">Dit paspoort heeft geen chipsleutel, dus de chip kan niet laten zien dat hij echt aanwezig is.</string>
     <string name="prove_chip_not_asked">De chip is niet gevraagd te laten zien dat hij echt aanwezig is.</string>
     <string name="prove_chip_no_answer">De chip heeft een sleutel, maar gaf geen antwoord op de chipcontrole.</string>
-    <string name="prove_local">Het bewijs wordt op deze telefoon gemaakt. De eerste keer wordt het paspoort ook geregistreerd, wat langer duurt.</string>
+    <string name="prove_local">Het bewijs wordt op deze telefoon gemaakt. De eerste keer worden de benodigde bestanden gedownload en wordt het paspoort geregistreerd, wat langer duurt.</string>
     <string name="prove_remember">Onthoud dit document</string>
     <string name="prove_remember_note">De volgende keer wordt het registreren overgeslagen en het document komt in Mijn documenten te staan. Alleen op deze telefoon bewaard, versleuteld achter je schermvergrendeling: een bijnaam, het land, de vervaldatum en de laatste drie tekens van het nummer, en een code die de chip opent, tenzij je dat uitzet. Je naam niet, tenzij je dat aanzet.</string>
     <string name="prove_no_lock">Stel een schermvergrendeling in op deze telefoon om documenten te onthouden.</string>
@@ -180,6 +180,8 @@
     <string name="step_register">Registreer het paspoort</string>
     <string name="step_request">Bewijs wat gevraagd is</string>
     <string name="step_send">Verstuur het bewijs</string>
+    <string name="step_download">Download de bewijsbestanden</string>
+    <string name="step_bytes">%1$s van %2$s MB</string>
     <string name="step_now">Stap %1$d van %2$d: %3$s.</string>
     <string name="step_now_about">Stap %1$d van %2$d: %3$s. Ongeveer %4$s.</string>
     <string name="step_about">ongeveer %s</string>
@@ -215,7 +217,8 @@
     <string name="flow_chip_no_answer">De aanvrager heeft de chip nodig om te laten zien dat hij echt aanwezig is, maar de chip gaf geen antwoord op de chipcontrole. Lees het paspoort opnieuw.</string>
     <string name="prover_missing">De prover-bibliotheek zit niet in deze build, dus er kan geen bewijs worden gemaakt.</string>
     <string name="prover_refused">De prover weigerde de invoer van dit circuit, of kon de bestanden ervan niet lezen.</string>
-    <string name="circuit_missing">Het circuit “%s” zit niet in deze build.</string>
+    <string name="error_files_not_served">Het register biedt de bewijsbestanden nu niet aan, dus ze konden niet worden gedownload. Probeer het later opnieuw.</string>
+    <string name="error_files_wrong">Een gedownload bewijsbestand was niet het bestand dat deze app verwacht, dus het is niet gebruikt. Probeer het opnieuw.</string>
 
     <!-- A document the app cannot prove yet -->
     <string name="unsupported_title">Dit document wordt nog niet ondersteund</string>
@@ -301,6 +304,19 @@
 
     <!-- About and licences -->
     <string name="licences_title">Info en licenties</string>
+    <string name="files_title">Bewijsbestanden</string>
+    <string name="files_count">%1$d van %2$d</string>
+    <string name="files_lead">Om een bewijs te maken heeft de app programmabestanden nodig die passen bij de manier waarop een paspoort zijn gegevens beschermt. Ze zijn openbaar en voor iedereen gelijk. De app gebruikt een bestand alleen als het overeenkomt met de vingerafdruk die in de app is ingebouwd.</string>
+    <string name="files_have">Op deze telefoon: %1$d van %2$d bestanden, %3$s MB.</string>
+    <string name="files_tells_title">Wat een download verraadt</string>
+    <string name="files_tells">De bestanden die een paspoort nodig heeft, worden gedownload wanneer het voor het eerst wordt gebruikt, samen met andere die het niet nodig heeft, zodat de download minder over het paspoort zegt. Wie de download bekijkt, kan toch nog afleiden hoe je paspoort zijn gegevens beschermt, en daarmee welke landen het kunnen hebben uitgegeven. Als je eerst alles downloadt, zegt een download niets over je paspoort.</string>
+    <string name="files_download_all">Nu alles downloaden (%s MB)</string>
+    <string name="files_delete">Gedownloade bestanden verwijderen</string>
+    <string name="files_downloading">Bezig met downloaden: %1$s van %2$s MB</string>
+    <string name="files_starting">Download wordt gestart…</string>
+    <string name="files_downloading_note">Houd de app open. Het scherm blijft aan. Als de download stopt, gaat hij later verder waar hij gebleven was.</string>
+    <string name="files_stop">Stoppen</string>
+    <string name="files_no_registry">In deze versie van de app is geen register ingesteld. Er is dus nog geen plek om de bestanden van te downloaden.</string>
     <!-- The photo (R9) -->
     <string name="document_show_photo">Foto tonen</string>
     <string name="document_photo_later">De foto wordt gelezen als je dit document de volgende keer voor een verzoek kiest, of nu met de knop hieronder.</string>

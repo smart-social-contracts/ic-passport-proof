@@ -138,27 +138,33 @@ If any check fails, stop and do not publish. Nothing is lost: the draft can be d
 
 ## What the APK weighs
 
-`build/apk-size.py` prints this for every build (the draft's notes and the workflow run's summary carry it). Measured in CI
-on 29 Nov 2026, from commit `530ed8f` of main, with all 36 circuits of `circuits/bin`:
+`build/apk-size.py` prints this for every build (the draft's notes and the workflow run's summary carry it). Measured on
+30 Nov 2026 on a local build of the unsigned release APK, from the branch that took the compiled circuits out of the APK:
 
 | Part | Files | Uncompressed | In the APK | Share |
 |---|---:|---:|---:|---:|
-| SRS (`assets/srs`, 2^20 G1 points and the G2 point) | 2 | 64.0 MiB | 64.0 MiB | 40.8% |
-| compiled circuits (`assets/circuits`) | 36 | 78.2 MiB | 53.4 MiB | 34.0% |
-| prover library (`libippprover.so`, arm64) | 1 | 18.8 MiB | 18.8 MiB | 12.0% |
-| MRZ language data (`assets/tessdata`) | 1 | 10.9 MiB | 10.4 MiB | 6.6% |
-| other native libraries (Tesseract, Leptonica, libjpeg, libpng) | 4 | 7.5 MiB | 7.5 MiB | 4.8% |
-| dex code | 1 | 6.4 MiB | 2.6 MiB | 1.6% |
-| resources, manifest, licences, zip structure | 27 | 0.3 MiB | 0.2 MiB | 0.1% |
-| **APK file** | | | **156.8 MiB** (164,437,524 bytes) | |
+| SRS (`assets/srs`, 2^20 G1 points and the G2 point) | 2 | 64.0 MiB | 64.0 MiB | 61.6% |
+| prover library (`libippprover.so`, arm64) | 1 | 18.8 MiB | 18.8 MiB | 18.1% |
+| MRZ language data (`assets/tessdata`) | 1 | 10.9 MiB | 10.4 MiB | 10.0% |
+| other native libraries (Tesseract, Leptonica, libjpeg, libpng) | 4 | 7.5 MiB | 7.5 MiB | 7.2% |
+| dex code | 1 | 6.6 MiB | 2.6 MiB | 2.5% |
+| JPEG 2000 decoder (`libippjp2.so`) | 1 | 0.2 MiB | 0.2 MiB | 0.2% |
+| resources, manifest, licences, zip structure | 45 | 0.5 MiB | 0.4 MiB | 0.4% |
+| **APK file** | | | **103.9 MiB** (108,948,092 bytes) | |
 
-- **The SRS is the largest part and does not compress** (64.0 MiB in the zip for 64.0 MiB of file): it is a list of curve
-  points. Its size does not depend on the circuits except through the largest one: 2^20 points is the next power of two
-  above what the biggest circuits need.
-- **The circuits compress, and the zip's compression matters.** A compiled circuit is JSON whose bytecode is base64 of a
-  gzip stream. Deflate takes it to 68% of its size (78.2 MiB to 53.4 MiB; zlib on the first seven circuits gave 0.685),
-  which is more than undoing the base64 would give (75%). It saves 25 MiB, a sixth of the APK. AGP compresses them by
-  default, so there is no setting to change.
+- **The compiled circuits are not in the APK.** The app downloads the ones a document needs from the registry canister
+  and holds each to the sha256 pins in its code (app/README.md, "Circuit files"); `app/tools/check-apk.sh` fails on an APK
+  that has one. With all 48 of them (109.1 MiB, 76.5 MiB after the zip's compression) a debug build of main was
+  182.2 MiB (191,065,342 bytes); the same debug build without them is 105.7 MiB (110,838,806 bytes). A phone then
+  fetches 20 to 31 MiB for the first document of a kind (2 to 16 MiB that the document needs, and others so that the
+  download says less about it), or all 109 MiB at once if the user asks for that.
+- **The SRS is now the largest part, and it stays.** It does not compress (64.0 MiB in the zip for 64.0 MiB of file): it
+  is a list of curve points. Its size does not depend on the circuits except through the largest one: 2^20 points is the
+  next power of two above what the biggest circuits need. Every proof needs all of it, whatever the document, and the
+  prover loads it once per process, so downloading it on demand would save nobody a byte: it would move 64 MiB from the
+  installation to the first proof (about a minute at 10 Mbit/s, while a request waits) and make every first proof
+  depend on a download. Without it the APK would be 39.9 MiB. The price of shipping it is that every update of the app
+  carries it again.
 - The native libraries are stored uncompressed and aligned to 16 KiB, so the system can map them from the APK. The prover
   library alone would shrink by about 11 MB if it were compressed (its gzip is 7.6 MB, `app/prover-native/README.md`), at
   the price of unpacking it to the phone's storage.

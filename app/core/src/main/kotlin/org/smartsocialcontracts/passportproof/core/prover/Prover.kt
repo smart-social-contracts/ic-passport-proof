@@ -65,8 +65,14 @@ interface Prover {
     }
 }
 
-/** Where the compiled circuits come from: the app's assets. A circuit that is not bundled is an error, not a fallback. */
+/** Where the compiled circuits come from. A circuit that is not there is an error: no other one stands in for it. */
 fun interface CircuitSource {
     @Throws(ProverException::class)
     fun circuit(circuitId: String): ByteArray
+
+    /**
+     * Called once in a run, before its first proof, with the circuits the run will prove. A source that has to fetch its
+     * circuits does it now, and reports the bytes as they arrive; it reports nothing if nothing had to be fetched.
+     */
+    fun prepare(circuitIds: List<String>, onProgress: (doneBytes: Long, totalBytes: Long) -> Unit) {}
 }
