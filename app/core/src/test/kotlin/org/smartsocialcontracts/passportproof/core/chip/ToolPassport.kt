@@ -25,12 +25,13 @@ class ToolPassport private constructor(profile: String) {
     val dg1 = file("EF.DG1.bin")!!
     val dg15: ByteArray? = file("EF.DG15.bin")
 
-    val key: MrzKey = (json["access_key"] as Map<*, *>).let {
+    /** What the user types. */
+    val typed: MrzKey = (json["access_key"] as Map<*, *>).let {
         MrzKey.fromFields(it["document_number"] as String, it["date_of_birth"] as String, it["date_of_expiry"] as String)
     }
-    val documentNumber get() = key.documentNumber
-    val birthDate get() = key.birthDate
-    val expiryDate get() = key.expiryDate
+
+    /** What opens this document's chip, as the app derives it from [typed]. */
+    val key: ChipAccessKey = typed.accessKey()
 
     val aaPublic: RSAPublicKey? = dg15?.let { DG15File(ByteArrayInputStream(it)).publicKey as RSAPublicKey }
 
@@ -68,11 +69,9 @@ class ToolPassport private constructor(profile: String) {
 class ReplayChipReader(private val passport: ToolPassport, private val flipAaBit: Boolean = false) : ChipReader {
     val challenges = mutableListOf<ByteArray?>()
 
-    override fun read(key: MrzKey, aaChallenge: ByteArray?, onEvent: (ChipEvent) -> Unit): ChipData {
+    override fun read(key: ChipAccessKey, aaChallenge: ByteArray?, onEvent: (ChipEvent) -> Unit): ChipData {
         challenges.add(aaChallenge)
-        if (key.documentNumber != passport.documentNumber || key.birthDate != passport.birthDate || key.expiryDate != passport.expiryDate) {
-            throw ChipException(ChipFailure.ACCESS_DENIED, "wrong key")
-        }
+        if (key != passport.key) throw ChipException(ChipFailure.ACCESS_DENIED, "wrong key")
         val outcome = when {
             passport.dg15 == null -> ActiveAuthOutcome.NotSupported
             aaChallenge == null -> ActiveAuthOutcome.Skipped

@@ -1,5 +1,6 @@
 package org.smartsocialcontracts.passportproof.core.documents
 
+import org.smartsocialcontracts.passportproof.core.chip.ChipAccessKey
 import org.smartsocialcontracts.passportproof.core.chip.ChipData
 import org.smartsocialcontracts.passportproof.core.flow.DocumentOpening
 import java.security.SecureRandom
@@ -51,8 +52,8 @@ class Documents(
     val count get() = storage.ids().size + if (firstVersion.exists()) 1 else 0
 
     /**
-     * Moves the document version 0.1.0-rc.1 kept into the list, without a nickname and without the holder's name, and
-     * deletes the old file. Writing to the list needs the screen lock, so this is for the moment the list was unlocked.
+     * Moves the document version 0.1.0-rc.1 kept into the list, without a nickname, the holder's name or a chip key (the
+     * next read with typed details fills that in), and deletes the old file. Writing to the list needs the screen lock, so this is for the moment the list was unlocked.
      * If the old file cannot be opened any more there is nothing to move, and it goes as well.
      */
     fun moveFirstVersion() {
@@ -85,9 +86,13 @@ class Documents(
     /** The remembered document that is the one just read, if any. */
     fun find(chip: ChipData): RememberedDocument? = all().firstOrNull { it.isFor(chip) }
 
-    /** Remembers the document behind [opening] under [nickname]. The holder's name is kept only if [showName] is on. */
-    fun remember(opening: DocumentOpening, nickname: String, showName: Boolean): RememberedDocument =
-        RememberedDocument.of(newId(), opening, nickname, showName).also(::save)
+    /**
+     * Remembers the document behind [opening] under [nickname]. The holder's name is kept only if [showName] is on, and
+     * [readWith], the key that just opened the chip, only if [keepChipKey] is. A document remembered without a key to
+     * keep gets one from the next read with typed details ([seen]).
+     */
+    fun remember(opening: DocumentOpening, nickname: String, showName: Boolean, readWith: ChipAccessKey? = null, keepChipKey: Boolean = true): RememberedDocument =
+        RememberedDocument.of(newId(), opening, nickname, showName, keepChipKey, readWith).also(::save)
 
     fun rename(document: RememberedDocument, nickname: String): RememberedDocument = document.copy(nickname = nickname).also(::save)
 
@@ -98,10 +103,22 @@ class Documents(
     fun showName(document: RememberedDocument, show: Boolean): RememberedDocument =
         document.copy(showName = show, name = document.name.takeIf { show }).also(::save)
 
-    /** The document was just read: the moment to fill in a name the user asked to see. */
-    fun seen(document: RememberedDocument, chip: ChipData): RememberedDocument {
-        if (!document.showName || document.name != null || !document.isFor(chip)) return document
-        return document.copy(name = DocumentFacts.of(chip.dg1).name).also(::save)
+    /**
+     * Turning the key off deletes it at once. Turning it on only notes the wish: the key appears the next time the chip
+     * is read with typed details ([seen]).
+     */
+    fun keepChipKey(document: RememberedDocument, keep: Boolean): RememberedDocument =
+        document.copy(keepChipKey = keep, chipKey = document.chipKey.takeIf { keep }).also(::save)
+
+    /**
+     * The document was just read with [readWith]: the moment to fill in a name the user asked to see and the key the
+     * user asked to keep. Only what changed is written, so a read with the key that is stored needs no writing.
+     */
+    fun seen(document: RememberedDocument, chip: ChipData, readWith: ChipAccessKey?): RememberedDocument {
+        if (!document.isFor(chip)) return document
+        val named = if (document.showName && document.name == null) document.copy(name = DocumentFacts.of(chip.dg1).name) else document
+        val keyed = if (named.keepChipKey && readWith != null && named.chipKey != readWith) named.copy(chipKey = readWith) else named
+        return if (keyed === document) document else keyed.also(::save)
     }
 
     fun delete(document: RememberedDocument) = storage.delete(document.id)

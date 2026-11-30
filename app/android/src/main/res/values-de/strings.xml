@@ -63,7 +63,7 @@
 
     <!-- The details that open the chip -->
     <string name="mrz_title">Ihr Reisepass</string>
-    <string name="mrz_lead">Diese Angaben öffnen den Chip. Sie bleiben auf diesem Smartphone und werden nicht gespeichert.</string>
+    <string name="mrz_lead">Diese Angaben öffnen den Chip. Sie bleiben auf diesem Smartphone und werden nicht gespeichert. Wenn Sie das Dokument merken, wird ein daraus gebildeter Code aufbewahrt.</string>
     <string name="mrz_camera">Mit der Kamera lesen</string>
     <string name="mrz_number">Dokumentnummer</string>
     <string name="mrz_birth">Geburtsdatum</string>
@@ -82,6 +82,9 @@
     <string name="mrz_from_camera">Mit der Kamera gelesen. Vergleichen Sie jeden Wert mit Ihrem Dokument, bevor Sie fortfahren.</string>
     <string name="mrz_choose">Aus Meine Dokumente wählen</string>
     <string name="mrz_chosen">Sie haben „%s“ gewählt. Das Ablaufdatum ist eingetragen. Geben Sie den Rest ein.</string>
+    <string name="mrz_will_save">Diese Angaben werden als Code für diesen Reisepass gespeichert, verschlüsselt hinter Ihrer Bildschirmsperre, damit Sie sie nicht noch einmal eingeben müssen.</string>
+    <string name="mrz_may_save">Wenn dieser Reisepass eines Ihrer gemerkten Dokumente ist, wird ein aus diesen Angaben gebildeter Code dafür gespeichert, verschlüsselt hinter Ihrer Bildschirmsperre, außer Sie haben das für ihn ausgeschaltet.</string>
+    <string name="mrz_saved_refused">Die gespeicherten Angaben haben den Chip dieses Reisepasses nicht geöffnet. Ist es der, den Sie gewählt haben? Geben Sie seine Angaben noch einmal ein.</string>
     <string name="mrz_personal_number">Persönliche Nummer</string>
     <string name="mrz_whole_zone">Die Zone als Ganzes</string>
     <string name="mrz_problem_number">Die Dokumentnummer hat 1 bis 9 Buchstaben und Ziffern.</string>
@@ -121,6 +124,7 @@
     <string name="scan_position_middle">in der Mitte der Rückseite</string>
     <string name="scan_position_bottom">im unteren Teil der Rückseite</string>
     <string name="scan_waiting">Warten auf den Reisepass…</string>
+    <string name="scan_saved">Es werden die für „%s“ gespeicherten Angaben verwendet. Nichts einzugeben.</string>
     <string name="scan_connecting">Reisepass gefunden. Halten Sie still.</string>
     <string name="scan_unlocking">Chip wird entsperrt…</string>
     <string name="scan_reading_list">Dateiliste des Chips wird gelesen…</string>
@@ -158,7 +162,7 @@
     <string name="prove_chip_no_answer">Der Chip hat einen Schlüssel, hat die Prüfung aber nicht beantwortet.</string>
     <string name="prove_local">Der Nachweis wird auf diesem Smartphone erstellt. Beim ersten Mal wird der Reisepass auch registriert, was länger dauert.</string>
     <string name="prove_remember">Dieses Dokument merken</string>
-    <string name="prove_remember_note">Beim nächsten Mal entfällt das Registrieren, und das Dokument erscheint in Meine Dokumente. Nur auf diesem Smartphone gespeichert, verschlüsselt hinter Ihrer Bildschirmsperre: ein Spitzname, das Land, das Ablaufdatum und die letzten drei Zeichen der Nummer. Nicht Ihr Name, außer Sie schalten es ein.</string>
+    <string name="prove_remember_note">Beim nächsten Mal entfällt das Registrieren, und das Dokument erscheint in Meine Dokumente. Nur auf diesem Smartphone gespeichert, verschlüsselt hinter Ihrer Bildschirmsperre: ein Spitzname, das Land, das Ablaufdatum und die letzten drei Zeichen der Nummer, dazu ein Code, der den Chip öffnet, außer Sie schalten das aus. Nicht Ihr Name, außer Sie schalten es ein.</string>
     <string name="prove_no_lock">Richten Sie auf diesem Smartphone eine Bildschirmsperre ein, um Dokumente zu merken.</string>
     <string name="prove_known">Das ist „%s“ aus Meine Dokumente. Das Registrieren entfällt, wenn das Dokument noch registriert ist.</string>
     <string name="prove_not_chosen">Das ist nicht „%s“, das Dokument, das Sie gewählt haben. Es wird das Dokument verwendet, das gelesen wurde.</string>
@@ -194,6 +198,7 @@
     <string name="error_certificate">Die Antwort konnte nicht mit dem Root-Schlüssel des Netzwerks geprüft werden und wurde deshalb ignoriert.</string>
     <string name="error_rejected">Der Dienst hat die Anfrage zurückgewiesen.</string>
     <string name="error_refused">Das Register hat es zurückgewiesen.</string>
+    <string name="error_already_answered">Dieser Reisepass hat diesem Dienst für diesen Zweck schon geantwortet. Jeder Reisepass zählt nur einmal.</string>
     <string name="error_proof">Der Nachweis konnte nicht erstellt werden.</string>
     <string name="error_format">Die Antwort des Netzwerks hatte nicht das erwartete Format.</string>
     <string name="error_network">Das Netzwerk war nicht erreichbar. Prüfen Sie die Verbindung und versuchen Sie es erneut.</string>
@@ -272,7 +277,7 @@
     <string name="documents_add">Reisepass hinzufügen</string>
     <string name="add_save">Zu Meine Dokumente hinzufügen</string>
     <string name="add_later">Er wird registriert, wenn Sie zum ersten Mal eine Anfrage damit beantworten. Jetzt wird nichts gesendet.</string>
-    <string name="add_kept">Nur auf diesem Smartphone gespeichert, verschlüsselt hinter Ihrer Bildschirmsperre: ein Spitzname, das Land, das Ablaufdatum und die letzten drei Zeichen der Nummer. Nicht Ihr Name, außer Sie schalten es ein.</string>
+    <string name="add_kept">Nur auf diesem Smartphone gespeichert, verschlüsselt hinter Ihrer Bildschirmsperre: ein Spitzname, das Land, das Ablaufdatum und die letzten drei Zeichen der Nummer, dazu ein Code, der den Chip öffnet, außer Sie schalten das aus. Nicht Ihr Name, außer Sie schalten es ein.</string>
     <string name="add_already">Dieser Reisepass ist schon in Meine Dokumente: „%s“.</string>
     <string name="documents_which">Welches Dokument?</string>
     <string name="document_unnamed">Dokument</string>
@@ -284,6 +289,10 @@
     <string name="document_nickname_hint">Mein Reisepass</string>
     <string name="document_show_name">Namen anzeigen</string>
     <string name="document_name_later">Der Name erscheint, nachdem Sie dieses Dokument das nächste Mal gelesen haben.</string>
+    <string name="document_keep_key">Merken, wie der Chip geöffnet wird</string>
+    <string name="document_key_on">Bewahrt einen aus Nummer und Daten gebildeten Code auf, verschlüsselt hinter Ihrer Bildschirmsperre, damit Sie sie nicht erneut scannen oder eingeben müssen. Ausschalten löscht ihn.</string>
+    <string name="document_key_later">Noch nichts gespeichert. Der Code wird beim nächsten Lesen dieses Reisepasses mit eingegebenen Angaben gespeichert.</string>
+    <string name="document_key_off">Es wird kein Code gespeichert. Sie scannen oder geben die Angaben jedes Mal neu ein.</string>
     <string name="document_rename">Umbenennen</string>
     <string name="document_save">Speichern</string>
     <string name="document_delete">%s löschen</string>

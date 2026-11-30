@@ -2,14 +2,11 @@ package org.smartsocialcontracts.passportproof.core.chip
 
 import net.sf.scuba.smartcards.CardService
 import net.sf.scuba.smartcards.CardServiceException
-import org.jmrtd.BACKey
-import org.jmrtd.PACEKeySpec
 import org.jmrtd.PassportService
 import org.jmrtd.lds.CardAccessFile
 import org.jmrtd.lds.PACEInfo
 import org.jmrtd.lds.SODFile
 import org.jmrtd.lds.icao.DG15File
-import org.smartsocialcontracts.passportproof.core.mrz.MrzKey
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -22,7 +19,7 @@ import java.io.IOException
 internal object JmrtdChipReader {
     fun readOnce(
         card: CardService,
-        key: MrzKey,
+        key: ChipAccessKey,
         aaChallenge: ByteArray?,
         blockSize: Int,
         onEvent: (ChipEvent) -> Unit,
@@ -72,8 +69,7 @@ internal object JmrtdChipReader {
     }
 
     /** PACE with the CAN or the MRZ if the document offers it, BAC otherwise or if PACE fails for a reason other than a lost link. */
-    private fun unlock(service: PassportService, card: CardService, key: MrzKey): AccessMethod {
-        val bacKey = BACKey(key.documentNumber, key.birthDate, key.expiryDate)
+    private fun unlock(service: PassportService, card: CardService, key: ChipAccessKey): AccessMethod {
         val paceInfo = try {
             CardAccessFile(service.getInputStream(PassportService.EF_CARD_ACCESS, PassportService.DEFAULT_MAX_BLOCKSIZE))
                 .securityInfos.filterIsInstance<PACEInfo>().firstOrNull()
@@ -83,8 +79,7 @@ internal object JmrtdChipReader {
         }
         if (paceInfo != null) {
             try {
-                val secret = if (key.can != null) PACEKeySpec.createCANKey(key.can) else PACEKeySpec.createMRZKey(bacKey)
-                service.doPACE(secret, paceInfo.objectIdentifier, PACEInfo.toParameterSpec(paceInfo.parameterId), paceInfo.parameterId)
+                service.doPACE(key.paceSpec(), paceInfo.objectIdentifier, PACEInfo.toParameterSpec(paceInfo.parameterId), paceInfo.parameterId)
                 service.sendSelectApplet(true)
                 return AccessMethod.PACE
             } catch (e: Exception) {
@@ -94,11 +89,12 @@ internal object JmrtdChipReader {
         }
         try {
             service.sendSelectApplet(false)
-            service.doBAC(bacKey)
+            val (encryptionKey, macKey) = key.bacKeys()
+            service.doBAC(encryptionKey, macKey)
             return AccessMethod.BAC
         } catch (e: Exception) {
             if (card.isConnectionLost(e)) throw classify(e, card)
-            throw ChipException(ChipFailure.ACCESS_DENIED, "The chip did not accept the document number and dates. Check what you typed.", e)
+            throw ChipException(ChipFailure.ACCESS_DENIED, "The chip did not accept the key made from the document number and dates", e)
         }
     }
 

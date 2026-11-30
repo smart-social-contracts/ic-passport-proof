@@ -47,7 +47,17 @@ object Environment {
 }
 
 /** The registry refused the call (`Err(text)`): for example a replayed or rebound proof. */
-class RegistryRefusedException(message: String) : Exception(message)
+class RegistryRefusedException(message: String) : Exception(message) {
+    /**
+     * This passport already answered this requester and scope: the registry says "this document has already answered a
+     * request in this scope (nullifier used)". The app tells that in plain words, because it is not an error to fix.
+     */
+    val alreadyAnswered get() = message.orEmpty().contains(NULLIFIER_USED)
+
+    private companion object {
+        const val NULLIFIER_USED = "nullifier used"
+    }
+}
 
 /** The registry canister's API as the app uses it (protocol section 8). */
 interface RegistryApi {

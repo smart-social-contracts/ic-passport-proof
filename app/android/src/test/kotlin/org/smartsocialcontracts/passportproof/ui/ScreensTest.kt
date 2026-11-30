@@ -3,6 +3,8 @@ package org.smartsocialcontracts.passportproof.ui
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.Switch
+import android.widget.TextView
 import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
 import com.android.resources.Density
@@ -14,6 +16,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.smartsocialcontracts.passportproof.R
+import org.smartsocialcontracts.passportproof.core.documents.RememberedDocument
+import org.smartsocialcontracts.passportproof.core.protocol.RegistryRefusedException
 
 /**
  * Draws every screen of the app on the JVM, in light and dark, with text twice as large and in German, and checks each
@@ -83,13 +87,72 @@ class ScreensTest {
     fun deleteAllIsOfferedWheneverAnythingIsKeptEvenIfNothingCanBeShown() {
         val ui = Ui(paparazzi.context)
         var deleted = false
-        val actions = DocumentActions(add = null, showName = { _, _ -> }, rename = {}, delete = {}, deleteAll = { deleted = true }, back = {})
+        val actions = DocumentActions(add = null, showName = { _, _ -> }, keepChipKey = { _, _ -> }, rename = {}, delete = {}, deleteAll = { deleted = true }, back = {})
         fun deleteAll(kept: Int) = buttons(documentsScreen(ui, Words(paparazzi.context), emptyList(), usable = false, kept = kept, actions = actions))
             .singleOrNull { it.text == ui.text(R.string.delete_all) }
 
         assertNull("nothing is kept, nothing to delete", deleteAll(kept = 0))
         deleteAll(kept = 1)!!.performClick()
         assertTrue(deleted)
+    }
+
+    /** Each remembered document has the switch for its key, in the state the record is in, and turning it reaches the activity. */
+    @Test
+    fun everyRememberedDocumentHasASwitchForHowToOpenItsChip() {
+        val ui = Ui(paparazzi.context)
+        val catalogue = ScreenCatalogue(paparazzi.context)
+        val changed = mutableListOf<Pair<String, Boolean>>()
+        val actions = DocumentActions(add = null, showName = { _, _ -> }, keepChipKey = { document, on -> changed += document.nickname to on }, rename = {}, delete = {}, deleteAll = {}, back = {})
+        val documents = catalogue.documentsForTests
+        val screen = documentsScreen(ui, Words(paparazzi.context), documents, usable = true, kept = documents.size, actions = actions)
+        val label = ui.text(R.string.document_keep_key)
+        val keySwitches = switches(screen).filter { it.text == label }
+        assertEquals(documents.map { it.keepChipKey }, keySwitches.map { it.isChecked })
+        keySwitches[0].performClick()
+        keySwitches[2].performClick()
+        assertEquals(listOf("My passport" to false, "" to true), changed)
+    }
+
+    /** The details screen says, before anything is typed, when the details may become a remembered document's key. */
+    @Test
+    fun theDetailsScreenSaysWhenTheDetailsMayBecomeAKey() {
+        val ui = Ui(paparazzi.context)
+        val (kept, toBeKept, notKept) = ScreenCatalogue(paparazzi.context).documentsForTests
+        val will = ui.text(R.string.mrz_will_save)
+        val may = ui.text(R.string.mrz_may_save)
+        val actions = MrzActions({}, {}, {}, {}, {}, {})
+        fun notes(chosen: RememberedDocument?, mayFillKey: Boolean): List<String> {
+            val shown = texts(mrzScreen(ui, "Title", false, null, null, chosen, mayFillKey, actions).view)
+            return listOf(will, may).filter { it in shown }
+        }
+        assertEquals("a chosen document that will get its key", listOf(will), notes(toBeKept, mayFillKey = false))
+        assertEquals("nothing chosen, documents remembered", listOf(may), notes(null, mayFillKey = true))
+        assertEquals("nothing remembered", emptyList<String>(), notes(null, mayFillKey = false))
+        assertEquals("a chosen document that has its key", emptyList<String>(), notes(kept, mayFillKey = false))
+        assertEquals("a chosen document that keeps none", emptyList<String>(), notes(notKept, mayFillKey = false))
+    }
+
+    private fun texts(view: View): List<String> = when (view) {
+        is TextView -> listOf(view.text.toString())
+        is ViewGroup -> (0 until view.childCount).flatMap { texts(view.getChildAt(it)) }
+        else -> emptyList()
+    }
+
+    private fun switches(view: View): List<Switch> = when (view) {
+        is Switch -> listOf(view)
+        is ViewGroup -> (0 until view.childCount).flatMap { switches(view.getChildAt(it)) }
+        else -> emptyList()
+    }
+
+    /** The registry's own words for a passport that was used twice in one scope are for a developer; the user gets a sentence. */
+    @Test
+    fun aPassportThatAlreadyAnsweredIsToldInPlainWordsAndOtherRefusalsAreNot() {
+        val words = Words(paparazzi.context)
+        val registrysText = "this document has already answered a request in this scope (nullifier used)"
+        val answered = words.of(RegistryRefusedException(registrysText))
+        assertEquals("This passport has already answered this service for this purpose. Each passport counts once.", answered.text)
+        assertEquals("the registry's text stays as the technical detail", registrysText, answered.detail)
+        assertEquals("The registry refused.", words.of(RegistryRefusedException("request already answered")).text)
     }
 
     private fun buttons(view: View): List<Button> = when (view) {
