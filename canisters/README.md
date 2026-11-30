@@ -424,8 +424,8 @@ counter 1) or of one verification. Cycles are the drop in the canister's balance
   535T cycles (≈ $730), at the rate at which the subnet takes ingress (hours), and none of it for a chunk that is stored.
   So the files should go in right after the install, by the deployment itself, before anyone can know the canister:
   `deploy.sh` does, in the same run.
-- The wasm is 3.51 MB (3,513,468 bytes; on main it is 3,335,519, so the files, the HTTP types and the return link add
-  178 KB, 38 KB of it the manifest). Two canisters were 6.0 MB and 2.6 MB.
+- The wasm is 3.56 MB (3,555,517 bytes; on main it is 3,335,519, so the files, `prune_chunks`, the HTTP types and the
+  return link add 220 KB, 38 KB of it the manifest). Two canisters were 6.0 MB and 2.6 MB.
 - Raw numbers: `IPP_MEASUREMENTS`, and the `canister-measurements` artifact of each CI run.
 
 ## Limits and their residual risks
