@@ -9,12 +9,12 @@ import android.os.Bundle
 import net.sf.scuba.smartcards.CardService
 import net.sf.scuba.smartcards.IsoDepCardService
 import org.smartsocialcontracts.passportproof.core.chip.CardConnector
+import org.smartsocialcontracts.passportproof.core.chip.ChipAccessKey
 import org.smartsocialcontracts.passportproof.core.chip.ChipData
 import org.smartsocialcontracts.passportproof.core.chip.ChipEvent
 import org.smartsocialcontracts.passportproof.core.chip.ChipException
 import org.smartsocialcontracts.passportproof.core.chip.ChipFailure
 import org.smartsocialcontracts.passportproof.core.chip.NfcChipReader
-import org.smartsocialcontracts.passportproof.core.mrz.MrzKey
 import java.io.IOException
 import java.util.concurrent.ExecutorService
 
@@ -52,7 +52,7 @@ class NfcScan(private val activity: Activity, private val worker: ExecutorServic
     }
 
     /** Starts listening. The first document that offers IsoDep is read; call [stop] when the screen goes away. */
-    fun start(key: MrzKey, aaChallenge: ByteArray?, withPhoto: Boolean, listener: Listener) {
+    fun start(key: ChipAccessKey, aaChallenge: ByteArray?, withPhoto: Boolean, listener: Listener) {
         val flags = NfcAdapter.FLAG_READER_NFC_A or NfcAdapter.FLAG_READER_NFC_B or
             NfcAdapter.FLAG_READER_SKIP_NDEF_CHECK or NfcAdapter.FLAG_READER_NO_PLATFORM_SOUNDS
         // A longer pause between the platform's presence checks, which would otherwise interrupt long exchanges.
@@ -64,7 +64,7 @@ class NfcScan(private val activity: Activity, private val worker: ExecutorServic
         adapter?.disableReaderMode(activity)
     }
 
-    private fun read(tag: Tag, key: MrzKey, aaChallenge: ByteArray?, withPhoto: Boolean, listener: Listener) {
+    private fun read(tag: Tag, key: ChipAccessKey, aaChallenge: ByteArray?, withPhoto: Boolean, listener: Listener) {
         val result = try {
             Result.success(NfcChipReader(IsoDepConnector(tag)).read(key, aaChallenge, withPhoto, listener::onEvent))
         } catch (e: ChipException) {

@@ -89,17 +89,17 @@ class DocumentPhotoTest {
         assertNull(document.photo)
         assertFalse(record().contains(String(thumbnail)))
 
-        assertNull("a read that was not asked for the photo gives none", documents.seen(document, withoutPhoto).photo)
-        assertTrue("another document does not take the picture", documents.seen(document, another, thumbnail).photoPending)
+        assertNull("a read that was not asked for the photo gives none", documents.seen(document, withoutPhoto, null).photo)
+        assertTrue("another document does not take the picture", documents.seen(document, another, null, thumbnail).photoPending)
         assertEquals(0, documents.all().count { it.photo != null })
 
-        document = documents.seen(document, withPhoto, thumbnail)
+        document = documents.seen(document, withPhoto, null, thumbnail)
         assertArrayEquals(thumbnail, document.photo)
         assertFalse(document.photoPending)
         assertArrayEquals(thumbnail, documents.all().single().photo)
 
         val other = "ANOTHER-PICTURE".toByteArray()
-        assertArrayEquals("a document that has its photo keeps it", thumbnail, documents.seen(document, withPhoto, other).photo)
+        assertArrayEquals("a document that has its photo keeps it", thumbnail, documents.seen(document, withPhoto, null, other).photo)
     }
 
     @Test
@@ -108,7 +108,7 @@ class DocumentPhotoTest {
         assertTrue(document.showPhoto)
         assertNull(document.photo)
         assertTrue(document.photoPending)
-        val seen = documents.seen(document, withPhoto, photo = null)
+        val seen = documents.seen(document, withPhoto, null, photo = null)
         assertNull(seen.photo)
         assertTrue(seen.photoPending)
     }
@@ -117,7 +117,7 @@ class DocumentPhotoTest {
     fun aReadThatFailedToGiveThePhotoLeavesTheWishPending() {
         var document = documents.remember(DocumentOpening.from(withoutPhoto), "Mine", showName = false, showPhoto = true)
         val failed = ChipData(withPhoto.com, withPhoto.sod, withPhoto.dg1, withPhoto.dg15, withPhoto.access, withPhoto.activeAuth, withPhoto.dg14, PhotoOutcome.Failed("the chip refused"))
-        document = documents.seen(document, failed)
+        document = documents.seen(document, failed, null)
         assertTrue(document.photoPending)
     }
 
@@ -144,6 +144,7 @@ class DocumentPhotoTest {
             RememberedDocument(
                 document.id, "Mine", document.country, document.expiry, document.numberTail, showName = false, name = null,
                 showPhoto = false, photo = thumbnail, salt = document.salt, privateNullifier = document.privateNullifier, fingerprint = document.fingerprint,
+                keepChipKey = false, chipKey = null,
             )
         }
         // A stored record whose switch byte is off (the last byte) while it still holds a picture is read without it.
@@ -191,9 +192,39 @@ class DocumentPhotoTest {
         assertEquals(made.opening(withPhoto).leaf, old.opening(withPhoto).leaf)
 
         documents.rename(old, "Renamed")
-        assertEquals("saved again, it is in the new format", 2, storage.records.getValue(made.id)[0].toInt())
+        assertEquals("saved again, it is in the new format", 3, storage.records.getValue(made.id)[0].toInt())
         assertEquals("Renamed", documents.all().single().nickname)
         assertFalse(documents.all().single().showPhoto)
+    }
+
+    /** The record the list wrote when it also kept the key that opens the chip: format 2, the key after the fingerprint and no switch for the photo. */
+    private fun formatTwo(document: RememberedDocument, key: org.smartsocialcontracts.passportproof.core.chip.ChipAccessKey): ByteArray {
+        val out = ByteArrayOutputStream()
+        DataOutputStream(out).apply {
+            write(formatOne(document)) // version 1 up to the fingerprint
+            writeBoolean(true) // the switch for the key
+            writeBoolean(true) // there is a key
+            write(key.mrzPassword); writeUTF(key.can.orEmpty())
+        }
+        return out.toByteArray().also { it[0] = 2 }
+    }
+
+    @Test
+    fun aRecordOfTheSecondFormatKeepsItsKeyAndOpensWithThePhotoOffAndIsWrittenInTheThirdFormat() {
+        val made = documents.remember(DocumentOpening.from(withPhoto), "Mine", showName = true)
+        val key = ToolPassport.withPhoto("rsa_aa_jpeg").key
+        storage.records[made.id] = formatTwo(made, key)
+
+        val old = documents.all().single()
+        assertEquals(key, old.chipKey)
+        assertTrue(old.keepChipKey)
+        assertFalse(old.showPhoto)
+        assertNull(old.photo)
+
+        val on = documents.showPhoto(old, true)
+        assertEquals("the key is still there after the photo was turned on", key, documents.all().single().chipKey)
+        assertEquals(3, storage.records.getValue(made.id)[0].toInt())
+        assertTrue(on.photoPending)
     }
 
     @Test

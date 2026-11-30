@@ -1,5 +1,8 @@
 package org.smartsocialcontracts.passportproof.core.mrz
 
+import org.smartsocialcontracts.passportproof.core.chip.ChipAccessKey
+import java.security.MessageDigest
+
 /** Check digits of ICAO Doc 9303 part 3: weights 7, 3, 1; digits count as themselves, A to Z as 10 to 35, `<` as 0. */
 object CheckDigit {
     private val weights = intArrayOf(7, 3, 1)
@@ -39,7 +42,8 @@ class MrzException(val problem: MrzProblem, val field: MrzField? = null) : Excep
 
 /**
  * What opens the chip: the three fields of the machine readable zone (BAC and PACE with the MRZ), or the CAN printed
- * on some ID cards (PACE with the CAN). Dates are YYMMDD as printed. Nothing here is stored (R1).
+ * on some ID cards (PACE with the CAN). Dates are YYMMDD as printed. Nothing here is stored (R1); at most its
+ * [accessKey], and only if the user lets the app.
  */
 class MrzKey private constructor(val documentNumber: String, val birthDate: String, val expiryDate: String, val can: String?) {
     companion object {
@@ -82,6 +86,13 @@ class MrzKey private constructor(val documentNumber: String, val birthDate: Stri
             if (digit.isEmpty()) return
             if (digit != CheckDigit.of(value).toString()) throw MrzException(MrzProblem.CHECK_DIGIT, field)
         }
+    }
+
+    /** What opens the chip, derived from the three fields and the CAN: the form that can be kept in their place. */
+    fun accessKey(): ChipAccessKey {
+        val (numberCheck, birthCheck, expiryCheck) = checkDigits()
+        val information = documentNumber.padEnd(9, '<') + numberCheck + birthDate + birthCheck + expiryDate + expiryCheck
+        return ChipAccessKey(MessageDigest.getInstance("SHA-1").digest(information.toByteArray(Charsets.US_ASCII)), can)
     }
 
     /** The check digit to show next to a field so the user can compare it with the printed one. */

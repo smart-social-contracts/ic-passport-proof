@@ -53,12 +53,16 @@ documents in them are made up. Written by `tools/sandbox.sh tools/build.sh :andr
 | 44 documents add already there | <img src="44-documents-add-already-there-light.png" width="240"> | <img src="44-documents-add-already-there-dark.png" width="240"> |
 | 45 documents choose | <img src="45-documents-choose-light.png" width="240"> | <img src="45-documents-choose-dark.png" width="240"> |
 | 46 documents rename | <img src="46-documents-rename-light.png" width="240"> | <img src="46-documents-rename-dark.png" width="240"> |
-| 47 documents with photo | <img src="47-documents-with-photo-light.png" width="240"> | <img src="47-documents-with-photo-dark.png" width="240"> |
-| 48 documents photo not shown | <img src="48-documents-photo-not-shown-light.png" width="240"> | <img src="48-documents-photo-not-shown-dark.png" width="240"> |
-| 49 document photo | <img src="49-document-photo-light.png" width="240"> | <img src="49-document-photo-dark.png" width="240"> |
-| 50 documents add details photo on | <img src="50-documents-add-details-photo-on-light.png" width="240"> | <img src="50-documents-add-details-photo-on-dark.png" width="240"> |
-| 51 documents add photo read | <img src="51-documents-add-photo-read-light.png" width="240"> | <img src="51-documents-add-photo-read-dark.png" width="240"> |
-| 52 documents add photo failed | <img src="52-documents-add-photo-failed-light.png" width="240"> | <img src="52-documents-add-photo-failed-dark.png" width="240"> |
-| 53 passport details photo document | <img src="53-passport-details-photo-document-light.png" width="240"> | <img src="53-passport-details-photo-document-dark.png" width="240"> |
-| 54 chip reading photo | <img src="54-chip-reading-photo-light.png" width="240"> | <img src="54-chip-reading-photo-dark.png" width="240"> |
-| 55 licences | <img src="55-licences-light.png" width="240"> | <img src="55-licences-dark.png" width="240"> |
+| 47 chip waiting saved details | <img src="47-chip-waiting-saved-details-light.png" width="240"> | <img src="47-chip-waiting-saved-details-dark.png" width="240"> |
+| 48 passport details saved code refused | <img src="48-passport-details-saved-code-refused-light.png" width="240"> | <img src="48-passport-details-saved-code-refused-dark.png" width="240"> |
+| 49 failure passport already answered | <img src="49-failure-passport-already-answered-light.png" width="240"> | <img src="49-failure-passport-already-answered-dark.png" width="240"> |
+| 50 passport details remembered documents | <img src="50-passport-details-remembered-documents-light.png" width="240"> | <img src="50-passport-details-remembered-documents-dark.png" width="240"> |
+| 51 documents with photo | <img src="51-documents-with-photo-light.png" width="240"> | <img src="51-documents-with-photo-dark.png" width="240"> |
+| 52 documents photo not shown | <img src="52-documents-photo-not-shown-light.png" width="240"> | <img src="52-documents-photo-not-shown-dark.png" width="240"> |
+| 53 document photo | <img src="53-document-photo-light.png" width="240"> | <img src="53-document-photo-dark.png" width="240"> |
+| 54 documents add details photo on | <img src="54-documents-add-details-photo-on-light.png" width="240"> | <img src="54-documents-add-details-photo-on-dark.png" width="240"> |
+| 55 documents add photo read | <img src="55-documents-add-photo-read-light.png" width="240"> | <img src="55-documents-add-photo-read-dark.png" width="240"> |
+| 56 documents add photo failed | <img src="56-documents-add-photo-failed-light.png" width="240"> | <img src="56-documents-add-photo-failed-dark.png" width="240"> |
+| 57 passport details photo document | <img src="57-passport-details-photo-document-light.png" width="240"> | <img src="57-passport-details-photo-document-dark.png" width="240"> |
+| 58 chip reading photo | <img src="58-chip-reading-photo-light.png" width="240"> | <img src="58-chip-reading-photo-dark.png" width="240"> |
+| 59 licences | <img src="59-licences-light.png" width="240"> | <img src="59-licences-dark.png" width="240"> |

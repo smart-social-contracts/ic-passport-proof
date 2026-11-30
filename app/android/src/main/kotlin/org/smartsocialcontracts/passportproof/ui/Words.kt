@@ -210,7 +210,7 @@ class Words(private val context: Context) {
         is RequestException -> Failure(text(R.string.error_request), e.message)
         is CertificateException -> Failure(text(R.string.error_certificate), e.message)
         is IcRejectedException -> Failure(text(R.string.error_rejected), e.message)
-        is RegistryRefusedException -> Failure(text(R.string.error_refused), e.message)
+        is RegistryRefusedException -> Failure(text(if (e.alreadyAnswered) R.string.error_already_answered else R.string.error_refused), e.message)
         is IcProtocolException, is CandidException -> Failure(text(R.string.error_format), e.message)
         is GeneralSecurityException -> Failure(text(R.string.error_documents))
         is IOException -> Failure(text(R.string.error_network))

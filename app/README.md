@@ -99,6 +99,17 @@ JMRTD 0.8.10, scuba 0.1.0 and BouncyCastle, unmodified, from Maven Central (LGPL
   the raw EF.COM, EF.SOD, EF.DG1 and, if the SOD lists it, EF.DG15 with EF.DG14 (which names the hash of an ECDSA key),
   plus the chip's Active Authentication answer. DG2, the photo, is read only when the caller asks for it, which the app does
   only for a document whose "Show photo" switch the user turned on (R9; see "The photo").
+- What opens the chip is a `ChipAccessKey`, not the typed fields (`MrzKey.accessKey()` derives it): the MRZ password K,
+  SHA-1 over the document number, the date of birth and the expiry date, each with its check digit (ICAO Doc 9303 part
+  11; 20 bytes), and the CAN if there is one. PACE takes K whole (`PACEKeySpec(K, MRZ_PACE_KEY_REFERENCE)`) or the CAN.
+  BAC takes K's first 16 bytes as its seed K_seed and derives K_ENC and K_MAC from it (`ChipAccessKey.bacKeys`, with
+  JMRTD's `Util.deriveKey`, as `BACProtocol.doBAC` does). `PassportService.doBAC(AccessKeySpec)` cannot be used: it
+  accepts only a `BACKeySpec`, which is made of the number and the dates, so the app calls the form that takes the two
+  keys. `ChipAccessKeyTest` checks that the PACE spec equals the one JMRTD builds from the fields, the BAC keys equal
+  the ones it derives from them, and the seed against ICAO's worked example; `NfcChipReaderTest` runs BAC against a
+  scripted chip that checks what the reader sends (GET CHALLENGE, then EXTERNAL AUTHENTICATE with the chip's challenge
+  under K_ENC and the right MAC under K_MAC), from typed details and from a kept key alike. This is what a remembered
+  document keeps (see "What the phone keeps").
 - One attempt (`JmrtdChipReader`): PACE with the CAN or the MRZ if EF.CardAccess offers it, else BAC (also if PACE fails
   for a reason other than a lost link); EF.COM, EF.SOD, EF.DG1; EF.DG15 and `INTERNAL AUTHENTICATE` with the request's
   8-byte challenge if the SOD lists DG15; then, only if asked, EF.DG2 (`withPhoto`). A chip that has DG15 but does not
@@ -170,6 +181,10 @@ real passport test.
   and what level of chip proof the passport gave (`aa_fresh`, `aa_skipped`, `none_unsupported`) in plain words. A
   request carries no return link yet (it needs a change of the registry's API): `doneScreen` takes the action for a "go
   back" button and gets none today.
+- A proof the registry refuses because this passport already answered this requester and scope (its text ends "...
+  (nullifier used)", `RegistryRefusedException.alreadyAnswered`) is said in plain words, in the six languages: "This
+  passport has already answered this service for this purpose. Each passport counts once." The registry's own text
+  stays as the technical detail; every other refusal still says "The registry refused."
 - The prover's native library goes to `prover-native/out/jniLibs/arm64-v8a/libippprover.so` (`sourceSets.main.jniLibs` in
   `android/build.gradle.kts`; AGP does not strip it again). It is in `tools/native-allowlist.txt`, so `check-apk.sh`
   accepts it and rejects any other `.so`. Circuits are read from `assets/circuits/<circuit id>.json`.
@@ -411,11 +426,28 @@ up, sealed with AES-256-GCM keys that live in the Android Keystore (`store/Keyst
   the next time the document is read. There is one file per document; "Delete" removes one, "Delete all" removes the
   files and the key. "Delete all" is offered whenever anything is kept, also when nothing can be shown: a record whose
   key is dead can still be deleted.
+- **How to open the chip** (the maintainer's decision of 29 Nov 2026, after he chose a remembered passport in a request
+  and was asked for its details again). Each document also keeps its `ChipAccessKey`, the derived key described under
+  "Reading the chip", in the same sealed record: SHA-1 over the number and the dates (20 bytes), and the CAN of an ID
+  card if one was typed. It is not the number, the dates or DG1, and they cannot be worked out from it, but it opens
+  that chip for whoever holds it, so it is sealed like the rest and shown nowhere: not in the list, not in "Copy
+  technical details" (`TechnicalDetailsTest` forbids its hex), not in the history, not sent. Each document has a
+  switch **"Remember how to open the chip"**, on by default (also in the forms "Remember this document" and "Add a
+  passport"), with one line saying what it keeps; **turning it off deletes the key at once** (`Documents.keepChipKey`),
+  deleting the document deletes it with the record. Turning it on again keeps nothing yet: the key comes from the next
+  chip read with typed details. Version 2 of the record (`RememberedDocument`) added the key; a version 1 record, from
+  before it, reads as "switch on, no key", and the first chip read with typed details fills it in (`Documents.seen`,
+  which writes only if something changed: a read with the stored key writes nothing and needs no screen lock). The
+  screen says so where the details are asked for: for a document that was chosen ("These details will be saved as a code
+  for this passport..."), and, when documents are remembered and none was chosen, because the document is known only
+  after the chip is read ("If this passport is one of your remembered documents, a code made from these details is
+  saved for it..."); and in the list ("Nothing is kept yet..."). The forms' notes on what is kept ("Remember this
+  document", "Add a passport") name the code too.
 - **The photo** (the maintainer's decision of 29 Nov 2026, the "middle path"; R9). **Off unless the user turns it on,
   per document**: each remembered document has a "Show photo" switch next to "Show name". Only then is DG2 read from the
-  chip, and only a small picture made from it is kept, in the same sealed record as the name (the record's format is
-  version 2: the switch, and the picture, a JPEG, in the field that was always empty in version 1; a record of version 1
-  opens with the switch off and is written as version 2 when it is next saved).
+  chip, and only a small picture made from it is kept, in the same sealed record as the name (version 3 of the record:
+  the switch, at its end, and the picture, a JPEG, in the field that was always empty before; a record of version 1 or 2
+  opens with the switch off and is written as version 3 when it is next saved).
   - *When it is read.* When a passport is added, if the user turned on "Also read the photo" on the details screen (off by
     default); and at the next read of a document whose switch is on and which has no photo yet: when the user chose it
     from My documents for a request (the details screen says "Its photo will be read too"), or with the button "Read the
@@ -453,10 +485,15 @@ up, sealed with AES-256-GCM keys that live in the Android Keystore (`store/Keyst
   (`setUnlockedDeviceRequired`; not on older versions, where such a key stayed unusable after an unlock by face or by
   a trusted device). On a phone without a screen lock nothing can be remembered, and removing the screen lock kills
   the key: what it sealed can then only be deleted, and the list says so.
-- In a request the user can say which remembered document they are about to read ("Choose from My documents"): its
-  expiry date is filled in, and the app says so if another document is then read. The chip is always read; the
-  document number and the date of birth are never stored, so they are typed or read by the camera each time. The
-  document that was read is matched to the list by its chip, whichever was chosen. A document remembered for a
+- In a request the user can say which remembered document they are about to read ("Choose from My documents"). A
+  document with a stored key goes **straight to the chip screen**, with a line saying the saved details are used: no
+  camera, no typing (the list was opened with the screen lock a moment before; reading the chip with the stored key
+  writes nothing, so there is no second prompt). If the chip refuses that key (another passport in hand, a renewed one)
+  the app goes to the details screen with a plain message, and the typed details replace the stored key if the chip
+  that opens is the remembered one. A document without a key (the switch is off, or it was remembered before keys
+  existed) asks for its details as before, with its expiry date filled in, and says so if another document is then
+  read. The chip is always read; the document number and the date of birth are never stored. The document that was
+  read is matched to the list by its chip, whichever was chosen. A document remembered for a
   request that then fails to register is forgotten again.
 - A document remembered by version 0.1.0-rc.1 (one opening, with DG1 in it, under a key that asked for nothing) moves
   into the list the first time My documents is unlocked; the old file and its key are deleted
@@ -471,7 +508,8 @@ up, sealed with AES-256-GCM keys that live in the Android Keystore (`store/Keyst
   Turning it off stops the noting and leaves what is there until the user deletes it.
 - The phone's proving speed: one number in the app's preferences (see "Proving").
 
-**Not run on a phone**: the Keystore keys (the 30 seconds, StrongBox, the locked phone), the confirm screen and the
+**Not run on a phone**: BAC and PACE on a real chip (BAC is run against a scripted chip that checks the keys and the MAC;
+PACE from kept bytes is tested only by the spec being equal to the one JMRTD builds from the fields), the Keystore keys (the 30 seconds, StrongBox, the locked phone), the confirm screen and the
 two sealed files of `FirstVersionOpening` are as the platform documents them and are untested. Unit tested with the
 storage replaced (`DocumentsTest`, `HistoryTest`): the records, the list's rules, and what happens to the first
 version's document (moved when the list is unlocked, kept if the list cannot be written, deleted when it cannot be
