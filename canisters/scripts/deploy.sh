@@ -94,17 +94,45 @@ cd "$D/project"
 
 dfx_q() { dfx "$@" 2>"$D/dfx.err" || { cat "$D/dfx.err" >&2; die "dfx $1 $2 failed"; }; }
 setup_principal() { dfx_q identity get-principal --identity "$SETUP_NAME"; }
+# json_only: the JSON value in what `dfx canister call --output json` printed. On the IC with a hardware key, a call's
+# stdout once did not parse although the call had worked (the first set_vk after a touch: the canister's change log
+# shows it applied); so the first line that starts a JSON value is taken, and anything around it is ignored. The raw
+# output stays in $D/last_reply for error messages.
+json_only() {
+  python3 -I -c '
+import json, sys
+lines = sys.stdin.read().splitlines(keepends=True)
+for i, line in enumerate(lines):
+    s = line.lstrip()
+    if s and s[0] in "{[":
+        try:
+            print(json.dumps(json.JSONDecoder().raw_decode("".join(lines[i:]).lstrip())[0]))
+            sys.exit(0)
+        except ValueError:
+            pass
+sys.exit(1)'
+}
 # call <method> <candid argument file> : an update call by the setup identity; prints the reply as JSON
-call() { dfx_q canister call --network "$NET" --identity "$SETUP_NAME" --update --output json --argument-file "$2" "$CANISTER" "$1"; }
+call() {
+  dfx_q canister call --network "$NET" --identity "$SETUP_NAME" --update --output json --argument-file "$2" "$CANISTER" "$1" > "$D/last_reply"
+  json_only < "$D/last_reply" || die "$1: no JSON reply in dfx's output: $(cat "$D/last_reply")"
+}
 # anon_call <method> <candid argument file> : the same by the anonymous principal, so that a hardware key need not sign it
-anon_call() { dfx_q canister call --network "$NET" --identity anonymous --update --output json --argument-file "$2" "$CANISTER" "$1"; }
+anon_call() {
+  dfx_q canister call --network "$NET" --identity anonymous --update --output json --argument-file "$2" "$CANISTER" "$1" > "$D/last_reply"
+  json_only < "$D/last_reply" || die "$1: no JSON reply in dfx's output: $(cat "$D/last_reply")"
+}
 # read_back <method> : a call without arguments. It is sent as an update, so that the answer is certified.
 read_back() { echo '()' > "$D/args/empty"; anon_call "$1" "$D/args/empty"; }
 # read_files: the canister's `files`, as a QUERY by the anonymous principal: the canister does not let it in as an update
 # (it is read as a query), so the answer is not certified. That does not matter here: the files are checked against
 # their own sha256 before they are sent, the reply to every upload (an update) says that its chunk is no longer
 # missing, and the app checks what it downloads against the hashes it was built with.
-read_files() { echo '()' > "$D/args/empty"; dfx_q canister call --network "$NET" --identity anonymous --query --output json --argument-file "$D/args/empty" "$CANISTER" files; }
+read_files() {
+  echo '()' > "$D/args/empty"
+  dfx_q canister call --network "$NET" --identity anonymous --query --output json --argument-file "$D/args/empty" "$CANISTER" files > "$D/files_reply"
+  json_only < "$D/files_reply" || die "files: no JSON reply in dfx's output: $(cat "$D/files_reply")"
+}
 sha256_of() { sha256sum "$1" | cut -d' ' -f1; }
 # The hex of a blob in dfx's JSON output (a list of bytes); nothing for no input.
 hex_of() { jq -r 'map(. as $b | "0123456789abcdef" | .[($b / 16 | floor):($b / 16 | floor) + 1] + .[($b % 16):($b % 16) + 1]) | join("")'; }
@@ -144,8 +172,11 @@ send_chunk() {
   # no key need sign it (a hardware key would otherwise sign all 243).
   # A chunk the canister has already is turned away at its door, which dfx reports as a failure: that is not one here.
   # (Four chunks occur in two files, and are stored once: the second file's copy is stored when the first's was.)
-  if ! dfx canister call --network "$NET" --identity anonymous --update --output json --type raw \
-      --argument-file "$D/args/chunk.hex" "$CANISTER" upload_chunk 2>"$D/dfx.err"; then
+  local out
+  if out="$(dfx canister call --network "$NET" --identity anonymous --update --output json --type raw \
+      --argument-file "$D/args/chunk.hex" "$CANISTER" upload_chunk 2>"$D/dfx.err")"; then
+    json_only <<< "$out" || die "upload_chunk $id $index: no JSON reply in dfx's output: $out"
+  else
     if grep -q "already stored" "$D/dfx.err"; then echo '{"Err":"already stored"}'; else cat "$D/dfx.err" >&2; die "dfx canister call upload_chunk failed"; fi
   fi
 }
@@ -296,8 +327,13 @@ if [ "$COMMAND" = setup ]; then
     [ "$have" = "$want" ] && continue
     step "set_vk $cid"
     echo "(\"$cid\", blob \"$(blob_literal "$key")\", variant { zk })" > "$D/args/set_vk"
-    got="$(call set_vk "$D/args/set_vk" | jq -c '.Ok // empty' | hex_of)"
-    [ "$got" = "$want" ] || die "set_vk $cid did not answer the key's sha256: $(call set_vk "$D/args/set_vk")"
+    got="$(call set_vk "$D/args/set_vk" | jq -c '.Ok // empty' | hex_of)" || got=""
+    if [ "$got" != "$want" ]; then
+      # What the canister holds decides, read back anonymously (certified); the call is never sent twice.
+      have="$(read_back vkeys | jq -c --arg c "$cid" '.[] | select(.circuit_id == $c) | .sha256' | hex_of)"
+      [ "$have" = "$want" ] || die "set_vk $cid: the canister holds '${have:-no key}' for it, not $want. dfx printed: $(cat "$D/last_reply")"
+      echo "  (the reply did not show the key's sha256, but the canister holds it)"
+    fi
   done
 
   # ---- the trust anchors ------------------------------------------------------------------------------------------
