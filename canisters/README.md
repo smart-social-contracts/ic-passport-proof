@@ -219,7 +219,7 @@ There is no upgrade path from the Basilisk registry: it was never deployed, and 
 ```
 export IPP_BUILD=$HOME/dev/ic-passport-proof-build/canister   # build folder: cargo home, target, pinned tools
 canisters/sandbox.sh bash scripts/fetch-tools.sh   # PocketIC 16.1.0, nargo + bb (circuits/TOOLCHAIN), Noir deps; all checksummed
-canisters/sandbox.sh bash scripts/build.sh         # $IPP_BUILD/wasm/ipp_registry.wasm (and the test double)
+canisters/sandbox.sh bash scripts/build.sh         # $IPP_BUILD/wasm/ipp_registry.wasm (and the test double), reproducible
 canisters/sandbox.sh bash scripts/test.sh          # host tests against the vectors, then PocketIC tests incl. end-to-end
 canisters/sandbox.sh bash scripts/deploy-local.sh  # a local IC with the canister, for the app (below)
 ```
@@ -351,6 +351,43 @@ reinstalls or upgrades. Afterwards give the canister id to the app build
 
 Cycles: the operator pays for everything a requester's requests cause, bounded as in "Limits" below. `status()` and
 `metrics()` show use.
+
+## Check the deployed canister
+
+`scripts/build.sh` is reproducible: whoever builds a commit, wherever, gets the same `ipp_registry.wasm`, byte for byte,
+and so the same sha256. The IC reports the sha256 of the installed module as the canister's *module hash*, which anyone
+can read without an identity. So anyone can check that a canister runs the code of a commit, by building it and
+comparing the two. What fixes the build is the Rust toolchain of `rust-toolchain.toml` (1.99.1), `Cargo.lock`, and the
+flags in `build.sh` (the paths of the checkout, cargo's home and the build folder are renamed, so the wasm names none
+of them). CI builds the wasm on two runner images, from two paths, with another locale, time zone, umask and number
+of CPUs, and fails unless the two are identical (`canisters.yml`, "the two wasm builds are identical").
+
+One command, which only reads (the anonymous principal asks the IC, so no key signs and no cycles are spent):
+
+```
+git clone https://github.com/smart-social-contracts/ic-passport-proof && cd ic-passport-proof
+(cd canisters && rustup toolchain install)         # the pinned Rust, once; needs rustup
+export IPP_BUILD=$HOME/ipp-build
+IPP_NO_PROVER=1 IPP_WITH_DFX=1 canisters/sandbox.sh bash scripts/fetch-tools.sh    # dfx, checksummed (once)
+canisters/sandbox.sh bash scripts/verify-module.sh <canister id> <tag or commit>   # default: HEAD
+```
+
+It builds the commit from a clean copy (under `$IPP_BUILD/verify/`, so a wasm you have built for a deployment is not
+touched), runs `dfx canister info --network ic --identity anonymous <canister id>` with a configuration of its own, and
+prints both hashes: `MATCH` (exit 0), or `DIFFERENT` (exit 1). By hand it is the same two steps:
+
+```
+canisters/sandbox.sh bash scripts/build.sh         # prints the sha256 of $IPP_BUILD/wasm/ipp_registry.wasm
+dfx canister --network ic info <canister id>       # "Module hash: 0x...": the same 64 hex digits
+```
+
+- **Which commit?** The one the operator says the canister was deployed from (a tag, ideally). A canister that was
+  upgraded runs the module of its last upgrade; its `change_log` (`kind: upgrade`) says when.
+- **A match says what code runs, not what state it holds.** The trust anchors, keys and requesters are read from the
+  canister itself (`csca_root`, `vkeys`, `requesters`, `change_log`), or by `deploy.sh check` for a deployment you made.
+- **A difference** means another commit, another toolchain (`rustc --version` in `canisters/` must say 1.99.1), a
+  module that was compressed before it was installed (the IC hashes the bytes it was given: `deploy.sh` installs the
+  plain `.wasm`, and refuses another), or a canister that does not run this project's code.
 
 ## Cost
 
