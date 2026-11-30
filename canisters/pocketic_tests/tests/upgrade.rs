@@ -1,10 +1,10 @@
-//! An upgrade keeps every kind of state: each of the 17 memories of canisters/registry/src/state.rs is filled, read
+//! An upgrade keeps every kind of state: each of the 19 memories of canisters/registry/src/state.rs is filled, read
 //! back after the upgrade, and then used, so that what was only readable by the rules (the nullifiers, the leaf
 //! index, the rate window, the registration bucket, the order of deletion) is shown to be there too.
 use std::time::Duration;
 
 use candid::{encode_one, Principal};
-use ipp_pocketic_tests::{protocol::*, registry::*, *};
+use ipp_pocketic_tests::{files::*, protocol::*, registry::*, *};
 use serde_bytes::ByteBuf;
 
 /// Everything a query can read.
@@ -24,6 +24,8 @@ struct Readable {
     results: Vec<Option<RequestResult>>,
     log: Vec<LogEntry>,
     metrics: Vec<Metric>,
+    files: Vec<FileStatus>,
+    file: Vec<u8>,
 }
 
 fn readable(r: &Reg, requests: &[u64]) -> Readable {
@@ -43,6 +45,8 @@ fn readable(r: &Reg, requests: &[u64]) -> Readable {
         results: requests.iter().map(|id| r.result(r.requester, *id)).collect(),
         log: r.log(),
         metrics: r.env.query(r.id, anyone, "metrics", ()),
+        files: r.files(),
+        file: r.http_get_body("/files/two-chunks.bin"),
     }
 }
 
@@ -59,6 +63,10 @@ fn an_upgrade_keeps_every_kind_of_state() {
     set.unwrap();
     r.add_anchor("synthetic-anchor-1.json");
     let pending = r.propose(r.env.controller, &fixture("synthetic-anchor-2.json")).unwrap();
+
+    // files: one complete, one of which only a chunk is stored
+    r.upload_file("two-chunks.bin", TEST_FILES[1].1);
+    r.upload("large.bin", 2, &test_content("large.bin", TEST_FILES[2].1)[2 * CHUNK..3 * CHUNK]).unwrap();
 
     // documents; requests that are open, answered, failed, and about to expire
     r.register(r.registration(word_from_seed("doc-0"))).unwrap();
@@ -90,6 +98,8 @@ fn an_upgrade_keeps_every_kind_of_state() {
     let before = readable(&r, &requests);
     let proposal_before: Option<ProposalInfo> = r.env.query(r.id, Principal::anonymous(), "proposal", (pending,));
     assert_eq!(before.status.documents, 2);
+    assert_eq!(before.file, test_content("two-chunks.bin", TEST_FILES[1].1));
+    assert_eq!(before.files.iter().map(|f| f.complete).collect::<Vec<_>>(), [false, false, false, true]);
     assert_eq!((before.keys.len(), before.trust_anchors.len(), before.csca_entries.len()), (1, 1, 1));
     assert_eq!(before.requests.iter().map(|i| i.as_ref().unwrap().status.clone()).collect::<Vec<_>>(),
         [RequestStatus::Open, RequestStatus::Verified, RequestStatus::Failed, RequestStatus::Open]);

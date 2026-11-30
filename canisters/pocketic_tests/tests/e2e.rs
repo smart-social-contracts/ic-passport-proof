@@ -84,7 +84,7 @@ impl E2e {
     }
 
     fn request(&self, scope: &str, mask: u8, min_age: u8) -> u64 {
-        let spec = RequestSpec { scope: scope.into(), mask, min_age, expires_at_ns: self.env.now_ns() + 900_000_000_000 };
+        let spec = RequestSpec { scope: scope.into(), mask, min_age, expires_at_ns: self.env.now_ns() + 900_000_000_000, return_url: None };
         let rid: ApiResult<u64> = self.env.update(self.registry, self.requester, "create_request", (spec,)).unwrap();
         rid.unwrap()
     }
@@ -175,7 +175,7 @@ fn real_proofs_end_to_end() {
 
     for (profile, m) in &ms {
         // a registration is made for an open request of an allowed requester
-        let spec = RequestSpec { scope: format!("{profile}/registration"), mask: 0, min_age: 0, expires_at_ns: env.now_ns() + 900_000_000_000 };
+        let spec = RequestSpec { scope: format!("{profile}/registration"), mask: 0, min_age: 0, expires_at_ns: env.now_ns() + 900_000_000_000, return_url: None };
         let rid: ApiResult<u64> = env.update(registry, requester, "create_request", (spec,)).unwrap();
         let rid = rid.unwrap();
         let proofs: Vec<Proof> = m["registration"].as_array().expect("registration").iter()

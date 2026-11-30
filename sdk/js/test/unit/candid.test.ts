@@ -22,7 +22,7 @@ const did = readFileSync(new URL("../../../../../canisters/registry/registry.did
 const declarations = typeDeclarations(did);
 
 test("the comparison reads .did types and IDL types into the same canonical text", () => {
-  assert.equal(canonical("RequestSpec", declarations), "record {expires_at_ns:nat64;mask:nat8;min_age:nat8;scope:text}");
+  assert.equal(canonical("RequestSpec", declarations), "record {expires_at_ns:nat64;mask:nat8;min_age:nat8;return_url:opt text;scope:text}");
   assert.equal(canonical("opt RequestStatus", declarations), "opt variant {Expired:null;Failed:null;Open:null;Superseded:null;Verified:null;Verifying:null}");
   assert.equal(canonical("blob", declarations), "vec nat8");
   assert.equal(canonical(RequestSpecIdl.display(), declarations), canonical("RequestSpec", declarations));
@@ -54,17 +54,23 @@ test("the methods the SDK calls are declared in registry.did with the types the 
   }
 });
 
-// Produced by the Python requester's own Candid encoder (examples/requester/ipp_requester/candid.py), an
-// implementation independent of this library.
-test("a create_request argument encodes to the bytes the Python reference encoder gives", () => {
-  const spec = { scope: "club-membership", mask: 11, min_age: 18, expires_at_ns: 1_700_000_000_000_000_000n };
+// The expected bytes were worked out outside this library: the field hashes sorted, the type table, the values, from the
+// Candid specification, by a small second encoder that is not kept in the repository. It first reproduced, for the
+// registry's first interface (no `return_url`), the very bytes that this test held before and that the Python
+// requester's own encoder had given, and the cases below add the optional field.
+test("a create_request argument encodes to the bytes the reference encoder gives", () => {
+  const spec = { scope: "club-membership", mask: 11, min_age: 18, expires_at_ns: 1_700_000_000_000_000_000n, return_url: [] };
   assert.equal(
     toHex(IDL.encode([RequestSpecIdl], [spec])),
-    "4449444c016c04d2f895aa047bec81d9c2047b94e3e5c60771c6c2b7be0e780100120b0f636c75622d6d656d6265727368697000002a36fe9c9717",
+    "4449444c026e716c05d2f895aa047bec81d9c2047b94e3e5c60771c6c2b7be0e78a0dae8830f000101120b0f636c75622d6d656d6265727368697000002a36fe9c971700",
   );
   assert.equal(
-    toHex(IDL.encode([RequestSpecIdl], [{ scope: "é", mask: 0, min_age: 0, expires_at_ns: 1n }])),
-    "4449444c016c04d2f895aa047bec81d9c2047b94e3e5c60771c6c2b7be0e780100000002c3a90100000000000000",
+    toHex(IDL.encode([RequestSpecIdl], [{ ...spec, return_url: ["https://service.example/done?r=1"] }])),
+    "4449444c026e716c05d2f895aa047bec81d9c2047b94e3e5c60771c6c2b7be0e78a0dae8830f000101120b0f636c75622d6d656d6265727368697000002a36fe9c9717012068747470733a2f2f736572766963652e6578616d706c652f646f6e653f723d31",
+  );
+  assert.equal(
+    toHex(IDL.encode([RequestSpecIdl], [{ scope: "é", mask: 0, min_age: 0, expires_at_ns: 1n, return_url: [] }])),
+    "4449444c026e716c05d2f895aa047bec81d9c2047b94e3e5c60771c6c2b7be0e78a0dae8830f000101000002c3a9010000000000000000",
   );
   assert.equal(toHex(IDL.encode([IDL.Nat64], [1n << 62n])), "4449444c0001780000000000000040");
 });
@@ -126,7 +132,7 @@ test("a result without the optional facts leaves them out", () => {
 test("request_info and status are mapped to the SDK's types", () => {
   const registry = Principal.fromText("ryjl3-tyaaa-aaaaa-aaaba-cai");
   const requester = Principal.fromText("aaaaa-aa");
-  const info = toRequestInfo({
+  const raw = {
     request_id: 5n,
     registry,
     requester,
@@ -144,7 +150,11 @@ test("request_info and status are mapped to the SDK's types", () => {
     attempts: 0,
     max_attempts: 5,
     environment: "test",
-  });
+    return_url: ["https://service.example/done"] as [string],
+  };
+  const info = toRequestInfo(raw);
+  assert.equal(info.returnUrl, "https://service.example/done");
+  assert.equal("returnUrl" in toRequestInfo({ ...raw, return_url: [] }), false, "a request without a link has no field");
   assert.deepEqual(info.query, { nationality: true, minAge: 21, requireFreshAa: true });
   assert.equal(info.registry, "ryjl3-tyaaa-aaaaa-aaaba-cai");
   assert.equal(info.requester, "aaaaa-aa");

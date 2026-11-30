@@ -42,6 +42,17 @@ diagnosis `request_info` and `status`.
      hidden), `notExpired`, `requireFreshAa` (see the checks below). Age and expiry are proven, never disclosed: if they
      do not hold there is no proof.
    - an expiry, at most 24 hours ahead (default 15 minutes).
+   - optionally, a **return link** (`returnUrl`): where the app offers to send the holder after your request has been
+     answered, so that someone who scanned the QR code on a screen, or opened the link from your mobile page, lands
+     back on your service. It must be an `https://` link of at most 512 bytes in printable ASCII (a host in
+     other scripts as punycode), with a host name (not an IP address), and **without a user name, a backslash or a `#fragment`**; the
+     registry refuses anything else with the reason. The app shows its host on a button and opens it only after your
+     answer has been verified, and only when the holder taps. **It proves nothing**: it is not part of what the proof
+     binds, anyone can open a link, so arriving on it says nothing about the holder. Always ask the registry for the
+     `result`, with your own records, as before (`returnUrl` also comes back in `request_info`). **Put no secret in it**: `request_info`
+     shows the request, link included, to anyone who has the request id, and the request id is in the QR code. A link
+     that carries a session token or a one-time code lets whoever scans the code, or reads it over the holder's shoulder,
+     use it.
 4. **Show it to the holder** as a QR code and a link: `ipp://request?c=<registry>&r=<request id>`. The holder's own
    camera app scans it and opens our app; a typed or pasted link works too. The [widget](#the-widget) does this. The
    app answers only the registries its build lists (`KnownRegistries.kt`): a link to any other canister is refused on the
@@ -74,7 +85,7 @@ const client = new RegistryClient({
 
 // 1. The signed-in user pressed "Prove I am an adult member". Make the request, and tie it to their session.
 app.post("/passport/start", async (req, res) => {
-  const request = await client.createRequest({ scope: "club-membership", minAge: 18, notExpired: true, requireFreshAa: true, expiresInSeconds: 600 });
+  const request = await client.createRequest({ scope: "club-membership", minAge: 18, notExpired: true, requireFreshAa: true, expiresInSeconds: 600, returnUrl: "https://club.example/membership" });
   await db.saveOpenRequest(req.session.userId, request); // registry, requestId, scope and query: you need them for the check
   res.json({ link: request.link, qr: qrSvg(request.link), expiresAtMs: Number(request.expiresAtNs / 1_000_000n) });
 });
@@ -157,11 +168,11 @@ takes the current time from the IC, so there is no clock to be wrong. Take the t
 
 ```rust
 #[derive(CandidType, Deserialize)]
-struct RequestSpec { scope: String, mask: u8, min_age: u8, expires_at_ns: u64 }
+struct RequestSpec { scope: String, mask: u8, min_age: u8, expires_at_ns: u64, return_url: Option<String> }
 
 // mask: 1 nationality, 2 age (then min_age is 1..150, else 0), 4 not expired, 8 fresh Active Authentication.
 async fn create_request(registry: Principal, scope: &str) -> Result<u64, String> {
-    let spec = RequestSpec { scope: scope.into(), mask: 2 | 4 | 8, min_age: 18, expires_at_ns: ic_cdk::api::time() + 600_000_000_000 };
+    let spec = RequestSpec { scope: scope.into(), mask: 2 | 4 | 8, min_age: 18, expires_at_ns: ic_cdk::api::time() + 600_000_000_000, return_url: None };
     let (answer,): (Result<u64, String>,) = ic_cdk::call(registry, "create_request", (spec,)).await.map_err(|e| format!("{e:?}"))?;
     answer
 }
@@ -203,7 +214,8 @@ nothing else: treat it as personal data.
   and uses it, so the machine's clock does not matter to it; any other client must keep its clock synchronised, or
   an expiry close to 86400 seconds gets `Err`. Ten to fifteen minutes is plenty for a holder.
 - **Results are deleted 30 days after the request expired.** `result` then answers nothing. Keep what you need.
-- A scope is 1 to 256 bytes. A request takes five proof attempts, then it is `Failed`. Only the requester reads its result.
+- A scope is 1 to 256 bytes, a return link at most 512: a request with a full-length link takes about twice the room in
+  the registry's memory (it is kept until 30 days after the request expired). A request takes five proof attempts, then it is `Failed`. Only the requester reads its result.
 - **Replicated calls are slower than queries** (seconds on the mainnet), and the registry spends cycles on every one.
   Poll every 3 seconds or less often, which is the SDK's default. The widget polls your backend, not the registry; if
   many holders wait at once, let the backend ask the registry once per request and answer the widgets from its own state.

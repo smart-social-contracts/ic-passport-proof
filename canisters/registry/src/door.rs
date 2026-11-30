@@ -9,22 +9,30 @@
 //! - `create_request` only from a listed requester;
 //! - `submit_proof` and `register_document` only if they pass every check that needs no verification, and are no
 //!   larger than the largest proofs the method takes;
+//! - `upload_chunk` only for a chunk the manifest names, of its length and sha256, that is not stored yet, and in an
+//!   argument no larger than that chunk and a small envelope: anyone may upload, and a chunk is paid for (about 2.2B
+//!   cycles for 1 MiB of ingress) only if it is one the canister wants (copies that were accepted before the first one
+//!   ran, and wait in the ingress pool, are still charged: canisters/README.md, "Cost");
 //! - the queries, which anyone may also send as replicated calls for a certified answer (the app does, for
 //!   `request_info`), with arguments of at most 1 KiB;
+//! - not the methods that read the files (`http_request`, its streaming callback, `files`): they answer up to 1 MiB, which
+//!   a replicated call would make the canister pay for, and they are read as queries;
 //! - no other method name.
 //!
 //! This is an optimisation, not the check: the IC does not run it for calls from other canisters, and the methods
 //! check everything again.
 use candid::utils::{decode_args_with_config, ArgumentDecoder};
 use candid::DecoderConfig;
+use serde_bytes::ByteBuf;
 
+use crate::files;
 use crate::rules::{self, Ctx};
 use crate::state::State;
 use crate::types::{ApiResult, Proof};
 
 /// Updates that only controllers may call.
-const CONTROLLER_METHODS: [&str; 7] =
-    ["propose_update", "apply_update", "add_requester", "remove_requester", "set_vk", "remove_vk", "verify"];
+const CONTROLLER_METHODS: [&str; 8] =
+    ["propose_update", "apply_update", "add_requester", "remove_requester", "set_vk", "remove_vk", "verify", "prune_chunks"];
 
 /// Queries. The largest argument any of them takes is a circuit id.
 const QUERIES: [&str; 16] = [
@@ -46,11 +54,21 @@ const QUERIES: [&str; 16] = [
     "__get_candid_interface_tmp_hack",
 ];
 
+/// The queries that read the files (files.rs): the HTTP gateway's two, which answer up to 1 MiB (69M cycles as a
+/// replicated call), and the listing (12M). They are read as queries; a replicated call would only cost the canister
+/// cycles, and the app does not need a certified answer to what it checks against its own hashes.
+const FILE_READS: [&str; 3] = ["http_request", "http_request_streaming_callback", "files"];
+
 /// The most a query or `create_request` (whose scope is at most 256 bytes) is given.
 const SMALL_ARGUMENT_BYTES: usize = 1024;
 /// The most one `Proof` can take in an argument: the largest proof, and room for its circuit id, its public inputs
 /// and the encoding.
 const PROOF_ARGUMENT_BYTES: usize = rules::MAX_PROOF_BYTES + 1024;
+/// What an `upload_chunk` argument has besides the chunk: the Candid header, the file id (at most 64 bytes), the index
+/// and the length of the chunk.
+const UPLOAD_ENVELOPE_BYTES: usize = 256;
+/// The most `upload_chunk` can take before it is read: a whole chunk and the envelope.
+const CHUNK_ARGUMENT_BYTES: usize = files::CHUNK_BYTES + UPLOAD_ENVELOPE_BYTES;
 
 fn at_most(limit: usize, method: &str, arg: &[u8]) -> ApiResult<()> {
     if arg.len() <= limit {
@@ -91,6 +109,17 @@ pub fn inspect(s: &State, ctx: &Ctx, method: &str, arg: &[u8]) -> ApiResult<()> 
             let (id, proofs): (u64, Vec<Proof>) = decode(method, arg)?;
             rules::check_register(s, ctx, id, &proofs).map(|_| ())
         }
+        "upload_chunk" => {
+            at_most(CHUNK_ARGUMENT_BYTES, method, arg)?;
+            let (file_id, index, bytes): (String, u32, ByteBuf) = decode(method, arg)?;
+            let (file, _) = files::check_upload(s, &file_id, index, &bytes)?;
+            // Nothing rides along with the chunk: a short last chunk with a megabyte of unread arguments after it would
+            // be charged as ingress by its whole size.
+            at_most(file.chunk_len(index) + UPLOAD_ENVELOPE_BYTES, method, arg)
+        }
+        _ if FILE_READS.contains(&method) => {
+            Err(format!("{method} is read as a query (the HTTP gateway does); as a replicated call it is not let in"))
+        }
         _ if QUERIES.contains(&method) => at_most(SMALL_ARGUMENT_BYTES, method, arg),
         _ => Err(format!("this canister has no method {method}")),
     }
@@ -103,7 +132,7 @@ mod tests {
 
     use super::*;
     use crate::test_support::*;
-    use crate::types::RequestSpec;
+    use crate::types::{HttpRequest, RequestSpec, StreamingToken};
 
     fn stranger() -> Ctx {
         ctx_of(principal("stranger"), T0)
@@ -127,7 +156,9 @@ mod tests {
         let empty = encode_args(()).unwrap();
         for (method, is_query) in interface() {
             let verdict = inspect(&s, &stranger(), &method, &empty);
-            if is_query {
+            if FILE_READS.contains(&method.as_str()) {
+                assert!(verdict.unwrap_err().contains("is read as a query"), "{method}");
+            } else if is_query {
                 assert_eq!(verdict, Ok(()), "{method}: anyone may send a query as a replicated call");
             } else {
                 let reason = verdict.expect_err(&method);
@@ -158,15 +189,16 @@ mod tests {
         let at_the_limit = vec![0; SMALL_ARGUMENT_BYTES];
         let over = vec![0; SMALL_ARGUMENT_BYTES + 1];
         for (method, is_query) in interface() {
-            if is_query {
+            if is_query && !FILE_READS.contains(&method.as_str()) {
                 // not even a controller's oversized query gets in: nothing needs it
                 assert_eq!(inspect(&s, &stranger(), &method, &at_the_limit), Ok(()), "{method}");
                 assert!(inspect(&s, &controller_ctx(), &method, &over).unwrap_err().contains("at most 1024"), "{method}");
             }
         }
-        let spec = RequestSpec { scope: "s".repeat(256), mask: 0, min_age: 0, expires_at_ns: T0 + 1 };
+        let return_url = Some(format!("https://example.com/{}", "a".repeat(crate::return_url::MAX_BYTES - 20)));
+        let spec = RequestSpec { scope: "s".repeat(256), mask: 0, min_age: 0, expires_at_ns: T0 + 1, return_url };
         let arg = encode_args((spec,)).unwrap();
-        assert!(arg.len() < SMALL_ARGUMENT_BYTES / 2, "the longest scope fits with room to spare");
+        assert!(arg.len() < SMALL_ARGUMENT_BYTES - 100, "the longest scope and the longest return link fit with room to spare");
         assert_eq!(inspect(&s, &ctx_of(requester(), T0), "create_request", &arg), Ok(()));
         assert!(inspect(&s, &stranger(), "create_request", &arg).unwrap_err().contains("not an allowed requester"));
         assert!(inspect(&s, &ctx_of(requester(), T0), "create_request", &over).unwrap_err().contains("at most 1024"));
@@ -188,6 +220,66 @@ mod tests {
                 let reason = inspect(&s, &controller_ctx(), method, &garbage).unwrap_err();
                 assert!(reason.contains("do not decode"), "{method}: {reason}");
             }
+        }
+    }
+
+    fn upload_arg(file_id: &str, index: u32, bytes: &[u8]) -> Vec<u8> {
+        encode_args((file_id.to_string(), index, ByteBuf::from(bytes.to_vec()))).unwrap()
+    }
+
+    #[test]
+    fn chunks_get_in_only_if_they_would_be_stored_and_cost_nothing_otherwise() {
+        let mut s = new_state(true);
+        let anyone = ctx_of(Principal::anonymous(), T0);
+        let content = test_content("two-chunks.bin", files::CHUNK_BYTES + 12345);
+        let (first, last) = content.split_at(files::CHUNK_BYTES);
+        // anyone may upload the right chunk, a controller or not
+        assert_eq!(inspect(&s, &anyone, "upload_chunk", &upload_arg("two-chunks.bin", 0, first)), Ok(()));
+        assert_eq!(inspect(&s, &stranger(), "upload_chunk", &upload_arg("two-chunks.bin", 1, last)), Ok(()));
+        // a wrong chunk, a wrong place, a wrong size, an unknown file: nothing gets in
+        for (arg, reason) in [
+            (upload_arg("two-chunks.bin", 1, first), "is 1048576 bytes, not 12345"),
+            (upload_arg("two-chunks.bin", 0, &vec![0; files::CHUNK_BYTES]), "not the manifest's"),
+            (upload_arg("two-chunks.bin", 5, first), "there is no chunk 5"),
+            (upload_arg("nope.bin", 0, first), "not a file of this canister"),
+            (upload_arg("two-chunks.bin", 0, &[]), "is 0 bytes"),
+        ] {
+            assert!(inspect(&s, &anyone, "upload_chunk", &arg).unwrap_err().contains(reason), "{reason}");
+        }
+        // what is stored is not let in a second time
+        files::upload(&mut s, "two-chunks.bin", 0, first).unwrap();
+        assert!(inspect(&s, &anyone, "upload_chunk", &upload_arg("two-chunks.bin", 0, first)).unwrap_err().contains("already stored"));
+        assert_eq!(inspect(&s, &anyone, "upload_chunk", &upload_arg("two-chunks.bin", 1, last)), Ok(()));
+        // megabytes cannot ride along with a chunk, and garbage does not decode
+        let padded = upload_arg("two-chunks.bin", 1, &vec![7; files::CHUNK_BYTES + 2048]);
+        assert!(inspect(&s, &anyone, "upload_chunk", &padded).unwrap_err().contains("it takes at most"));
+        // not even after the right chunk: the short last one, with unread arguments behind it, would be paid for by the
+        // size of the whole message
+        let with_padding = |extra: usize| {
+            encode_args(("two-chunks.bin".to_string(), 1u32, ByteBuf::from(last.to_vec()), ByteBuf::from(vec![0; extra]))).unwrap()
+        };
+        assert_eq!(inspect(&s, &anyone, "upload_chunk", &with_padding(0)), Ok(()), "an extra empty argument is nothing");
+        let reason = inspect(&s, &anyone, "upload_chunk", &with_padding(UPLOAD_ENVELOPE_BYTES)).unwrap_err();
+        assert!(reason.contains("it takes at most"), "{reason}");
+        // (a megabyte of it is more than the decoder will skip, so that is refused for that)
+        assert!(inspect(&s, &anyone, "upload_chunk", &with_padding(900_000)).is_err());
+        // the longest file id still fits in the envelope
+        let longest = upload_arg(&"a".repeat(64), u32::MAX, first);
+        assert!(longest.len() < first.len() + UPLOAD_ENVELOPE_BYTES, "{} bytes for a chunk of {}", longest.len(), first.len());
+        for garbage in [vec![], b"DIDL".to_vec(), encode_args(("two-chunks.bin",)).unwrap()] {
+            assert!(inspect(&s, &anyone, "upload_chunk", &garbage).unwrap_err().contains("do not decode"));
+        }
+    }
+
+    #[test]
+    fn the_file_reads_are_not_let_in_as_replicated_calls() {
+        let s = new_state(true);
+        let request = encode_args((HttpRequest { method: "GET".into(), url: "/files/small.json".into(), headers: vec![], body: ByteBuf::new(), certificate_version: None },)).unwrap();
+        for who in [stranger(), controller_ctx()] {
+            assert!(inspect(&s, &who, "http_request", &request).unwrap_err().contains("is read as a query"));
+            let token = encode_args((StreamingToken { file_id: "large.bin".into(), index: 1 },)).unwrap();
+            assert!(inspect(&s, &who, "http_request_streaming_callback", &token).is_err());
+            assert!(inspect(&s, &who, "files", &encode_args(()).unwrap()).unwrap_err().contains("is read as a query"));
         }
     }
 

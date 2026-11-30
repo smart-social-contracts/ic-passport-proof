@@ -14,6 +14,7 @@ use crate::crypto::poseidon2::{field, Word};
 use crate::crypto::public_inputs::{self, small, word_of_u64, RequestInputs};
 use crate::crypto::request::{self, Binding};
 use crate::dates;
+use crate::return_url;
 use crate::state::{NullifierUse, Request, RequestState, State, StoredResult};
 use crate::types::*;
 
@@ -275,6 +276,9 @@ pub fn begin_create_request(s: &mut State, ctx: &Ctx, spec: &RequestSpec) -> Api
     if spec.expires_at_ns <= ctx.now || spec.expires_at_ns > ctx.now + MAX_TTL_NS {
         return Err("expires_at_ns must be in the future and at most 24 hours ahead".into());
     }
+    if let Some(url) = &spec.return_url {
+        return_url::check(url)?;
+    }
     let (window_start, count) = match s.rates.get(&ctx.caller) {
         Some((start, count)) if ctx.now < start + REQUEST_RATE_WINDOW_NS => (start, count),
         _ => (ctx.now, 0),
@@ -330,6 +334,7 @@ pub fn finish_create_request(s: &mut State, ctx: &Ctx, spec: &RequestSpec, rand:
             state: RequestState::Open,
             attempts: 0,
             registrations: 0,
+            return_url: spec.return_url.clone(),
         },
     );
     s.expiry.insert((spec.expires_at_ns, id), ());
@@ -394,6 +399,7 @@ pub fn request_info(s: &State, ctx: &Ctx, id: u64) -> Option<RequestInfo> {
         attempts: r.attempts,
         max_attempts: MAX_ATTEMPTS,
         environment: s.environment().into(),
+        return_url: r.return_url,
     })
 }
 

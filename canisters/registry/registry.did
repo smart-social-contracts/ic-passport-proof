@@ -2,9 +2,9 @@
 // Written by hand, one type per line: the app's and the SDK's tests read this file. `cargo test -p ipp_registry`
 // fails if it is not exactly the interface the code exports.
 type InitArgs = record { test_mode : bool; requesters : vec principal };
-type RequestSpec = record { scope : text; mask : nat8; min_age : nat8; expires_at_ns : nat64 };
+type RequestSpec = record { scope : text; mask : nat8; min_age : nat8; expires_at_ns : nat64; return_url : opt text };
 type RequestStatus = variant { Open : null; Verifying : null; Verified : null; Superseded : null; Expired : null; Failed : null };
-type RequestInfo = record { request_id : nat64; registry : principal; requester : principal; scope : text; scope_id : blob; mask : nat8; min_age : nat8; expires_at_ns : nat64; created_at_ns : nat64; nonce : blob; query_hash : blob; binding : blob; aa_challenge : blob; status : RequestStatus; attempts : nat32; max_attempts : nat32; environment : text };
+type RequestInfo = record { request_id : nat64; registry : principal; requester : principal; scope : text; scope_id : blob; mask : nat8; min_age : nat8; expires_at_ns : nat64; created_at_ns : nat64; nonce : blob; query_hash : blob; binding : blob; aa_challenge : blob; status : RequestStatus; attempts : nat32; max_attempts : nat32; environment : text; return_url : opt text };
 type Proof = record { circuit_id : text; proof : blob; public_inputs : blob };
 type ChipAuth = variant { none_unsupported : null; aa_fresh : null; aa_skipped : null };
 type Verified = record { request_id : nat64; nullifier : blob; nationality : opt text; age_over : opt nat8; expiry_checked : bool; chip_auth : ChipAuth; verified_at_ns : nat64; environment : text };
@@ -27,6 +27,15 @@ type ApplyResult = variant { Ok : LogEntry; Err : text };
 type RequesterResult = variant { Ok : LogEntry; Err : text };
 type SetVkResult = variant { Ok : blob; Err : text };
 type UnitResult = variant { Ok : null; Err : text };
+type FileStatus = record { file_id : text; bytes : nat64; sha256 : blob; chunks : nat32; missing : vec nat32; complete : bool };
+type UploadResult = variant { Ok : FileStatus; Err : text };
+type PruneResult = variant { Ok : LogEntry; Err : text };
+type HeaderField = record { text; text };
+type HttpRequest = record { method : text; url : text; headers : vec HeaderField; body : blob; certificate_version : opt nat16 };
+type StreamingToken = record { file_id : text; index : nat32 };
+type StreamingCallbackHttpResponse = record { body : blob; token : opt StreamingToken };
+type StreamingStrategy = variant { Callback : record { callback : func (StreamingToken) -> (StreamingCallbackHttpResponse) query; token : StreamingToken } };
+type HttpResponse = record { status_code : nat16; headers : vec HeaderField; body : blob; upgrade : opt bool; streaming_strategy : opt StreamingStrategy };
 
 service : (InitArgs) -> {
   "create_request" : (RequestSpec) -> (CreateRequestResult);
@@ -51,6 +60,11 @@ service : (InitArgs) -> {
   "vkeys" : () -> (vec VkInfo) query;
   "vk" : (text) -> (opt blob) query;
   "verify" : (text, blob, blob) -> (UnitResult);
+  "upload_chunk" : (text, nat32, blob) -> (UploadResult);
+  "prune_chunks" : () -> (PruneResult);
+  "files" : () -> (vec FileStatus) query;
+  "http_request" : (HttpRequest) -> (HttpResponse) query;
+  "http_request_streaming_callback" : (StreamingToken) -> (StreamingCallbackHttpResponse) query;
   "change_log" : (nat64, nat32) -> (vec LogEntry) query;
   "status" : () -> (Status) query;
   "metrics" : () -> (vec Metric) query;

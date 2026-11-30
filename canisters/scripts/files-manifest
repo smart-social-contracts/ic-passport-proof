@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+"""The manifest of the files the registry canister serves: canisters/registry/files.manifest.json.
+
+    files-manifest write <circuit-dir> <srs-dir>   write the manifest from the files (build-app-assets' output, and
+                                                   the two SRS files that app/prover-native/srs.sh makes)
+    files-manifest check <circuit-dir> <srs-dir>   fail unless the committed manifest is what `write` would write
+    files-manifest check-fixture                   fail unless tests/fixtures/files-test.manifest.json is what
+                                                   `write-fixture` would write (needs no files: CI runs it always)
+    files-manifest write-fixture                   write the manifest of the synthetic files of the canister's tests
+
+The canister compiles the manifest into its wasm (registry/src/files.rs) and accepts an uploaded chunk only if its
+sha256 is in it. For each file the manifest holds the sha256, the size and the sha256 of every chunk of 1 MiB. Every
+file is first checked against what the repository already pins: the circuits against circuits/app-assets.manifest.json,
+the SRS against the hashes in app/prover-native/srs.sh. So a file that is not the one the app pins cannot get into
+the manifest, and a manifest that was edited by hand does not pass `check`.
+"""
+import hashlib
+import json
+import pathlib
+import re
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+MANIFEST = ROOT / "canisters/registry/files.manifest.json"
+FIXTURE = ROOT / "canisters/registry/tests/fixtures/files-test.manifest.json"
+CIRCUITS_PINS = ROOT / "circuits/app-assets.manifest.json"
+SRS_SCRIPT = ROOT / "app/prover-native/srs.sh"
+
+CHUNK_BYTES = 1 << 20  # the same constant as registry/src/files.rs; the canister refuses a manifest that differs
+SRS_FILES = {"bn254_g1.dat": "G1_SHA256", "bn254_g2.dat": "G2_SHA256"}
+
+
+def sha256(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def content_type(name):
+    return "application/json" if name.endswith(".json") else "application/octet-stream"
+
+
+def entry(name, data):
+    chunks = [sha256(data[i : i + CHUNK_BYTES]) for i in range(0, len(data), CHUNK_BYTES)]
+    return {"id": name, "content_type": content_type(name), "bytes": len(data), "sha256": sha256(data), "chunks": chunks}
+
+
+def manifest_text(files):
+    manifest = {"chunk_bytes": CHUNK_BYTES, "files": sorted((entry(n, d) for n, d in files.items()), key=lambda f: f["id"])}
+    return json.dumps(manifest, indent=1) + "\n"
+
+
+def pinned_files(circuit_dir, srs_dir):
+    """{name: bytes} of every file the app ships, each checked against the hash the repository pins."""
+    pins = json.loads(CIRCUITS_PINS.read_text())["sha256"]
+    srs_pins = {name: re.search(r"^%s=([0-9a-f]{64})$" % var, SRS_SCRIPT.read_text(), re.M).group(1) for name, var in SRS_FILES.items()}
+    files = {}
+    for directory, wanted in ((pathlib.Path(circuit_dir), pins), (pathlib.Path(srs_dir), srs_pins)):
+        for name, want in wanted.items():
+            path = directory / name
+            if not path.is_file():
+                sys.exit("files-manifest: %s is missing" % path)
+            data = path.read_bytes()
+            if sha256(data) != want:
+                sys.exit("files-manifest: %s is not the file the repository pins (sha256 %s, pinned %s)" % (path, sha256(data), want))
+            files[name] = data
+    return files
+
+
+def synthetic(name, size):
+    """Content for the tests that anyone can regenerate: sha256(name, counter) blocks, so no two chunks are alike.
+    twin.json is the same file as small.json under another name, so that a chunk occurs in two files, as four of the
+    real ones do. registry/src/files.rs (`test_content`) and the PocketIC tests make the same bytes."""
+    name = {"twin.json": "small.json"}.get(name, name)
+    out = bytearray()
+    counter = 0
+    while len(out) < size:
+        out += hashlib.sha256(name.encode() + counter.to_bytes(8, "little")).digest()
+        counter += 1
+    return bytes(out[:size])
+
+
+# One file of one chunk and its twin, one of two chunks (the last one short), and one of five, which is more than the
+# 2 MiB a response can hold.
+FIXTURE_FILES = {"small.json": 300, "twin.json": 300, "two-chunks.bin": CHUNK_BYTES + 12345, "large.bin": 4 * CHUNK_BYTES + 512 * 1024}
+
+
+def fixture_text():
+    return manifest_text({name: synthetic(name, size) for name, size in FIXTURE_FILES.items()})
+
+
+def differs(path, text, command):
+    if not path.is_file() or path.read_text() != text:
+        sys.exit("files-manifest: %s is out of date; run `%s`" % (path.relative_to(ROOT), command))
+
+
+def main(arguments):
+    command, rest = (arguments[0], arguments[1:]) if arguments else ("", [])
+    if command in ("write", "check") and len(rest) == 2:
+        text = manifest_text(pinned_files(*rest))
+        if command == "write":
+            MANIFEST.write_text(text)
+            print("wrote %s" % MANIFEST.relative_to(ROOT))
+        else:
+            differs(MANIFEST, text, "files-manifest write %s" % " ".join(rest))
+            print("%s is what the files give" % MANIFEST.relative_to(ROOT))
+    elif command == "write-fixture" and not rest:
+        FIXTURE.write_text(fixture_text())
+        print("wrote %s" % FIXTURE.relative_to(ROOT))
+    elif command == "check-fixture" and not rest:
+        differs(FIXTURE, fixture_text(), "files-manifest write-fixture")
+        print("%s is current" % FIXTURE.relative_to(ROOT))
+    else:
+        sys.exit(__doc__)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

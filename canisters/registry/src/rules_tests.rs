@@ -12,7 +12,7 @@ const HOUR: u64 = 3600 * SEC;
 const DAY: u64 = 24 * HOUR;
 
 fn spec(scope: &str, mask: u8, min_age: u8, expires_at_ns: u64) -> RequestSpec {
-    RequestSpec { scope: scope.into(), mask, min_age, expires_at_ns }
+    RequestSpec { scope: scope.into(), mask, min_age, expires_at_ns, return_url: None }
 }
 
 /// create_request as lib.rs runs it, with `seed` in place of raw_rand.
@@ -159,6 +159,38 @@ fn requests_that_make_no_sense_are_refused() {
     let late = ctx_of(requester(), T0 + HOUR);
     assert!(finish_create_request(&mut s, &late, &spec("s", 0, 0, T0 + HOUR), &[0; 32]).unwrap_err().contains("expired while"));
     assert_eq!(s.requests.len(), 0);
+}
+
+#[test]
+fn a_return_link_is_kept_with_the_request_and_is_not_part_of_what_a_proof_binds() {
+    let with = |return_url: Option<&str>| {
+        let mut s = new_state(true);
+        let ctx = ctx_of(requester(), T0);
+        let spec = RequestSpec { return_url: return_url.map(String::from), ..spec("s", 3, 18, T0 + HOUR) };
+        begin_create_request(&mut s, &ctx, &spec).unwrap();
+        let id = finish_create_request(&mut s, &ctx, &spec, &[7; 32]).unwrap();
+        request_info(&s, &ctx, id).unwrap()
+    };
+    let (none, some) = (with(None), with(Some("https://service.example/done?r=1")));
+    assert_eq!((none.return_url.as_deref(), some.return_url.as_deref()), (None, Some("https://service.example/done?r=1")));
+    // the same randomness gives the same request, so every other field must be equal: the link is bound to nothing
+    assert_eq!(RequestInfo { return_url: None, ..some }, none);
+}
+
+#[test]
+fn a_refused_return_link_creates_nothing_and_costs_no_rate() {
+    let mut s = new_state(true);
+    let ctx = ctx_of(requester(), T0);
+    for (url, reason) in [
+        ("http://service.example/", "https://"),
+        ("https://user@service.example/", "user name"),
+        ("https://service.example/#x", "fragment"),
+        (&format!("https://service.example/{}", "a".repeat(512)), "at most 512"),
+    ] {
+        let bad = RequestSpec { return_url: Some(url.into()), ..spec("s", 0, 0, T0 + HOUR) };
+        assert!(begin_create_request(&mut s, &ctx, &bad).unwrap_err().contains(reason), "{url}");
+    }
+    assert_eq!(s.rates.len(), 0, "a refusal is not counted against the requester's 120 a minute");
 }
 
 #[test]
