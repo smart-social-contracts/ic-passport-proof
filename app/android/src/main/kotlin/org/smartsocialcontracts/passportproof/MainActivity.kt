@@ -2,6 +2,7 @@ package org.smartsocialcontracts.passportproof
 
 import android.Manifest
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
@@ -20,6 +21,7 @@ import android.view.WindowManager
 import org.smartsocialcontracts.passportproof.camera.BackCamera
 import org.smartsocialcontracts.passportproof.camera.CameraFailure
 import org.smartsocialcontracts.passportproof.camera.Frame
+import org.smartsocialcontracts.passportproof.core.KnownRegistries
 import org.smartsocialcontracts.passportproof.core.RegistryPolicy
 import org.smartsocialcontracts.passportproof.core.chip.ChipAccessKey
 import org.smartsocialcontracts.passportproof.core.chip.ChipChecks
@@ -30,8 +32,15 @@ import org.smartsocialcontracts.passportproof.core.chip.ChipFailure
 import org.smartsocialcontracts.passportproof.core.chip.PhotoOutcome
 import org.smartsocialcontracts.passportproof.core.documents.Documents
 import org.smartsocialcontracts.passportproof.core.documents.RememberedDocument
+import org.smartsocialcontracts.passportproof.core.files.Blur
+import org.smartsocialcontracts.passportproof.core.files.CircuitPins
+import org.smartsocialcontracts.passportproof.core.files.DownloadedCircuits
+import org.smartsocialcontracts.passportproof.core.files.FileDownloader
+import org.smartsocialcontracts.passportproof.core.files.FileStore
 import org.smartsocialcontracts.passportproof.core.flow.DocumentOpening
 import org.smartsocialcontracts.passportproof.core.flow.FlowEvent
+import org.smartsocialcontracts.passportproof.core.flow.FlowException
+import org.smartsocialcontracts.passportproof.core.flow.FlowFailure
 import org.smartsocialcontracts.passportproof.core.flow.NoirWitnessBuilder
 import org.smartsocialcontracts.passportproof.core.flow.ProofFlow
 import org.smartsocialcontracts.passportproof.core.flow.TechnicalDetails
@@ -42,6 +51,7 @@ import org.smartsocialcontracts.passportproof.core.ic.CertificateVerifier
 import org.smartsocialcontracts.passportproof.core.ic.IcAgent
 import org.smartsocialcontracts.passportproof.core.ic.IcHttpTransport
 import org.smartsocialcontracts.passportproof.core.ic.IcRejectedException
+import org.smartsocialcontracts.passportproof.core.ic.Principal
 import org.smartsocialcontracts.passportproof.core.photo.FacePhotos
 import org.smartsocialcontracts.passportproof.core.mrz.FrameCrop
 import org.smartsocialcontracts.passportproof.core.mrz.MrzException
@@ -49,10 +59,12 @@ import org.smartsocialcontracts.passportproof.core.mrz.MrzKey
 import org.smartsocialcontracts.passportproof.core.mrz.MrzScanner
 import org.smartsocialcontracts.passportproof.core.progress.ProofProgress
 import org.smartsocialcontracts.passportproof.core.protocol.Consent
+import org.smartsocialcontracts.passportproof.core.protocol.RegistryApi
 import org.smartsocialcontracts.passportproof.core.protocol.RegistryClient
 import org.smartsocialcontracts.passportproof.core.protocol.RegistryRefusedException
 import org.smartsocialcontracts.passportproof.core.protocol.RequestInfo
 import org.smartsocialcontracts.passportproof.core.protocol.RequestRef
+import org.smartsocialcontracts.passportproof.core.protocol.ReturnLink
 import org.smartsocialcontracts.passportproof.core.protocol.Verified
 import org.smartsocialcontracts.passportproof.core.qr.QrCode
 import org.smartsocialcontracts.passportproof.nfc.NfcScan
@@ -67,6 +79,8 @@ import org.smartsocialcontracts.passportproof.store.Settings
 import org.smartsocialcontracts.passportproof.ui.CameraScreen
 import org.smartsocialcontracts.passportproof.ui.DocumentActions
 import org.smartsocialcontracts.passportproof.ui.Failure
+import org.smartsocialcontracts.passportproof.ui.FilesActions
+import org.smartsocialcontracts.passportproof.ui.FilesState
 import org.smartsocialcontracts.passportproof.ui.FrameGuideView
 import org.smartsocialcontracts.passportproof.ui.HistoryActions
 import org.smartsocialcontracts.passportproof.ui.HomeActions
@@ -76,9 +90,11 @@ import org.smartsocialcontracts.passportproof.ui.PhotoRead
 import org.smartsocialcontracts.passportproof.ui.ProveActions
 import org.smartsocialcontracts.passportproof.ui.ProvingScreen
 import org.smartsocialcontracts.passportproof.ui.Remember
+import org.smartsocialcontracts.passportproof.ui.ReturnTo
 import org.smartsocialcontracts.passportproof.ui.ScanActions
 import org.smartsocialcontracts.passportproof.ui.ScanState
 import org.smartsocialcontracts.passportproof.ui.Ui
+import org.smartsocialcontracts.passportproof.ui.WithoutChipActions
 import org.smartsocialcontracts.passportproof.ui.Words
 import org.smartsocialcontracts.passportproof.ui.addDocumentScreen
 import org.smartsocialcontracts.passportproof.ui.cameraScreen
@@ -87,8 +103,10 @@ import org.smartsocialcontracts.passportproof.ui.documentPickerScreen
 import org.smartsocialcontracts.passportproof.ui.documentScreen
 import org.smartsocialcontracts.passportproof.ui.documentsScreen
 import org.smartsocialcontracts.passportproof.ui.doneScreen
+import org.smartsocialcontracts.passportproof.ui.downloadScreen
 import org.smartsocialcontracts.passportproof.ui.failureScreen
 import org.smartsocialcontracts.passportproof.ui.fetchingScreen
+import org.smartsocialcontracts.passportproof.ui.filesScreen
 import org.smartsocialcontracts.passportproof.ui.historyScreen
 import org.smartsocialcontracts.passportproof.ui.homeScreen
 import org.smartsocialcontracts.passportproof.ui.licencesScreen
@@ -97,6 +115,9 @@ import org.smartsocialcontracts.passportproof.ui.proveScreen
 import org.smartsocialcontracts.passportproof.ui.renameScreen
 import org.smartsocialcontracts.passportproof.ui.scanScreen
 import org.smartsocialcontracts.passportproof.ui.unsupportedScreen
+import org.smartsocialcontracts.passportproof.ui.withoutChipScreen
+import java.io.File
+import java.io.InterruptedIOException
 import java.security.GeneralSecurityException
 import java.util.concurrent.Executors
 
@@ -121,6 +142,15 @@ class MainActivity : Activity() {
     private val documents by lazy { Documents(DocumentFiles(this), FirstVersionOpening(this)) }
     private val facePhotos by lazy { FacePhotos(AndroidPhotoMaker()) }
     private val auth by lazy { DeviceAuth(this) }
+
+    /** The compiled circuits the app has fetched: public files, in a folder of its own that the system does not back up. */
+    private val fileStore by lazy { FileStore(File(noBackupFilesDir, "circuits")) }
+
+    /**
+     * The registry of the request that was opened last. "Download everything" fetches from it; without one, from the
+     * first registry this build lists. (A debug build pointed at a local replica has no list: its registry is the link's.)
+     */
+    private var lastRegistry: Principal? = null
 
     /** The remembered documents while they are open: from the user's confirming the screen lock until the home screen. */
     private var unlocked: List<RememberedDocument>? = null
@@ -165,7 +195,11 @@ class MainActivity : Activity() {
         if (ref != null) fetch(ref) else showHome()
     }
 
-    /** Counts the screens shown: work that finishes later (the photo being decoded) goes on only if the user is still on the screen that asked for it. */
+    /**
+     * Counts the screens shown: work that finishes later (the photo being decoded, a download) goes on only if the user is
+     * still on the screen that asked for it. The worker thread reads it too.
+     */
+    @Volatile
     private var screenNumber = 0
 
     /** What the back button does on the screen being shown; null leaves the app. */
@@ -262,7 +296,54 @@ class MainActivity : Activity() {
         )
         val files = if (file == LICENCES) texts.map { name -> name.removeSuffix(".txt").replace('-', ' ') to { showLicences(name) } } else emptyList()
         val back = { if (file == LICENCES) showHome() else showLicences() }
-        show(licencesScreen(ui, text, files, back), back)
+        val pins = CircuitPins.ALL.values
+        val proofFiles = if (file == LICENCES) getString(R.string.files_count, fileStore.count(pins), pins.size) to { showFiles() } else null
+        show(licencesScreen(ui, text, files, proofFiles, back), back)
+    }
+
+    // The proof files: the compiled circuits, fetched from the registry when a document needs them, or all at once here.
+
+    /** The circuits as this phone has them, fetched from [registry] where they are missing. */
+    private fun circuits(registry: RegistryApi) = DownloadedCircuits(fileStore, FileDownloader(registry::fileChunk), Blur(settings.downloadSeed)::with)
+
+    private fun registry(canister: Principal): RegistryApi =
+        RegistryClient(IcAgent(config.baseUrl, IcHttpTransport(config.allowLocal), CertificateVerifier(config.rootKey)), canister)
+
+    private fun showFiles(problem: Failure? = null) {
+        val pins = CircuitPins.ALL.values
+        val state = FilesState(fileStore.count(pins), pins.size, words.megabytes(fileStore.bytes), words.megabytes(pins.sumOf { it.bytes }))
+        val from = lastRegistry ?: KnownRegistries.canisterIds.firstOrNull()?.let(Principal::fromText)
+        val actions = FilesActions(
+            downloadAll = from?.let { { downloadAll(it) } },
+            delete = {
+                fileStore.clear()
+                showFiles()
+            },
+            back = { showLicences() },
+        )
+        show(filesScreen(ui, state, problem, actions), back = { showLicences() })
+    }
+
+    /**
+     * Fetches every circuit, so that no document needs a download later. It goes on only while its screen is the one
+     * shown: stopping it, or leaving the screen any other way, ends it at the next chunk and keeps what has arrived.
+     */
+    private fun downloadAll(from: Principal) {
+        val screen = downloadScreen(ui, onStop = { showFiles() })
+        show(screen.view, back = { showFiles() }, stayAwake = true)
+        val shown = screenNumber
+        worker.execute {
+            val failure = try {
+                circuits(registry(from)).fetchAll { done, total ->
+                    if (screenNumber != shown) throw InterruptedIOException()
+                    runOnUiThread { if (screenNumber == shown) screen.status.text = getString(R.string.files_downloading, words.megabytes(done), words.megabytes(total)) }
+                }
+                null
+            } catch (e: Exception) {
+                e
+            }
+            runOnUiThread { if (!isDestroyed && screenNumber == shown) showFiles(failure?.let(words::of)) }
+        }
     }
 
     private fun showHistory() {
@@ -326,6 +407,7 @@ class MainActivity : Activity() {
             add = if (auth.available) { { showMrz(info = null) } } else null,
             showName = { document, show -> change { documents.showName(document, show) } },
             keepChipKey = { document, keep -> change { documents.keepChipKey(document, keep) } },
+            answerWithoutChip = { document, answer -> change { documents.answerWithoutChip(document, answer) } },
             showPhoto = { document, show -> change { documents.showPhoto(document, show) } },
             readPhoto = ::readPhoto,
             open = { document -> show(documentScreen(ui, words, document, ::showDocuments), back = ::showDocuments) },
@@ -376,11 +458,11 @@ class MainActivity : Activity() {
     private fun fetch(ref: RequestRef) {
         // A link can name any canister; the app answers only the registries it was built for, before it asks anything.
         RegistryPolicy().refusal(ref.canister, anyRegistry = config.allowLocal)?.let { return showHome(Failure(words.of(it, ref.canister))) }
+        lastRegistry = ref.canister
         show(fetchingScreen(ui, ::showHome), back = ::showHome)
         worker.execute {
             val result = try {
-                val agent = IcAgent(config.baseUrl, IcHttpTransport(config.allowLocal), CertificateVerifier(config.rootKey))
-                Result.success(RegistryClient(agent, ref.canister).requestInfo(ref.requestId))
+                Result.success(registry(ref.canister).requestInfo(ref.requestId))
             } catch (e: Exception) {
                 Result.failure(e)
             }
@@ -460,18 +542,40 @@ class MainActivity : Activity() {
     private fun chooseDocument(info: RequestInfo) {
         unlockDocuments(
             onOpen = {
-                // A document that keeps how to open its chip goes straight to the chip: nothing to type or scan.
                 val pick = { document: RememberedDocument ->
                     chosen = document
-                    document.chipKey?.let {
-                        photoAsked = wantsPhoto(info)
-                        showScan(info, it, savedFor = document)
-                    } ?: showMrz(info)
+                    // A document that may answer without its chip does so only for a request that does not need the chip's own proof.
+                    val kept = document.keptOpening().takeUnless { info.query.requiresChipAuth }
+                    if (kept != null) showWithoutChip(info, document, kept) else readChosen(info, document)
                 }
                 show(documentPickerScreen(ui, words, unlocked.orEmpty(), pick, onBack = { showMrz(info) }), back = { showMrz(info) })
             },
             onLocked = { showMrz(info, problem = getString(R.string.documents_locked)) },
         )
+    }
+
+    /** Reads the chip of the document the user chose. One that keeps how to open its chip goes straight to the chip: nothing to type or scan. */
+    private fun readChosen(info: RequestInfo, document: RememberedDocument) {
+        document.chipKey?.let {
+            photoAsked = wantsPhoto(info)
+            showScan(info, it, savedFor = document)
+        } ?: showMrz(info)
+    }
+
+    /**
+     * The chosen document can answer this request from what the phone keeps of it. Before anything is proved the user is
+     * told that the chip will not be read and what the proof will therefore say about the chip, and can have the chip
+     * read instead. [mustReadChip] is why the document cannot answer so after all: it is not registered with this registry.
+     */
+    private fun showWithoutChip(info: RequestInfo, document: RememberedDocument, kept: DocumentOpening, mustReadChip: String? = null) {
+        val back = { showMrz(info) }
+        val actions = WithoutChipActions(
+            start = { runFlow(info, { onEvent -> runWithoutChip(info, kept, onEvent) }) { e, last -> onWithoutChipFailure(info, document, kept, e, last) } },
+            readChip = { readChosen(info, document) },
+            cancel = ::showHome,
+            back = back,
+        )
+        show(withoutChipScreen(ui, nameOf(document), info.scope, hasChipKey = kept.dg15 != null, mustReadChip, actions), back = back)
     }
 
     // The camera reads the machine readable zone and the QR code of a request, so that less has to be typed. Typing
@@ -684,7 +788,9 @@ class MainActivity : Activity() {
                     val known = unlocked.orEmpty().any { it.isFor(chip) }
                     var remark: String? = null
                     if (!known) {
-                        val added = documents.remember(DocumentOpening.from(chip), wanted.nickname, wanted.showName, readWith, wanted.keepChipKey, wanted.showPhoto, thumbnail)
+                        val added = documents.remember(
+                            DocumentOpening.from(chip), wanted.nickname, wanted.showName, readWith, wanted.keepChipKey, wanted.showPhoto, thumbnail, wanted.answerWithoutChip,
+                        )
                         unlocked = unlocked.orEmpty() + added
                         // The photo was read but is not a picture this app can decode: it was not kept, and the switch stays on.
                         if (added.photoPending && chip.photo is PhotoOutcome.Read) remark = getString(R.string.documents_photo_not_shown)
@@ -746,7 +852,9 @@ class MainActivity : Activity() {
                 documents.seen(known, chip, readWith, thumbnail).opening(chip)
             } else {
                 DocumentOpening.from(chip).also {
-                    if (remember != null) added = documents.remember(it, remember.nickname, remember.showName, readWith, remember.keepChipKey)
+                    if (remember != null) {
+                        added = documents.remember(it, remember.nickname, remember.showName, readWith, remember.keepChipKey, answerWithoutChip = remember.answerWithoutChip)
+                    }
                 }
             }
         } catch (e: UserNotAuthenticatedException) {
@@ -756,10 +864,14 @@ class MainActivity : Activity() {
         } catch (e: Exception) {
             return showFailure(info, clean, e, maybeSent = false)
         }
-        runFlow(info, clean, opening, added)
+        runFlow(info, { onEvent -> run(info, clean, opening, onEvent) }) { e, last -> onFlowFailure(info, clean, e, last, added) }
     }
 
-    private fun runFlow(info: RequestInfo, chip: ChipData, opening: DocumentOpening, added: RememberedDocument?) {
+    /**
+     * Makes and sends the proof with [answer], showing its steps. [onFailure] is told why it failed, and the last step
+     * that was reached.
+     */
+    private fun runFlow(info: RequestInfo, answer: ProofFlow.((FlowEvent) -> Unit) -> Verified, onFailure: (Throwable, FlowEvent?) -> Unit) {
         val progress = ProofProgress(settings.provingSpeed)
         val screen = ProvingScreen(ui, words)
         var last: FlowEvent? = null
@@ -767,10 +879,11 @@ class MainActivity : Activity() {
         tick { screen.show(progress.steps()) }
         worker.execute {
             val result = try {
-                val agent = IcAgent(config.baseUrl, IcHttpTransport(config.allowLocal), CertificateVerifier(config.rootKey))
-                val flow = ProofFlow(RegistryClient(agent, info.registry), NativeProverAdapter(this), AssetCircuitSource(this), NoirWitnessBuilder(), merklePath = ::nativeMerklePath)
+                // The circuits come from the registry of the request, which was checked against this build's list when the link was opened.
+                val registry = registry(info.registry)
+                val flow = ProofFlow(registry, NativeProverAdapter(this), circuits(registry), NoirWitnessBuilder(), merklePath = ::nativeMerklePath)
                 Result.success(
-                    flow.run(info, chip, opening) { event ->
+                    flow.answer { event ->
                         runOnUiThread {
                             last = event
                             progress.on(event)
@@ -790,7 +903,7 @@ class MainActivity : Activity() {
                         note(info, Outcome.ACCEPTED)
                         showDone(info, it)
                     },
-                    onFailure = { onFlowFailure(info, chip, it, last, added) },
+                    onFailure = { onFailure(it, last) },
                 )
             }
         }
@@ -803,20 +916,34 @@ class MainActivity : Activity() {
     }
 
     /**
-     * The registry answers a proof once, and only the requester can read the result. If the proof was sent and the
-     * registry's answer is not a clear refusal, the proof may have been recorded: say so, and note it as uncertain.
+     * Notes what became of a proof that failed, if it had left the phone. The registry answers a proof once, and only the
+     * requester can read the result: if the proof was sent and the registry's answer is not a clear refusal, the proof
+     * may have been recorded, which is noted as uncertain, and true is returned so that the screen says so.
      */
-    private fun onFlowFailure(info: RequestInfo, chip: ChipData, e: Throwable, last: FlowEvent?, added: RememberedDocument?) {
+    private fun noteFailure(info: RequestInfo, e: Throwable, last: FlowEvent?): Boolean {
         val sent = last == FlowEvent.Submitting
         val refused = e is RegistryRefusedException || e is IcRejectedException
         if (sent) note(info, if (refused) Outcome.REFUSED else Outcome.UNCERTAIN)
+        return sent && !refused
+    }
+
+    private fun onFlowFailure(info: RequestInfo, chip: ChipData, e: Throwable, last: FlowEvent?, added: RememberedDocument?) {
+        val maybeSent = noteFailure(info, e, last)
         // A document remembered for this request that never got registered would only be a dead entry in the list.
-        val registered = sent || last == FlowEvent.Proving
+        val registered = last == FlowEvent.Submitting || last == FlowEvent.Proving
         if (added != null && !registered) {
             documents.delete(added)
             unlocked = unlocked.orEmpty().filterNot { it.id == added.id }
         }
-        showFailure(info, chip, e, maybeSent = sent && !refused)
+        showFailure(info, chip, e, maybeSent)
+    }
+
+    /** The answer without the chip was not made. A document that is not registered goes on to its chip; anything else can be tried again. */
+    private fun onWithoutChipFailure(info: RequestInfo, document: RememberedDocument, kept: DocumentOpening, e: Throwable, last: FlowEvent?) {
+        val maybeSent = noteFailure(info, e, last)
+        if ((e as? FlowException)?.failure == FlowFailure.REGISTERING_NEEDS_CHIP) return showWithoutChip(info, document, kept, mustReadChip = words.of(e).text)
+        val again = { showWithoutChip(info, document, kept) }
+        show(failureScreen(ui, words.of(e), maybeSent, onRetry = again, onHome = ::showHome, onBack = again), back = again)
     }
 
     private fun showFailure(info: RequestInfo, chip: ChipData, e: Throwable, maybeSent: Boolean) {
@@ -843,11 +970,19 @@ class MainActivity : Activity() {
             getString(if (verified.expiryChecked) R.string.result_not_expired else R.string.result_expiry_unchecked).takeIf { info.query.notExpired },
         )
         val identifier = verified.nullifier.take(8).joinToString("") { "%02x".format(it) }
-        // A request carries no return link yet (it comes with a change of the registry's API). When it does, this is
-        // where it becomes the action of the screen's "go back" button; until then the screen only names the requester.
-        val onReturn: (() -> Unit)? = null
-        val view = doneScreen(ui, info.scope, verified.isTestResult, sees, words.of(verified.chipAuth), identifier, settings.historyOn, onReturn, onHome = ::showHome)
+        // The return link is offered here and nowhere else: this screen is reached only with the registry's verified answer.
+        val returnTo = info.returnLink?.let { link -> ReturnTo(link.host) { openReturnLink(link) } }
+        val view = doneScreen(ui, info.scope, verified.isTestResult, sees, words.of(verified.chipAuth), identifier, settings.historyOn, returnTo, onHome = ::showHome)
         show(view, back = ::showHome)
+    }
+
+    /** The user tapped the way back to the requester: hand the link to whatever app opens links on this phone. */
+    private fun openReturnLink(link: ReturnLink) {
+        try {
+            startActivity(returnIntent(link))
+        } catch (e: ActivityNotFoundException) {
+            showHome(remark = getString(R.string.done_return_no_app))
+        }
     }
 
     @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")

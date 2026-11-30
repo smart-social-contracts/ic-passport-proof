@@ -63,7 +63,7 @@
 
     <!-- The details that open the chip -->
     <string name="mrz_title">Ihr Reisepass</string>
-    <string name="mrz_lead">Diese Angaben öffnen den Chip. Sie bleiben auf diesem Smartphone und werden nicht gespeichert. Wenn Sie das Dokument merken, wird ein daraus gebildeter Code aufbewahrt.</string>
+    <string name="mrz_lead">Diese Angaben öffnen den Chip. Sie bleiben auf diesem Smartphone und werden nicht gespeichert. Wenn Sie das Dokument merken, wird ein daraus gebildeter Code aufbewahrt; die Angaben selbst nur, wenn Sie es ohne den Chip antworten lassen.</string>
     <string name="mrz_camera">Mit der Kamera lesen</string>
     <string name="mrz_number">Dokumentnummer</string>
     <string name="mrz_birth">Geburtsdatum</string>
@@ -160,9 +160,9 @@
     <string name="prove_chip_no_key">Dieser Reisepass hat keinen Chip-Schlüssel, deshalb kann sein Chip nicht zeigen, dass er wirklich da ist.</string>
     <string name="prove_chip_not_asked">Der Chip wurde nicht gebeten zu zeigen, dass er wirklich da ist.</string>
     <string name="prove_chip_no_answer">Der Chip hat einen Schlüssel, hat die Prüfung aber nicht beantwortet.</string>
-    <string name="prove_local">Der Nachweis wird auf diesem Smartphone erstellt. Beim ersten Mal wird der Reisepass auch registriert, was länger dauert.</string>
+    <string name="prove_local">Der Nachweis wird auf diesem Smartphone erstellt. Beim ersten Mal werden die dafür nötigen Dateien heruntergeladen und der Reisepass wird registriert, was länger dauert.</string>
     <string name="prove_remember">Dieses Dokument merken</string>
-    <string name="prove_remember_note">Beim nächsten Mal entfällt das Registrieren, und das Dokument erscheint in Meine Dokumente. Nur auf diesem Smartphone gespeichert, verschlüsselt hinter Ihrer Bildschirmsperre: ein Spitzname, das Land, das Ablaufdatum und die letzten drei Zeichen der Nummer, dazu ein Code, der den Chip öffnet, außer Sie schalten das aus. Nicht Ihr Name, außer Sie schalten es ein.</string>
+    <string name="prove_remember_note">Beim nächsten Mal entfällt das Registrieren, und das Dokument erscheint in Meine Dokumente. Nur auf diesem Smartphone gespeichert, verschlüsselt hinter Ihrer Bildschirmsperre: ein Spitzname, das Land, das Ablaufdatum und die letzten drei Zeichen der Nummer, dazu ein Code, der den Chip öffnet, außer Sie schalten das aus. Nicht Ihr Name, Ihre vollständige Nummer oder Ihr Geburtsdatum, außer Sie schalten „Namen anzeigen“ ein (der Name) oder „Ohne den Chip antworten“ (alle drei).</string>
     <string name="prove_no_lock">Richten Sie auf diesem Smartphone eine Bildschirmsperre ein, um Dokumente zu merken.</string>
     <string name="prove_known">Das ist „%s“ aus Meine Dokumente. Das Registrieren entfällt, wenn das Dokument noch registriert ist.</string>
     <string name="prove_not_chosen">Das ist nicht „%s“, das Dokument, das Sie gewählt haben. Es wird das Dokument verwendet, das gelesen wurde.</string>
@@ -180,6 +180,8 @@
     <string name="step_register">Reisepass registrieren</string>
     <string name="step_request">Das Angefragte nachweisen</string>
     <string name="step_send">Nachweis senden</string>
+    <string name="step_download">Nachweisdateien herunterladen</string>
+    <string name="step_bytes">%1$s von %2$s MB</string>
     <string name="step_now">Schritt %1$d von %2$d: %3$s.</string>
     <string name="step_now_about">Schritt %1$d von %2$d: %3$s. Etwa %4$s.</string>
     <string name="step_about">etwa %s</string>
@@ -213,9 +215,12 @@
     <string name="flow_no_chip_key">Die anfragende Stelle braucht den Chip, um zu zeigen, dass er wirklich da ist, und dieser Reisepass kann das nicht: Er hat keinen Chip-Schlüssel.</string>
     <string name="flow_chip_not_asked">Der Chip wurde nicht gebeten zu zeigen, dass er wirklich da ist. Lesen Sie den Reisepass erneut.</string>
     <string name="flow_chip_no_answer">Die anfragende Stelle braucht den Chip, um zu zeigen, dass er wirklich da ist, aber der Chip hat die Prüfung nicht beantwortet. Lesen Sie den Reisepass erneut.</string>
+    <string name="flow_chip_needed">Diese Anfrage braucht den Chip, um zu zeigen, dass er wirklich da ist. Sie kann deshalb nicht beantwortet werden, ohne den Reisepass zu lesen.</string>
+    <string name="flow_registering_needs_chip">Dieser Reisepass ist bei diesem Register noch nicht registriert, und zum Registrieren wird der Chip gebraucht. Halten Sie den Reisepass dieses eine Mal ans Smartphone.</string>
     <string name="prover_missing">Die Prover-Bibliothek ist nicht Teil dieses Builds, daher kann kein Nachweis erstellt werden.</string>
     <string name="prover_refused">Der Prover hat die Eingaben dieses Schaltkreises zurückgewiesen oder konnte seine Dateien nicht lesen.</string>
-    <string name="circuit_missing">Der Schaltkreis „%s“ ist nicht Teil dieses Builds.</string>
+    <string name="error_files_not_served">Das Register bietet die Nachweisdateien gerade nicht an, deshalb konnten sie nicht heruntergeladen werden. Versuchen Sie es später erneut.</string>
+    <string name="error_files_wrong">Eine heruntergeladene Nachweisdatei war nicht die, die diese App erwartet. Sie wurde deshalb nicht verwendet. Versuchen Sie es erneut.</string>
 
     <!-- A document the app cannot prove yet -->
     <string name="unsupported_title">Dieses Dokument wird noch nicht unterstützt</string>
@@ -234,6 +239,8 @@
     <string name="done_title">Fertig</string>
     <string name="done_back_to">Sie können jetzt zu „%s“ zurückgehen.</string>
     <string name="done_return">Zurück zu „%s“</string>
+    <string name="done_return_note">Die Adresse auf der Schaltfläche hat die anfragende Stelle gewählt. Die App kann nicht prüfen, wer dahintersteht.</string>
+    <string name="done_return_no_app">Keine App auf diesem Smartphone kann diesen Link öffnen. Ihre Antwort ist trotzdem angekommen.</string>
     <string name="done_test_title">Von einem Testregister angenommen</string>
     <string name="result_sees">Die anfragende Stelle sieht jetzt</string>
     <string name="result_once">Dass dieser Reisepass für sie einmal zählt</string>
@@ -277,7 +284,7 @@
     <string name="documents_add">Reisepass hinzufügen</string>
     <string name="add_save">Zu Meine Dokumente hinzufügen</string>
     <string name="add_later">Er wird registriert, wenn Sie zum ersten Mal eine Anfrage damit beantworten. Jetzt wird nichts gesendet.</string>
-    <string name="add_kept">Nur auf diesem Smartphone gespeichert, verschlüsselt hinter Ihrer Bildschirmsperre: ein Spitzname, das Land, das Ablaufdatum und die letzten drei Zeichen der Nummer, dazu ein Code, der den Chip öffnet, außer Sie schalten das aus. Nicht Ihr Name, außer Sie schalten es ein.</string>
+    <string name="add_kept">Nur auf diesem Smartphone gespeichert, verschlüsselt hinter Ihrer Bildschirmsperre: ein Spitzname, das Land, das Ablaufdatum und die letzten drei Zeichen der Nummer, dazu ein Code, der den Chip öffnet, außer Sie schalten das aus. Nicht Ihr Name, Ihre vollständige Nummer oder Ihr Geburtsdatum, außer Sie schalten „Namen anzeigen“ ein (der Name) oder „Ohne den Chip antworten“ (alle drei).</string>
     <string name="add_already">Dieser Reisepass ist schon in Meine Dokumente: „%s“.</string>
     <string name="documents_which">Welches Dokument?</string>
     <string name="document_unnamed">Dokument</string>
@@ -293,12 +300,33 @@
     <string name="document_key_on">Bewahrt einen aus Nummer und Daten gebildeten Code auf, verschlüsselt hinter Ihrer Bildschirmsperre, damit Sie sie nicht erneut scannen oder eingeben müssen. Ausschalten löscht ihn.</string>
     <string name="document_key_later">Noch nichts gespeichert. Der Code wird beim nächsten Lesen dieses Reisepasses mit eingegebenen Angaben gespeichert.</string>
     <string name="document_key_off">Es wird kein Code gespeichert. Sie scannen oder geben die Angaben jedes Mal neu ein.</string>
+    <string name="document_without_chip">Ohne den Chip antworten</string>
+    <string name="document_without_chip_note">Anfragen, die den Chip nicht brauchen, beantworten, ohne den Reisepass ans Smartphone zu halten. Dafür bewahrt dieses Smartphone die Datenseite des Reisepasses auf (Name, Nummer, Geburtsdatum), verschlüsselt hinter Ihrer Bildschirmsperre, und wer das Smartphone entsperren kann, kann solche Anfragen damit beantworten. Ausschalten löscht sie.</string>
+    <string name="document_without_chip_later">Noch nichts gespeichert. Die Daten des Reisepasses werden gespeichert, wenn Sie diesen Reisepass das nächste Mal lesen.</string>
+    <string name="without_chip_title">Der Chip wird nicht gelesen</string>
+    <string name="without_chip_lead">„%1$s“ kann „%2$s“ aus dem beantworten, was dieses Smartphone davon aufbewahrt. Sie müssen den Reisepass nicht ans Smartphone halten.</string>
+    <string name="without_chip_key">Ihr Reisepass hat einen Chip-Schlüssel, aber dieser Nachweis wird ihn nicht verwenden. Er wird also nicht zeigen, dass der Chip selbst da war.</string>
+    <string name="without_chip_start">Ohne den Chip antworten</string>
+    <string name="without_chip_read">Stattdessen den Chip lesen</string>
     <string name="document_rename">Umbenennen</string>
     <string name="document_save">Speichern</string>
     <string name="document_delete">%s löschen</string>
 
     <!-- About and licences -->
     <string name="licences_title">Info und Lizenzen</string>
+    <string name="files_title">Nachweisdateien</string>
+    <string name="files_count">%1$d von %2$d</string>
+    <string name="files_lead">Für einen Nachweis braucht die App Programmdateien, die dazu passen, wie ein Reisepass seine Daten schützt. Sie sind öffentlich und für alle gleich. Die App verwendet eine Datei nur, wenn sie zum Fingerabdruck passt, der in die App eingebaut ist.</string>
+    <string name="files_have">Auf diesem Smartphone: %1$d von %2$d Dateien, %3$s MB.</string>
+    <string name="files_tells_title">Was ein Download verrät</string>
+    <string name="files_tells">Die Dateien, die ein Reisepass braucht, werden bei seiner ersten Verwendung heruntergeladen, zusammen mit anderen, die er nicht braucht, damit der Download weniger über ihn verrät. Wer den Download beobachtet, könnte trotzdem eingrenzen, wie Ihr Reisepass seine Daten schützt, und damit, welche Länder ihn ausgestellt haben können. Wenn Sie vorher alles herunterladen, verrät ein Download nichts über Ihren Reisepass.</string>
+    <string name="files_download_all">Jetzt alles herunterladen (%s MB)</string>
+    <string name="files_delete">Heruntergeladene Dateien löschen</string>
+    <string name="files_downloading">Download läuft: %1$s von %2$s MB</string>
+    <string name="files_starting">Download wird gestartet…</string>
+    <string name="files_downloading_note">Lassen Sie die App geöffnet. Der Bildschirm bleibt an. Wird der Download unterbrochen, geht er später dort weiter, wo er aufgehört hat.</string>
+    <string name="files_stop">Anhalten</string>
+    <string name="files_no_registry">In dieser Version der App ist kein Register eingerichtet. Es gibt deshalb noch keine Stelle, von der die Dateien heruntergeladen werden können.</string>
     <!-- The photo (R9) -->
     <string name="document_show_photo">Foto anzeigen</string>
     <string name="document_photo_later">Das Foto wird gelesen, wenn Sie dieses Dokument das nächste Mal für eine Anfrage auswählen, oder jetzt mit der Schaltfläche unten.</string>

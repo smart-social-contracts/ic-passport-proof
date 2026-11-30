@@ -38,8 +38,12 @@ reveal the same values every time and let the canister link requests. So:
    Authentication) the chip signed a challenge derived from this request." The proof reveals R, not the leaf, so
    requests are unlinkable to each other and to the registration, except by timing (documented in the threat model).
 
-The phone keeps the leaf opening (salts and data) encrypted with an Android Keystore key, only if the user opts in
-(R1). Without it, the phone registers again before the next request.
+The phone keeps the leaf opening encrypted with an Android Keystore key, only if the user opts in (R1): the salt and
+the private nullifier for a document the user remembers, so that it is not registered again, and the data (DG1, DG15)
+only if the user also lets that document answer without its chip. Without the opening, the phone registers again
+before the next request. With the data, a request that does not set mask bit 8 can be answered without the chip: the
+proof is the one without a signature check (`chip_auth` 2 or 0, section 4), which is why a requester that needs the
+chip itself sets bit 8.
 
 ## 3. Identifiers
 
@@ -233,12 +237,15 @@ sends nor needs it, and a request made without one reads as `null`.
 
 ### Circuit files and the SRS
 
-The app ships 48 compiled circuits (109 MiB, with their verification keys) and the 2^20 SRS (64 MiB) in its APK. The registry can hold and serve the
-same files, so that a later app downloads only the circuits a document needs. The files are not part of the protocol's
-security: the app checks the sha256 of every file it downloads against the manifest it was built with, so this
-canister is a place to download from, not a source of trust. The design, the limits and the costs are in
-[canisters/README.md](../../canisters/README.md), "Files"; the interface is `upload_chunk`, `files` and the
-`http_request` pair in registry.did.
+The app needs 48 compiled circuits (109 MiB) and the 2^20 SRS (64 MiB). The SRS is in its APK. The circuits are not:
+the registry holds and serves them, and the app downloads the ones a document needs, with others so that the download
+says less about the document. The files are not part of the protocol's security: the app checks the sha256 of every
+chunk and of every file it downloads against the pins it was built with, so this canister is a place to download from,
+not a source of trust. The app asks with a query to `http_request` through the API, as the HTTP gateway would, and not
+through the gateway's own address of the canister, which would show the canister id to every network on the way. The
+design, the limits and the costs are in [canisters/README.md](../../canisters/README.md), "Files"; what the app does is
+in [app/README.md](../../app/README.md), "Circuit files"; the interface is `upload_chunk`, `files` and the `http_request`
+pair in registry.did.
 
 ### Who may ask, and what a registration needs
 

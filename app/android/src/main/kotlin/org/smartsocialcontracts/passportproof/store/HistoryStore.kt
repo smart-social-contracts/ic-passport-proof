@@ -3,13 +3,16 @@ package org.smartsocialcontracts.passportproof.store
 import android.content.Context
 import org.smartsocialcontracts.passportproof.core.history.HistoryCodec
 import org.smartsocialcontracts.passportproof.core.history.HistoryEntry
+import org.smartsocialcontracts.passportproof.core.ic.hexToBytes
+import org.smartsocialcontracts.passportproof.core.ic.toHex
 import org.smartsocialcontracts.passportproof.core.progress.ProvingSpeed
 import java.io.File
 import java.security.GeneralSecurityException
+import java.security.SecureRandom
 
 /**
- * The two things the app remembers about itself, in its private preferences (not backed up): whether the user wants a
- * history, and how fast this phone proves. Neither says anything about a passport.
+ * The three things the app remembers about itself, in its private preferences (not backed up): whether the user wants a
+ * history, how fast this phone proves, and a random value for its downloads. None says anything about a passport.
  */
 class Settings(context: Context) {
     private val preferences = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
@@ -23,9 +26,22 @@ class Settings(context: Context) {
         get() = ProvingSpeed(preferences.getFloat(SPEED, ProvingSpeed.FIRST_GUESS.toFloat()).toDouble())
         set(speed) = preferences.edit().putFloat(SPEED, speed.millisPerThousandGates.toFloat()).apply()
 
+    /**
+     * A random value this phone makes once. With it the app draws which other circuit files it fetches along with the
+     * ones a document needs, and in which order (`Blur`), so that the same document always brings the same files.
+     */
+    val downloadSeed: ByteArray
+        get() = preferences.getString(SEED, null)?.hexToBytes()
+            ?: ByteArray(SEED_BYTES).also { seed ->
+                SecureRandom().nextBytes(seed)
+                preferences.edit().putString(SEED, seed.toHex()).apply()
+            }
+
     private companion object {
         const val HISTORY = "history"
         const val SPEED = "proving_speed"
+        const val SEED = "download_seed"
+        const val SEED_BYTES = 32
 
         /**
          * Off until the user turns it on: R1 says to store nothing unless the user opts in. A product decision for the

@@ -1,6 +1,7 @@
 package org.smartsocialcontracts.passportproof.core.flow
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
@@ -8,6 +9,7 @@ import org.smartsocialcontracts.passportproof.core.chip.ChipChecks
 import org.smartsocialcontracts.passportproof.core.chip.ChipData
 import org.smartsocialcontracts.passportproof.core.chip.ChipProblem
 import org.smartsocialcontracts.passportproof.core.crypto.MerkleTree
+import org.smartsocialcontracts.passportproof.core.documents.Documents
 import org.smartsocialcontracts.passportproof.core.flow.WitnessTestSupport.chip
 import org.smartsocialcontracts.passportproof.core.flow.WitnessTestSupport.expectedJson
 import org.smartsocialcontracts.passportproof.core.flow.WitnessTestSupport.requestInfo
@@ -64,6 +66,38 @@ class WitnessVectorsTest(private val profile: String) {
                 assertEquals("${entry["name"]} of $profile", expected, call.inputsJson)
             }
             if (answered == null) assertEquals(entry["circuit_id"], NoirWitnessBuilder().request(chip(profile), opening, material).circuitId)
+        }
+    }
+
+    /**
+     * A remembered document that answers without its chip keeps DG1 and DG15 in its record. The request proof made from
+     * what comes back out of the record has the inputs of one made from the chip when the chip is not asked to sign: the
+     * same circuit (`request_noaa`), the same parameters, the same bytes of JSON. Where the reference answered a request
+     * that way, the inputs are the reference's too.
+     */
+    @Test
+    fun aRequestAnsweredFromWhatIsKeptHasTheInputsOfOneReadFromTheChip() {
+        val fromChip = opening()
+        val storage = MemoryDocumentStorage()
+        Documents(storage, MemoryFirstVersion()).remember(fromChip, "kept", showName = false, answerWithoutChip = true)
+        // Out of the stored record, as on a phone that was closed in between, and with no chip at hand.
+        val kept = Documents(storage, MemoryFirstVersion()).all().single().keptOpening()!!
+        val leaves = listOf(fromChip.leaf)
+        val root = MerkleTree.root(leaves, MerkleTree.DOCUMENT_TREE_DEPTH)
+
+        // A request that does not need the chip's own proof: nationality, age and expiry.
+        val material = RequestMaterial(TestRequests.build(mask = 7), root, 0, MerkleTree.path(leaves, 0), 20261129)
+        val withChip = NoirWitnessBuilder().request(chip(profile), fromChip, material)
+        val withoutChip = NoirWitnessBuilder().requestWithoutChip(kept, material)
+        assertEquals("request_noaa", withoutChip.circuitId)
+        assertEquals(withChip.circuitId, withoutChip.circuitId)
+        assertEquals("the inputs of $profile", withChip.inputsJson, withoutChip.inputsJson)
+        assertTrue("the inputs carry the document's own DG1", withoutChip.inputsJson.contains(chip(profile).dg1.take(8).joinToString(",")))
+
+        for (entry in requests.filter { it["circuit_id"] == "request_noaa" }) {
+            val spec = entry["request"] as Map<*, *>
+            val asReferenced = RequestMaterial(requestInfo(spec), root, 0, MerkleTree.path(leaves, 0), (spec["current_date"] as String).toInt())
+            assertEquals("${entry["name"]} of $profile", expectedJson(toml(entry)), NoirWitnessBuilder().requestWithoutChip(kept, asReferenced).inputsJson)
         }
     }
 

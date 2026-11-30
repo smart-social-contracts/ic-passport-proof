@@ -32,6 +32,9 @@ tools/build.sh :core:test :android:testDebugUnitTest assembleRelease   # unsigne
 tools/check-apk.sh android/build/outputs/apk/release/android-release-unsigned.apk
 ```
 
+The build needs the prover library (`prover-native/out/jniLibs`, see "The prover") and fetches the SRS. It does not need
+the compiled circuits: they are not in the APK (see "Circuit files").
+
 Third-party build code (Gradle, AGP, plugins) should run in a sandbox: `tools/sandbox.sh tools/build.sh ...` runs it in
 `bwrap` with the home directory, `/run` and `/tmp` hidden and only the build folder writable. It has no network of its
 own either: Gradle reaches Maven Central, Google's Maven, GitHub and Aztec's CRS through a proxy that refuses every other
@@ -54,11 +57,12 @@ Our own client, about 1,100 lines, for an anonymous caller (docs/phase0/app-stac
 | `HashTree.kt`, `Certificate.kt`, `Bls.kt` | state tree, delegation and canister-range checks, BLS12-381 check with BouncyCastle |
 | `IcAgent.kt` | `call` (certified, replicated: v4 then v3, polling `read_state` after a 202) and `query` (not certified) |
 | `IcHttpTransport.kt` | the only class that opens a connection; refuses other hosts, never follows redirects |
-| `Candid.kt` | encoder for the types the app sends, decoder driven by the message's own type table |
+| `Candid.kt` | encoder for the types the app sends, decoder driven by the message's own type table (it reads past a function type, which the registry's `HttpResponse` has, and takes no function value) |
 
 Rules for callers: anything the app shows the user or acts on (`request_info`, `submit_proof`) goes through
-`IcAgent.call`, so a boundary node cannot change it. `IcAgent.query` is for data the proof itself pins (the document
-tree's `leaves`): a wrong answer only makes the proof fail. The mainnet root key is hard-coded in `RootKey`; a local
+`IcAgent.call`, so a boundary node cannot change it. `IcAgent.query` is for data that something else pins: the document
+tree's `leaves`, which the proof pins (a wrong answer only makes the proof fail), and the circuit files, which the
+sha256 built into the app pins (a wrong answer is not used). The mainnet root key is hard-coded in `RootKey`; a local
 replica's key is passed in explicitly. The certificate check is tested on a real mainnet certificate (2022) with a
 delegation, and on every bit-flipped variant of it.
 
@@ -90,7 +94,8 @@ delegation, and on every bit-flipped variant of it.
   points the app at a local replica. Release builds ignore both extras. With the extras a debug build accepts the
   registry named in the link whatever the list says, because a local replica's canister ids are made on the spot.
   Without them a debug build is pinned like a release build. The registry must allow the requester that made the link
-  (`IPP_REQUESTERS` of `canisters/scripts/deploy-local.sh`).
+  (`IPP_REQUESTERS` of `canisters/scripts/deploy-local.sh`), and it must hold the circuit files, which the app downloads
+  from it (`IPP_FILES_DIR` of the same script): without them the app says that the registry does not offer the files.
 
 ## Reading the chip (`core/.../chip`, `android/.../nfc`)
 
@@ -180,21 +185,31 @@ real passport test.
   the document's own keys, signatures and certificate serial number in decimal or hex. One of its tests plants each of
   these in the text and expects the check to object, so that the check cannot go blind unnoticed.
 - After a proof the app says "Done. You can go back to <the requester's label> now", what the requester can now see,
-  and what level of chip proof the passport gave (`aa_fresh`, `aa_skipped`, `none_unsupported`) in plain words. A
-  request carries no return link yet (it needs a change of the registry's API): `doneScreen` takes the action for a "go
-  back" button and gets none today.
+  and what level of chip proof the passport gave (`aa_fresh`, `aa_skipped`, `none_unsupported`) in plain words.
+- **The return link.** A request may name one (`return_url` of `request_info`, protocol section 8, "The return link"). It
+  is the requester's claim: it is not in the binding and nothing vouches for it. `ReturnLink.of` checks it again with the
+  registry's rules (`https://` in lower case, at most 512 bytes of printable ASCII, a DNS host name that is not an IP
+  address, no user name, no backslash, no fragment), and a link that fails any of them is treated as no link.
+  `ReturnLinkTest` reads the registry's own examples out of `canisters/registry/src/return_url.rs`, so the two sets of
+  rules cannot drift apart unnoticed. The done screen is reached only with the registry's `Verified` answer; with a
+  link it has a button "Go back to <label>" that shows, under the label, the link's host exactly as it is stored (ASCII;
+  punycode is not decoded), and a line that says the requester chose the address and the app cannot check who is behind
+  it. Nothing is opened until the user taps. The tap hands the link to the phone with `ACTION_VIEW` (category
+  `BROWSABLE`) and nothing else: no extras, no flags, no named app (`returnIntent`). The link is not kept: the history
+  does not note it.
 - A proof the registry refuses because this passport already answered this requester and scope (its text ends "...
   (nullifier used)", `RegistryRefusedException.alreadyAnswered`) is said in plain words, in the six languages: "This
   passport has already answered this service for this purpose. Each passport counts once." The registry's own text
   stays as the technical detail; every other refusal still says "The registry refused."
 - The prover's native library goes to `prover-native/out/jniLibs/arm64-v8a/libippprover.so` (`sourceSets.main.jniLibs` in
   `android/build.gradle.kts`; AGP does not strip it again). It is in `tools/native-allowlist.txt`, so `check-apk.sh`
-  accepts it and rejects any other `.so`. Circuits are read from `assets/circuits/<circuit id>.json`.
+  accepts it and rejects any other `.so`. The circuits are not in the APK: they are downloaded (see "Circuit files").
 
 **The registry's interface** is `canisters/registry/registry.did`. `RegistryDidTest` reads that file and checks the app against it: it
 builds Candid messages from the file's own types (a small `.did` parser and encoder in the tests, independent of the
 app's), feeds them to `RegistryClient`, and compares what the client sends with what the `.did` says for each method it
-calls (`request_info`, `document_tree`, `leaves`, `csca_entries`, `register_document`, `submit_proof`). Every status
+calls (`request_info`, `document_tree`, `leaves`, `csca_entries`, `register_document`, `submit_proof`, and
+`http_request` for a chunk of a file, whose answer it builds from the file's `HttpResponse`). Every status
 case and every `ChipAuth` case of the `.did` must be known to the app, and every field the app reads must exist. A
 rename in the canister fails CI here instead of failing on a phone. `request_info` is called as a replicated call;
 the others that change anything are update calls; the tree, the leaves and the trust anchors are queries. `result()`
@@ -268,13 +283,68 @@ commitments and find it in the registry. The tests fail on a constant or repeate
 data. And a request proof uses the registry's latest root, read just before proving and again after a registration; nothing
 about a tree is kept between runs, so the root of the phone's own registration does not reappear in its requests.
 
-**Circuit files.** `circuits/scripts/build-app-assets <dir>` (nargo 1.0.0 and bb 5.2.1 from `circuits/TOOLCHAIN`) compiles every
-circuit twice from source and writes `<circuit id>.json` (what the prover reads) and `.vk`; the Gradle build takes the
-directory `app/circuit-assets` (or `-Pipp.circuitAssets=<dir>`), checks every file against the committed
-`circuits/app-assets.manifest.json` (the sha256 of each, and that no file is missing or extra) and puts the programs into the
-APK as `assets/circuits/<id>.json`. A release build without them fails; a debug build only warns. In CI a first job
-builds them once and hands them to the build jobs as a one-day artifact; since each build job checks every file against the
-manifest, nothing about that hand-over needs trusting.
+**Circuit files: downloaded, not shipped** (`core/.../files`; the maintainer's decision of 29-30 Nov 2026). The 48 compiled
+circuits (`<circuit id>.json`, 109 MiB, 76 MiB of the old APK) are no longer in the APK, debug or release. The APK holds
+their **pins**: for each program its size, its sha256 and the sha256 of each of its chunks of 1 MiB (`CircuitPins`). The
+build writes them into the code from `canisters/registry/files.manifest.json` (`core/build.gradle.kts`), the manifest the
+registry canister is built with, so the app accepts exactly the files that canister takes in; `CircuitPinsTest` holds
+them to `circuits/app-assets.manifest.json`, the sha256 of the circuits as `circuits/scripts/build-app-assets` compiles
+them from source, and CI and the release build check that the manifest is what the compiled circuits give
+(`canisters/scripts/files-manifest check`); the release build also looks for the sha256 of every circuit it compiled in
+the APK's code. `tools/check-apk.sh` fails on an APK that has a circuit in it, under `assets/circuits/` or as an asset
+of any other name.
+
+- *From where.* From the registry of the request, which the app has checked against its own list (`RegistryPolicy`), and
+  from nowhere a link or a reply names. `RegistryClient.fileChunk` sends the query the HTTP gateway would send, to the
+  registry's own `http_request` (`GET /files/<file id>?chunk=<n>`), through the API endpoint the app uses for everything
+  else. **It does not use the gateway's address of the canister** (`<canister id>.raw.icp0.io`), for three reasons. That
+  host name carries the registry's canister id into DNS and the TLS server name, where every network the phone is on
+  reads it; through the API the id stays inside TLS, and the app names no host it did not name before. A local replica's
+  gateway refuses these files on `localhost` (they carry no certificate: 503) and serves them only for a host name a
+  phone does not resolve, so a phone on `adb reverse` could not download. And the raw domain is one dependency less.
+  `HostPolicy` now allows the three API hosts exactly and no host below them, so the app cannot reach a canister's own
+  host names at all.
+- *How.* `FileDownloader` fetches a file chunk by chunk. A chunk is taken only if the registry answered 200 with exactly
+  the pinned number of bytes and they hash to the chunk's pin; then it is appended to `<file id>.part`. When all chunks
+  are there the whole file must hash to its pin, and only then is it renamed into place (one rename). A download that
+  broke goes on where it stopped: the chunks an earlier try left are hashed again before they are built on. A file is
+  hashed once more every time it is read for a proof (`FileStore.read`); one that no longer matches is deleted and fetched
+  again. The answers are not certified, and need not be: the pins are what makes a file the right one (a wrong answer,
+  from the canister or from a node on the way, fails the hash). A query's answer holds one chunk of at most 1 MiB, well
+  under the 2 MiB a message of the IC carries.
+- *When, and what a download tells (T16).* In a request, after the app knows which circuits the document needs and
+  before the first proof (`CircuitSource.prepare`, the step "Download the proof files" with the megabytes so far).
+  Fetching exactly those circuits would tell a watcher which algorithms the document uses, which narrows its country.
+  So (`Blur`): with any request circuit come all four (3.2 MiB; nothing then says which chip key the document has, and
+  a remembered document's later requests fetch nothing); with each of the three registration circuits come two others of
+  the same step (`Blur.OTHERS`); and the order of the files does not depend on which are needed. The others and the
+  order are drawn with a random value the phone makes once (`Settings.downloadSeed`; it says nothing about a document),
+  so the same document always brings the same thirteen files and a second try shows nothing new. **This blurs, it does
+  not hide**: the needed circuits are among those fetched, and someone who knows which combinations real countries use
+  can still narrow it. It has a price: a document needs 1.9 to 15.8 MiB itself (2.7 MiB for the most common kind, an RSA
+  chain with SHA-256), and with the others it fetches 20 to 31 MiB, 25 on average, once. What hides it is "Download
+  everything now" (About and licences, "Proof files": 109 MiB, once, and no document needs a download after it); the
+  same screen says in plain words what a download tells, shows how many files are on the phone and deletes them.
+  The registration that follows names its three circuits to the registry anyway (`circuit_id` in `register_document`),
+  so the blur is against whoever watches the download, not against the registry.
+- *When it does not work.* A registry that does not have the files (404, or one from before it served files), a wrong
+  file and no network each end in the failure screen with a sentence of their own ("The registry does not offer the
+  proof files right now...", "...was not the one this app expects...", "The network could not be reached..."), "Nothing
+  was sent" and "Try again", which goes on with what has arrived. Nothing is proved, registered or sent before the
+  circuits are there (`ProofFlowTest`).
+- *Where they are kept.* In `noBackupFilesDir/circuits`: public files, the same for everyone, with no note of which
+  document they were fetched for (with the others that came along, the folder does not say it either).
+- *Against a real canister.* `LocalRegistryFilesTest` fetches all 48 circuits from the registry of a local IC through the
+  app's own client and checks each against its pin. It runs when the build names a local IC
+  (`tools/build.sh -Pipp.localIc=<canisters.json> :core:test --tests '*LocalRegistryFilesTest'`) and is skipped otherwise.
+
+**The SRS stays in the APK.** Every proof needs it, whatever the document, and the prover loads the whole file once per
+process, so fetching it on demand would save nobody a byte: it would only move 64 MiB from the installation to the first
+proof (about a minute more at 10 Mbit/s, on top of a registration that takes about as long, while a request is waiting),
+and make the first proof of every user depend on a download with no fallback. Without the circuits the release APK is
+103.9 MiB (a clean debug build 105.7 MiB, where it was 182.2 MiB with them); without the SRS as well it would be 39.9 MiB, at
+that price. What shipping it costs: every update of the app carries the same 64 MiB again. The table of what the APK is
+made of is in docs/RELEASING.md.
 
 **The prover.** `NativeProverAdapter` puts the prover teammate's `NativeProver` (`libippprover.so`, built from source in
 `app/prover-native`) behind `Prover`: `prove` returns the proof and the public inputs decoded from the library's answer, and the
@@ -446,17 +516,21 @@ up, sealed with AES-256-GCM keys that live in the Android Keystore (`store/Keyst
   screen before the proof the user can switch on "Remember this document". A remembered document skips registration
   the next time it is read, and it is listed under "My documents" with a nickname the user chose, the issuing country,
   the expiry date and the last three characters of the document number. The holder's name is kept only while the user
-  has "Show name" on for that document; turning it off deletes the stored name. What is stored per document is the
+  has "Show name" on for that document; turning it off deletes the stored name (for a document with "Answer without the
+  chip" on, below, the name also stands in the kept DG1, and goes from there only when that switch is turned off). What is stored per document is the
   leaf salt and the private nullifier (what links the phone to the registration), a SHA-256 over that salt, DG1 and DG15
   by which the chip is recognised, and those few facts; **not DG1**, so the name, the full number and the date of
-  birth are not on the phone unless the name was asked for. Because DG1 is not kept, a name switched on later appears
+  birth are not on the phone unless the name was asked for (or the user turned on "Answer without the chip" for that
+  document, below: the one case in which DG1 is kept). Because DG1 is not kept, a name switched on later appears
   the next time the document is read. There is one file per document; "Delete" removes one, "Delete all" removes the
   files and the key. "Delete all" is offered whenever anything is kept, also when nothing can be shown: a record whose
   key is dead can still be deleted.
 - **How to open the chip** (the maintainer's decision of 29 Nov 2026, after he chose a remembered passport in a request
   and was asked for its details again). Each document also keeps its `ChipAccessKey`, the derived key described under
   "Reading the chip", in the same sealed record: SHA-1 over the number and the dates (20 bytes), and the CAN of an ID
-  card if one was typed. It is not the number, the dates or DG1, and they cannot be worked out from it, but it opens
+  card if one was typed. It is not the number, the dates or DG1, and they cannot be worked out from it (a document
+  with "Answer without the chip" on keeps them all the same, in DG1, until that switch is off: turning the key's switch
+  off deletes the key, not them), but it opens
   that chip for whoever holds it, so it is sealed like the rest and shown nowhere: not in the list, not in "Copy
   technical details" (`TechnicalDetailsTest` forbids its hex), not in the history, not sent. Each document has a
   switch **"Remember how to open the chip"**, on by default (also in the forms "Remember this document" and "Add a
@@ -494,6 +568,41 @@ up, sealed with AES-256-GCM keys that live in the Android Keystore (`store/Keyst
     else (the screen that asks which document a request is about shows the figure). It is never sent, never part of a proof or a request, and not in "Copy technical details", which never reads
     DG2; the app writes no log, no cache and no clipboard text of it, the files are not backed up, and the window is
     `FLAG_SECURE`. `DocumentPhotoTest`, `PhotoTest` and the policy tests check the parts of this that a test can see.
+- **Answering without the chip** (the maintainer's decision of 29-30 Nov 2026). **Off unless the user turns it on, per
+  document**: each remembered document has a switch "Answer without the chip" (also, off, in the forms "Remember this
+  document" and "Add a passport"), with the sentence "Answer requests that don't need the chip without holding the
+  passport to the phone", what it keeps, and that anyone who can unlock the phone can then answer such requests with it.
+  - *What is kept.* What the request proof is made from, and nothing more: **DG1** (the machine readable zone as the
+    chip holds it: name, number, nationality, date of birth, expiry; 93 bytes for a passport) and **DG15** (the chip's
+    public key) if the document has one, which the proof takes as its hash. With the salt and the private nullifier the
+    record already has, that is the opening of the document's leaf (`RememberedDocument.keptOpening`). It is in the same
+    sealed record as everything else (version 4 of the record: the switch and the two files at its end; an older record
+    opens with the switch off), behind the screen lock, shown nowhere, never sent, not in "Copy technical details", and
+    it enters a proof only as a private input, as when it is read from the chip. **Not kept: the SOD**, so nothing that
+    could register the document is on the phone, and not the chip's answer to a challenge, which cannot be kept.
+  - *Turning it off* deletes the two files at once (`Documents.answerWithoutChip`: the record is written again without
+    them); "Delete" and "Delete all" remove them with the record. Turned on for a document that is remembered already,
+    it keeps nothing yet: DG1 is not on the phone, so the files are kept from the next read of that chip
+    (`Documents.seen`), and the card says so.
+  - *When it is used.* In a request the user chooses the document from My documents (the screen lock was confirmed for
+    that). If the request **does not require fresh chip authentication** (mask bit 8 is not set) and the document has its
+    files, the app does not go to the chip: a screen titled "The chip will not be read" names the document and the
+    requester's label, says what the proof will therefore say about the chip, and offers "Answer without the chip" or
+    "Read the chip instead". Nothing is proved before the user taps. For a request that does require the chip the
+    document is read as always; the core refuses to answer such a request from stored data whatever the screens do
+    (`ProofFlow.runWithoutChip`, `FlowFailure.CHIP_NEEDED`), before it asks the registry anything.
+  - *What the result says.* The proof is `request_noaa`, the same proof as from a chip that was read but not asked to
+    sign, built from the same inputs (`WitnessVectorsTest` compares them for every synthetic profile, and with the
+    reference where the reference made that proof). The registry therefore records `aa_skipped` for a document with a
+    chip key and `none_unsupported` for one without, exactly as the protocol defines them (section 4), and the done
+    screen says which, in the same words as always. A requester cannot tell such an answer from one made with the chip
+    but without its signature: one that needs the chip itself asks for it.
+  - *Only a registered document.* A registration is made from the SOD, which is not kept. A document whose leaf is not
+    in the registry's tree (it was added without a request, or this registry is another one) cannot answer without its
+    chip: the app says so ("...registering needs the chip. Hold the passport to the phone this once.") and offers to
+    read it (`FlowFailure.REGISTERING_NEEDS_CHIP`).
+  - *What it costs.* Whoever can unlock the phone and open My documents can answer requests that do not need the chip
+    as that document, without holding the passport. That is the user's choice per document, and the switch says it.
 - **Add a passport** (the maintainer's decision of 29 Nov 2026) puts a passport in the list without a request: from My
   documents, and from the home screen while the list is empty. It is the same path as in a request (the details typed
   or read by the camera, the chip read with the same guidance, the same checks of what was read), then a nickname and
@@ -519,7 +628,8 @@ up, sealed with AES-256-GCM keys that live in the Android Keystore (`store/Keyst
   the app goes to the details screen with a plain message, and the typed details replace the stored key if the chip
   that opens is the remembered one. A document without a key (the switch is off, or it was remembered before keys
   existed) asks for its details as before, with its expiry date filled in, and says so if another document is then
-  read. The chip is always read; the document number and the date of birth are never stored. The document that was
+  read. The chip is always read, and the document number and the date of birth are never stored, unless the user
+  turned on "Answer without the chip" for the chosen document (above). The document that was
   read is matched to the list by its chip, whichever was chosen. A document remembered for a
   request that then fails to register is forgotten again.
 - A document remembered by version 0.1.0-rc.1 (one opening, with DG1 in it, under a key that asked for nothing) moves
@@ -534,11 +644,17 @@ up, sealed with AES-256-GCM keys that live in the Android Keystore (`store/Keyst
   opts in; the brief for this feature said "default on", so this is a decision for the maintainer, and one constant.
   Turning it off stops the noting and leaves what is there until the user deletes it.
 - The phone's proving speed: one number in the app's preferences (see "Proving").
+- **The circuit files** the app downloaded (see "Circuit files"): public files, the same on every phone, in a folder the
+  system does not back up, and with them one random value in the app's preferences that decides which other files come
+  along with the ones a document needs. Neither says which document was read. "Proof files" (About and licences) shows
+  how many are there and deletes them.
 
 **Not run on a phone**: BAC and PACE on a real chip (BAC is run against a scripted chip that checks the keys and the MAC;
 PACE from kept bytes is tested only by the spec being equal to the one JMRTD builds from the fields), the Keystore keys (the 30 seconds, StrongBox, the locked phone), the confirm screen and the
 two sealed files of `FirstVersionOpening` are as the platform documents them and are untested. Unit tested with the
-storage replaced (`DocumentsTest`, `HistoryTest`): the records, the list's rules, and what happens to the first
+storage replaced (`DocumentsTest`, `HistoryTest`, `ProofFlowTest`): the records, the list's rules, answering without the
+chip (the files come back from the record, turning the switch off deletes them, a request that needs the chip is
+refused before the registry is asked, an unregistered document is sent to its chip), and what happens to the first
 version's document (moved when the list is unlocked, kept if the list cannot be written, deleted when it cannot be
 opened or the phone has no screen lock). A passport added without a request is tested through the same parts
 (`ProofFlowTest`): the record is kept and the registry is neither asked nor told anything, the first request answered
@@ -605,9 +721,14 @@ documentation: CI draws and checks the screens but compares them with nothing.
 
 They run with the unit tests and in `tools/check-apk.sh`, and fail the build on:
 
-- any URL in shipped code or configuration whose host is not an IC boundary node (`icp-api.io`, `icp0.io`, `ic0.app`,
-  and `localhost` for tests). Keep other URLs out of source comments, put them in docs;
-- any code that opens a connection outside the one transport class, which refuses other hosts itself (`HostPolicy`);
+- any URL in shipped code or configuration whose host is not the API host of an IC boundary node (`icp-api.io`,
+  `icp0.io`, `ic0.app`, and `localhost` for tests). Keep other URLs out of source comments, put them in docs;
+- any code that opens a connection outside the one transport class, which refuses other hosts itself (`HostPolicy`).
+  The three hosts are allowed exactly: no host below them, so not a canister's own names either (`<canister
+  id>.icp0.io`, `<canister id>.raw.icp0.io`), which would put a canister id into DNS and the TLS server name. The network
+  security configuration lists the same three without their subdomains;
+- a compiled circuit in the APK: anything under `assets/circuits/`, and any asset, whatever its name, whose sha256 is
+  that of a circuit (`circuits/app-assets.manifest.json`). The app downloads them;
 - any permission besides NFC, INTERNET and CAMERA, and any service, receiver or provider in the manifest;
 - a dependency from Google services, Firebase, ML Kit, Play, analytics, crash reporting or install referrer, or any
   AndroidX library;

@@ -6,7 +6,10 @@ import android.view.ViewGroup
 import android.widget.Switch
 import org.smartsocialcontracts.passportproof.R
 import org.smartsocialcontracts.passportproof.core.chip.ChipAccessKey
+import org.smartsocialcontracts.passportproof.core.documents.ChipFiles
 import org.smartsocialcontracts.passportproof.core.documents.RememberedDocument
+import org.smartsocialcontracts.passportproof.core.files.FileException
+import org.smartsocialcontracts.passportproof.core.files.FileFailure
 import org.smartsocialcontracts.passportproof.core.history.HistoryEntry
 import org.smartsocialcontracts.passportproof.core.history.Outcome
 import org.smartsocialcontracts.passportproof.core.ic.Principal
@@ -14,6 +17,7 @@ import org.smartsocialcontracts.passportproof.core.mrz.MrzException
 import org.smartsocialcontracts.passportproof.core.mrz.MrzField
 import org.smartsocialcontracts.passportproof.core.mrz.MrzKey
 import org.smartsocialcontracts.passportproof.core.mrz.MrzProblem
+import org.smartsocialcontracts.passportproof.core.progress.Download
 import org.smartsocialcontracts.passportproof.core.progress.ProofStep
 import org.smartsocialcontracts.passportproof.core.progress.StepState
 import org.smartsocialcontracts.passportproof.core.progress.StepStatus
@@ -60,9 +64,12 @@ class ScreenCatalogue(private val context: Context) {
         chipKey: ChipAccessKey?,
         showPhoto: Boolean = false,
         photo: ByteArray? = null,
+        answerWithoutChip: Boolean = false,
+        chipFiles: ChipFiles? = null,
     ) = RememberedDocument(
         "0001795000000-0000000a", nickname, country, "350101", tail, showName, name, showPhoto = showPhoto, photo = photo,
         salt = BigInteger.ONE, privateNullifier = BigInteger.TWO, fingerprint = ByteArray(32), keepChipKey = keepChipKey, chipKey = chipKey,
+        answerWithoutChip = answerWithoutChip, chipFiles = chipFiles,
     )
 
     // The three states of the key that opens the chip: kept, to be kept at the next typed read, and not kept.
@@ -78,12 +85,20 @@ class ScreenCatalogue(private val context: Context) {
     val withPhoto = document("My passport", "UTO", "00A", showName = true, name = "ANNA MARIA ERIKSSON", keepChipKey = true, chipKey = ChipAccessKey(ByteArray(20), null), showPhoto = true, photo = face)
     private val photoPending = document("Work passport", "NLD", "X7K", showName = false, name = null, keepChipKey = true, chipKey = null, showPhoto = true)
 
+    // Answering without the chip: off unless the user turns it on; on with the chip's files kept; on and still to be read.
+    val answersWithoutChip = document(
+        "My passport", "UTO", "00A", showName = false, name = null, keepChipKey = true, chipKey = ChipAccessKey(ByteArray(20), null),
+        answerWithoutChip = true, chipFiles = ChipFiles(ByteArray(93), ByteArray(162)),
+    )
+    private val answersWithoutChipLater = document("Work passport", "NLD", "X7K", showName = false, name = null, keepChipKey = true, chipKey = null, answerWithoutChip = true)
+    private val withoutChipActions = WithoutChipActions({}, {}, {}, {})
+
     private val homeActions = HomeActions({}, {}, {}, {}, {}, {})
     private val mrzActions = MrzActions({}, {}, {}, {}, {}, {}, {})
     private val scanActions = ScanActions({}, {}, {}, {}, {})
-    private val noLockActions = DocumentActions(add = null, showName = { _, _ -> }, keepChipKey = { _, _ -> }, showPhoto = { _, _ -> }, readPhoto = {}, open = {}, rename = {}, delete = {}, deleteAll = {}, back = {})
+    private val noLockActions = DocumentActions(add = null, showName = { _, _ -> }, keepChipKey = { _, _ -> }, answerWithoutChip = { _, _ -> }, showPhoto = { _, _ -> }, readPhoto = {}, open = {}, rename = {}, delete = {}, deleteAll = {}, back = {})
     private val addActions = MrzActions({}, {}, {}, {}, choose = null, cancel = {}, back = {})
-    val documentActions = DocumentActions(add = {}, showName = { _, _ -> }, keepChipKey = { _, _ -> }, showPhoto = { _, _ -> }, readPhoto = {}, open = {}, rename = {}, delete = {}, deleteAll = {}, back = {})
+    val documentActions = DocumentActions(add = {}, showName = { _, _ -> }, keepChipKey = { _, _ -> }, answerWithoutChip = { _, _ -> }, showPhoto = { _, _ -> }, readPhoto = {}, open = {}, rename = {}, delete = {}, deleteAll = {}, back = {})
     private val detailsTitle = text(R.string.mrz_title)
     private val antenna = AntennaSpot.of(deviceWidthMm = 71, deviceHeightMm = 152, antennaXMm = 36, antennaYMm = 40)
 
@@ -103,7 +118,22 @@ class ScreenCatalogue(private val context: Context) {
         chip key: none
     """.trimIndent()
 
-    private fun step(step: ProofStep, status: StepStatus, elapsed: Long = 0, estimate: Long? = null) = StepState(step, status, elapsed, estimate)
+    private fun step(step: ProofStep, status: StepStatus, elapsed: Long = 0, estimate: Long? = null, download: Download? = null) = StepState(step, status, elapsed, estimate, download)
+
+    // A passport that is new to this phone: its circuits, and the others that come with them, are fetched first.
+    private val downloading = listOf(
+        step(ProofStep.PREPARE, StepStatus.DONE, 2_400),
+        step(ProofStep.DOWNLOAD, StepStatus.RUNNING, 4_000, download = Download(6_291_456, 21_812_000)),
+        step(ProofStep.PROVE_CERTIFICATE, StepStatus.WAITING, 0, 12_000),
+        step(ProofStep.PROVE_SIGNATURE, StepStatus.WAITING, 0, 14_000),
+        step(ProofStep.PROVE_DATA, StepStatus.WAITING, 0, 12_000),
+        step(ProofStep.REGISTER, StepStatus.WAITING),
+        step(ProofStep.PROVE_REQUEST, StepStatus.WAITING, 0, 9_000),
+        step(ProofStep.SEND, StepStatus.WAITING),
+    )
+
+    private val filesNotServed = FileException(FileFailure.NOT_SERVED, "The registry answered 404 for reg_dg_sha256.json")
+    private val filesActions = FilesActions(downloadAll = {}, delete = {}, back = {})
 
     private val registering = listOf(
         step(ProofStep.PREPARE, StepStatus.DONE, 3_200),
@@ -175,14 +205,14 @@ class ScreenCatalogue(private val context: Context) {
         },
         Shot("done") {
             val sees = listOf(text(R.string.result_once), text(R.string.result_nationality, "UTO"), text(R.string.result_age, 18))
-            doneScreen(ui, label, test = false, sees = sees, chipSays = words.of(ChipAuth.AA_FRESH), identifier = "3fa9c1d27be04a61", inHistory = true, onReturn = null, onHome = {})
+            doneScreen(ui, label, test = false, sees = sees, chipSays = words.of(ChipAuth.AA_FRESH), identifier = "3fa9c1d27be04a61", inHistory = true, returnTo = null, onHome = {})
         },
         Shot("done-test-registry-no-chip-key") {
             val sees = listOf(text(R.string.result_once), text(R.string.result_not_expired))
             doneScreen(ui, "Demo desk", true, sees, words.of(ChipAuth.NONE_UNSUPPORTED), "9b10e4aa07c35d2f", false, null) {}
         },
         Shot("done-with-return-link") {
-            doneScreen(ui, label, false, listOf(text(R.string.result_once)), words.of(ChipAuth.AA_SKIPPED), "3fa9c1d27be04a61", false, onReturn = {}, onHome = {})
+            doneScreen(ui, label, false, listOf(text(R.string.result_once)), words.of(ChipAuth.AA_SKIPPED), "3fa9c1d27be04a61", false, returnTo = ReturnTo("members.riverside-housing.example") {}, onHome = {})
         },
         Shot("history") { historyScreen(ui, words, on = true, entries = history, actions = HistoryActions({}, {}, {}, {})) },
         Shot("history-off") { historyScreen(ui, words, on = false, entries = emptyList(), actions = HistoryActions({}, {}, {}, {})) },
@@ -211,7 +241,22 @@ class ScreenCatalogue(private val context: Context) {
         Shot("passport-details-photo-document") { mrzScreen(ui, text(R.string.photo_title), false, null, null, photoPending, false, null, mrzActions).view },
         Shot("chip-reading-photo") { scanScreen(ui, ScanState.Listening, antenna = null, savedFor = null, actions = scanActions).apply { status!!.text = text(R.string.scan_reading_photo) }.view },
         Shot("licences") {
-            licencesScreen(ui, "ic-passport-proof is free software under the Apache License 2.0.\n\nIt contains JMRTD and SCUBA (LGPL), BouncyCastle (MIT), Tesseract and Leptonica, and ZXing (Apache 2.0).", listOf("Apache 2.0" to {}, "LGPL 3.0" to {}), {})
+            licencesScreen(
+                ui, "ic-passport-proof is free software under the Apache License 2.0.\n\nIt contains JMRTD and SCUBA (LGPL), BouncyCastle (MIT), Tesseract and Leptonica, and ZXing (Apache 2.0).",
+                listOf("Apache 2.0" to {}, "LGPL 3.0" to {}), proofFiles = text(R.string.files_count, 13, 48) to {}, onBack = {},
+            )
         },
+        // The proof files: the compiled circuits are not in the APK. They are fetched when a passport first needs them, or all at once.
+        Shot("proving-downloading-files") { proving(downloading) },
+        Shot("failure-files-not-served") { failureScreen(ui, words.of(filesNotServed), maybeSent = false, onRetry = {}, onHome = {}, onBack = {}) },
+        Shot("proof-files") { filesScreen(ui, FilesState(13, 48, words.megabytes(21_812_000), words.megabytes(114_400_000)), null, filesActions) },
+        Shot("proof-files-none-no-registry") { filesScreen(ui, FilesState(0, 48, words.megabytes(0), words.megabytes(114_400_000)), null, FilesActions(downloadAll = null, delete = {}, back = {})) },
+        Shot("proof-files-download-failed") { filesScreen(ui, FilesState(5, 48, words.megabytes(7_300_000), words.megabytes(114_400_000)), words.of(filesNotServed), filesActions) },
+        Shot("proof-files-downloading") { downloadScreen(ui) {}.apply { status.text = text(R.string.files_downloading, words.megabytes(34_600_000), words.megabytes(114_400_000)) }.view },
+        // Answering without the chip: opt-in per document, and said before the proof is made.
+        Shot("documents-answer-without-chip") { documentsScreen(ui, words, listOf(answersWithoutChip, answersWithoutChipLater), usable = true, kept = 2, remark = null, actions = documentActions) },
+        Shot("without-chip") { withoutChipScreen(ui, "My passport", label, hasChipKey = true, mustReadChip = null, actions = withoutChipActions) },
+        Shot("without-chip-no-chip-key") { withoutChipScreen(ui, "My passport", label, hasChipKey = false, mustReadChip = null, actions = withoutChipActions) },
+        Shot("without-chip-not-registered") { withoutChipScreen(ui, "My passport", label, hasChipKey = true, mustReadChip = text(R.string.flow_registering_needs_chip), actions = withoutChipActions) },
     )
 }

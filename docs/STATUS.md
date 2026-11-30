@@ -58,9 +58,16 @@ more phones and documents, and what needs the maintainer (signing, mainnet, the 
   synthetic profiles; an optional, Keystore-encrypted opening store.
 - **Prover:** built from source with the NDK, and reproducible ([app/prover-native](../app/prover-native/README.md)).
 - **Policy tests** enforce R2 (hosts), R3 (no Google), R7 (permissions) and R12 (only native libraries we built).
-- **Size:** the APK is 156.8 MiB: the 2^20 SRS 64.0 MiB, 36 circuits 53.4 MiB (compressed), the prover 18.8 MiB, MRZ
-  OCR 17.9 MiB, the rest 2.8 MiB ([RELEASING](RELEASING.md)). That is the draft release below, before the 12
-  circuits for data groups and eContent under two hashes: they add 30.9 MiB of programs, about 21 MiB compressed.
+- **Size:** the APK is 103.9 MiB: the 2^20 SRS 64.0 MiB, the prover 18.8 MiB, MRZ OCR 17.9 MiB, the rest 3.2 MiB
+  ([RELEASING](RELEASING.md)). The 48 compiled circuits (109 MiB; 76.5 MiB of the APK before) are no longer in it: the
+  app downloads the ones a document needs from the registry, with others so that the download says less about the
+  document, and holds every file to sha256 pins in its code ([app/README.md](../app/README.md), "Circuit files"). The
+  draft release below is from before that (156.8 MiB, with 36 circuits).
+- **A return link:** after a verified answer the app offers to open the link a request names, showing its host.
+- **Answering without the chip:** a remembered document can, if the user turns it on for that document, answer the
+  requests that do not need the chip's own proof from what the phone keeps of it (DG1 and DG15, sealed with the rest,
+  deleted when the switch is turned off). A screen says first that the chip will not be read; the result says
+  `aa_skipped` or `none_unsupported`.
 
 **Phase 3: the reproducible pipeline** ([REBUILDING](REBUILDING.md), [RELEASING](RELEASING.md)).
 - A Debian build container pinned by digest, with every toolchain pinned by sha256.
@@ -115,9 +122,10 @@ It found one real app bug (CBOR in query replies), fixed in #41.
   build answers no request; and the requester list of that registry is the maintainer's to fill (canisters/README.md,
   "What a deployer needs"). `inspect_message` drops refused calls to `create_request` and `register_document` only;
   `submit_proof` is checked by the method.
-- **Size:** the registry canister can now hold and serve the 48 circuits and the SRS (`upload_chunk`, `files`,
-  `http_request`; canisters/README.md, "Files"), so that a later app version can download only the circuits a document
-  needs. The app does not do it yet, and the files are not uploaded to any registry.
+- **The circuit files are not uploaded to any registry on the IC.** The app no longer ships the circuits, so a registry
+  must hold them (`IPP_FILES_DIR` of `deploy.sh`; for a local IC, of `deploy-local.sh`) before a phone can prove a
+  document it has not seen before. The download has run against a local IC only (all 48 circuits, through the app's own
+  client), never on a phone and never against the IC.
 
 ## Open questions for the maintainer
 
@@ -131,8 +139,8 @@ It found one real app bug (CBOR in query replies), fixed in #41.
    Is that fine?
 5. **Product name and `applicationId`.** The working name is `ic-passport-proof`, with
    `org.smartsocialcontracts.passportproof.dev`.
-6. **APK size and the 2^20 SRS.** Brazil, Finland and the newest German and Spanish CSCAs need it (64 MiB). Ship it,
-   or fetch circuits and SRS on demand?
+6. **APK size and the 2^20 SRS.** Decided for the circuits (29-30 Nov 2026): they are downloaded. The SRS (64 MiB)
+   still ships, because every proof needs all of it ([RELEASING](RELEASING.md)); say if it should be fetched too.
 7. **CSCA revocation (T9b).** Is the v2 plan acceptable?
 8. **NPKD retrieval limit.** While the tool was being built, npkd.nl was fetched about five times in an hour, against
    its once-a-day limit. The weekly CI job is within it.

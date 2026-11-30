@@ -35,4 +35,11 @@ interface WitnessBuilder {
 
     @Throws(ProverException::class)
     fun request(chip: ChipData, opening: DocumentOpening, material: RequestMaterial): CircuitCall
+
+    /**
+     * The request proof of a document that answers from what the phone keeps of it, with no chip at hand: `request_noaa`,
+     * made from the opening alone. It is what [request] gives for a chip that was read but not asked to sign.
+     */
+    @Throws(ProverException::class)
+    fun requestWithoutChip(opening: DocumentOpening, material: RequestMaterial): CircuitCall
 }

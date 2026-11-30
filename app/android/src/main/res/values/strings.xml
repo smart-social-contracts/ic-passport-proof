@@ -71,7 +71,7 @@
 
     <!-- The details that open the chip -->
     <string name="mrz_title">Your passport</string>
-    <string name="mrz_lead">These details open the chip. They stay on this phone and are not stored. If you remember the document, a code made from them is kept.</string>
+    <string name="mrz_lead">These details open the chip. They stay on this phone and are not stored. If you remember the document, a code made from them is kept; the details themselves only if you let it answer without the chip.</string>
     <string name="mrz_camera">Read them with the camera</string>
     <string name="mrz_number">Document number</string>
     <string name="mrz_birth">Date of birth</string>
@@ -168,9 +168,9 @@
     <string name="prove_chip_no_key">This passport has no chip key, so its chip cannot show that it is really here.</string>
     <string name="prove_chip_not_asked">The chip was not asked to show that it is really here.</string>
     <string name="prove_chip_no_answer">The chip has a key, but it did not answer the check.</string>
-    <string name="prove_local">The proof is made on this phone. The first time, the passport is also registered, which takes longer.</string>
+    <string name="prove_local">The proof is made on this phone. The first time, the files it needs are downloaded and the passport is registered, which takes longer.</string>
     <string name="prove_remember">Remember this document</string>
-    <string name="prove_remember_note">Registering is skipped next time, and the document appears in My documents. Kept only on this phone, encrypted behind your screen lock: a nickname, the country, the expiry date and the last three characters of the number, and a code that opens the chip unless you turn that off. Not your name, unless you turn it on.</string>
+    <string name="prove_remember_note">Registering is skipped next time, and the document appears in My documents. Kept only on this phone, encrypted behind your screen lock: a nickname, the country, the expiry date and the last three characters of the number, and a code that opens the chip unless you turn that off. Not your name, full number or date of birth, unless you turn on “Show name” (the name) or “Answer without the chip” (all three).</string>
     <string name="prove_no_lock">Set a screen lock on this phone to remember documents.</string>
     <string name="prove_known">This is “%s” from My documents. Registering is skipped if it is still registered.</string>
     <string name="prove_not_chosen">This is not “%s”, the document you chose. The document that was read is used.</string>
@@ -188,6 +188,8 @@
     <string name="step_register">Register the passport</string>
     <string name="step_request">Prove what was asked</string>
     <string name="step_send">Send the proof</string>
+    <string name="step_download">Download the proof files</string>
+    <string name="step_bytes">%1$s of %2$s MB</string>
     <string name="step_now">Step %1$d of %2$d: %3$s.</string>
     <string name="step_now_about">Step %1$d of %2$d: %3$s. About %4$s.</string>
     <string name="step_about">about %s</string>
@@ -221,9 +223,12 @@
     <string name="flow_no_chip_key">The requester needs the chip to show that it is really here, and this passport cannot do that: it has no chip key.</string>
     <string name="flow_chip_not_asked">The chip was not asked to show that it is really here. Read the passport again.</string>
     <string name="flow_chip_no_answer">The requester needs the chip to show that it is really here, but the chip did not answer the check. Read the passport again.</string>
+    <string name="flow_chip_needed">This request needs the chip to show that it is really here, so it cannot be answered without reading the passport.</string>
+    <string name="flow_registering_needs_chip">This passport is not registered with this registry yet, and registering needs the chip. Hold the passport to the phone this once.</string>
     <string name="prover_missing">The prover library is not part of this build, so no proof can be made.</string>
     <string name="prover_refused">The prover refused the inputs of this circuit, or could not read its files.</string>
-    <string name="circuit_missing">The circuit “%s” is not part of this build.</string>
+    <string name="error_files_not_served">The registry does not offer the proof files right now, so they could not be downloaded. Try again later.</string>
+    <string name="error_files_wrong">A downloaded proof file was not the one this app expects, so it was not used. Try again.</string>
 
     <!-- A document the app cannot prove yet -->
     <string name="unsupported_title">This document is not supported yet</string>
@@ -242,6 +247,8 @@
     <string name="done_title">Done</string>
     <string name="done_back_to">You can go back to “%s” now.</string>
     <string name="done_return">Go back to “%s”</string>
+    <string name="done_return_note">The requester chose the address on the button. The app cannot check who is behind it.</string>
+    <string name="done_return_no_app">No app on this phone can open that link. Your answer was received all the same.</string>
     <string name="done_test_title">Accepted by a test registry</string>
     <string name="result_sees">The requester can now see</string>
     <string name="result_once">That this passport counts once for them</string>
@@ -285,7 +292,7 @@
     <string name="documents_add">Add a passport</string>
     <string name="add_save">Add to My documents</string>
     <string name="add_later">It will be registered the first time you answer a request with it. Nothing is sent now.</string>
-    <string name="add_kept">Kept only on this phone, encrypted behind your screen lock: a nickname, the country, the expiry date and the last three characters of the number, and a code that opens the chip unless you turn that off. Not your name, unless you turn it on.</string>
+    <string name="add_kept">Kept only on this phone, encrypted behind your screen lock: a nickname, the country, the expiry date and the last three characters of the number, and a code that opens the chip unless you turn that off. Not your name, full number or date of birth, unless you turn on “Show name” (the name) or “Answer without the chip” (all three).</string>
     <string name="add_already">This passport is already in My documents: “%s”.</string>
     <string name="documents_which">Which document?</string>
     <string name="document_unnamed">Document</string>
@@ -301,12 +308,34 @@
     <string name="document_key_on">Keeps a code made from the number and dates, encrypted behind your screen lock, so you need not scan or type them again. Turning this off deletes it.</string>
     <string name="document_key_later">Nothing is kept yet. The code is saved the next time you read this passport with typed details.</string>
     <string name="document_key_off">No code is kept. You scan or type the details each time.</string>
+    <string name="document_without_chip">Answer without the chip</string>
+    <string name="document_without_chip_note">Answer requests that don\'t need the chip without holding the passport to the phone. For that, this phone keeps the passport\'s data page (name, number, date of birth), encrypted behind your screen lock, and anyone who can unlock the phone can answer such requests with it. Turning this off deletes it.</string>
+    <string name="document_without_chip_later">Nothing is kept yet. The passport\'s data is saved the next time you read this passport.</string>
+    <string name="without_chip_title">The chip will not be read</string>
+    <string name="without_chip_lead">“%1$s” can answer “%2$s” from what this phone keeps of it. You need not hold the passport to the phone.</string>
+    <string name="without_chip_key">Your passport has a chip key, but this proof will not use it, so it will not show that the chip itself was here.</string>
+    <string name="without_chip_start">Answer without the chip</string>
+    <string name="without_chip_read">Read the chip instead</string>
     <string name="document_rename">Rename</string>
     <string name="document_save">Save</string>
     <string name="document_delete">Delete %s</string>
 
     <!-- About and licences -->
     <string name="licences_title">About and licences</string>
+    <!-- The proof files: the compiled circuits, downloaded from the registry -->
+    <string name="files_title">Proof files</string>
+    <string name="files_count">%1$d of %2$d</string>
+    <string name="files_lead">To make a proof, the app needs program files that fit how a passport protects its data. They are public and the same for everyone. The app uses a file only if it matches the fingerprint built into the app.</string>
+    <string name="files_have">On this phone: %1$d of %2$d files, %3$s MB.</string>
+    <string name="files_tells_title">What a download tells</string>
+    <string name="files_tells">The files a passport needs are downloaded when it is first used, together with others it does not need, so that the download says less about it. Someone who watches the download could still narrow down how your passport protects its data, and with that which countries may have issued it. If you download everything first, a download says nothing about your passport.</string>
+    <string name="files_download_all">Download everything now (%s MB)</string>
+    <string name="files_delete">Delete downloaded files</string>
+    <string name="files_downloading">Downloading: %1$s of %2$s MB</string>
+    <string name="files_starting">Starting the download…</string>
+    <string name="files_downloading_note">Keep the app open. The screen stays on. If the download stops, it goes on later where it stopped.</string>
+    <string name="files_stop">Stop</string>
+    <string name="files_no_registry">No registry is configured in this version of the app, so there is nowhere to download the files from yet.</string>
     <!-- The photo (R9) -->
     <string name="document_show_photo">Show photo</string>
     <string name="document_photo_later">The photo is read the next time you choose this document for a request, or now with the button below.</string>

@@ -63,7 +63,7 @@
 
     <!-- The details that open the chip -->
     <string name="mrz_title">Il tuo passaporto</string>
-    <string name="mrz_lead">Questi dati aprono il chip. Restano su questo telefono e non vengono salvati. Se ricordi il documento, viene salvato un codice ricavato da essi.</string>
+    <string name="mrz_lead">Questi dati aprono il chip. Restano su questo telefono e non vengono salvati. Se ricordi il documento, viene salvato un codice ricavato da essi; i dati stessi solo se gli permetti di rispondere senza il chip.</string>
     <string name="mrz_camera">Leggili con la fotocamera</string>
     <string name="mrz_number">Numero di documento</string>
     <string name="mrz_birth">Data di nascita</string>
@@ -160,9 +160,9 @@
     <string name="prove_chip_no_key">Questo passaporto non ha una chiave del chip, quindi il suo chip non può mostrare di essere davvero presente.</string>
     <string name="prove_chip_not_asked">Al chip non è stato chiesto di mostrare di essere davvero presente.</string>
     <string name="prove_chip_no_answer">Il chip ha una chiave, ma non ha risposto alla verifica.</string>
-    <string name="prove_local">La prova viene creata su questo telefono. La prima volta il passaporto viene anche registrato, e ci vuole più tempo.</string>
+    <string name="prove_local">La prova viene creata su questo telefono. La prima volta vengono scaricati i file necessari e il passaporto viene registrato, e ci vuole più tempo.</string>
     <string name="prove_remember">Ricorda questo documento</string>
-    <string name="prove_remember_note">La prossima volta la registrazione viene saltata e il documento compare nei miei documenti. Restano solo su questo telefono, cifrati dietro il blocco schermo: un soprannome, il paese, la data di scadenza e gli ultimi tre caratteri del numero, e un codice che apre il chip, a meno che tu non lo disattivi. Non il tuo nome, a meno che tu non lo attivi.</string>
+    <string name="prove_remember_note">La prossima volta la registrazione viene saltata e il documento compare nei miei documenti. Restano solo su questo telefono, cifrati dietro il blocco schermo: un soprannome, il paese, la data di scadenza e gli ultimi tre caratteri del numero, e un codice che apre il chip, a meno che tu non lo disattivi. Non il tuo nome, il numero completo o la data di nascita, a meno che tu non attivi «Mostra il nome» (il nome) o «Rispondi senza il chip» (tutti e tre).</string>
     <string name="prove_no_lock">Imposta un blocco schermo su questo telefono per ricordare i documenti.</string>
     <string name="prove_known">Questo è «%s», dai miei documenti. Se è ancora registrato, la registrazione viene saltata.</string>
     <string name="prove_not_chosen">Questo non è «%s», il documento che hai scelto. Viene usato il documento che è stato letto.</string>
@@ -180,6 +180,8 @@
     <string name="step_register">Registrazione del passaporto</string>
     <string name="step_request">Prova di quanto richiesto</string>
     <string name="step_send">Invio della prova</string>
+    <string name="step_download">Download dei file per la prova</string>
+    <string name="step_bytes">%1$s di %2$s MB</string>
     <string name="step_now">Passo %1$d di %2$d: %3$s.</string>
     <string name="step_now_about">Passo %1$d di %2$d: %3$s. Circa %4$s.</string>
     <string name="step_about">circa %s</string>
@@ -213,9 +215,12 @@
     <string name="flow_no_chip_key">Il richiedente ha bisogno che il chip mostri di essere davvero presente, e questo passaporto non può farlo: non ha una chiave del chip.</string>
     <string name="flow_chip_not_asked">Al chip non è stato chiesto di mostrare di essere davvero presente. Leggi di nuovo il passaporto.</string>
     <string name="flow_chip_no_answer">Il richiedente ha bisogno che il chip mostri di essere davvero presente, ma il chip non ha risposto alla verifica. Leggi di nuovo il passaporto.</string>
+    <string name="flow_chip_needed">Questa richiesta ha bisogno che il chip mostri di essere davvero presente, quindi non si può rispondere senza leggere il passaporto.</string>
+    <string name="flow_registering_needs_chip">Questo passaporto non è ancora registrato presso questo registro, e per registrarlo serve il chip. Appoggia il passaporto al telefono per questa volta.</string>
     <string name="prover_missing">La libreria del generatore di prove non fa parte di questa versione, quindi non si può creare nessuna prova.</string>
     <string name="prover_refused">Il generatore di prove ha rifiutato i dati di questo circuito, o non è riuscito a leggere i suoi file.</string>
-    <string name="circuit_missing">Il circuito «%s» non fa parte di questa versione.</string>
+    <string name="error_files_not_served">Il registro al momento non offre i file per la prova, quindi non è stato possibile scaricarli. Riprova più tardi.</string>
+    <string name="error_files_wrong">Un file per la prova scaricato non era quello che questa app si aspetta, quindi non è stato usato. Riprova.</string>
 
     <!-- A document the app cannot prove yet -->
     <string name="unsupported_title">Questo documento non è ancora supportato</string>
@@ -234,6 +239,8 @@
     <string name="done_title">Fatto</string>
     <string name="done_back_to">Ora puoi tornare a «%s».</string>
     <string name="done_return">Torna a «%s»</string>
+    <string name="done_return_note">Il richiedente ha scelto l\'indirizzo sul pulsante. L\'app non può verificare chi c\'è dietro.</string>
+    <string name="done_return_no_app">Nessuna app su questo telefono può aprire quel link. La tua risposta è stata comunque ricevuta.</string>
     <string name="done_test_title">Accettata da un registro di test</string>
     <string name="result_sees">Ora il richiedente può vedere</string>
     <string name="result_once">Che questo passaporto conta una volta per lui</string>
@@ -277,7 +284,7 @@
     <string name="documents_add">Aggiungi un passaporto</string>
     <string name="add_save">Aggiungi ai miei documenti</string>
     <string name="add_later">Verrà registrato la prima volta che rispondi a una richiesta con questo passaporto. Ora non viene inviato nulla.</string>
-    <string name="add_kept">Restano solo su questo telefono, cifrati dietro il blocco schermo: un soprannome, il paese, la data di scadenza e gli ultimi tre caratteri del numero, e un codice che apre il chip, a meno che tu non lo disattivi. Non il tuo nome, a meno che tu non lo attivi.</string>
+    <string name="add_kept">Restano solo su questo telefono, cifrati dietro il blocco schermo: un soprannome, il paese, la data di scadenza e gli ultimi tre caratteri del numero, e un codice che apre il chip, a meno che tu non lo disattivi. Non il tuo nome, il numero completo o la data di nascita, a meno che tu non attivi «Mostra il nome» (il nome) o «Rispondi senza il chip» (tutti e tre).</string>
     <string name="add_already">Questo passaporto è già nei miei documenti: «%s».</string>
     <string name="documents_which">Quale documento?</string>
     <string name="document_unnamed">Documento</string>
@@ -293,12 +300,33 @@
     <string name="document_key_on">Conserva un codice ricavato dal numero e dalle date, cifrato dietro il blocco schermo, così non dovrai scansionarli o digitarli di nuovo. Disattivandolo lo cancelli.</string>
     <string name="document_key_later">Per ora non è salvato nulla. Il codice viene salvato alla prossima lettura di questo passaporto con dati digitati.</string>
     <string name="document_key_off">Nessun codice è salvato. Scansioni o digiti i dati ogni volta.</string>
+    <string name="document_without_chip">Rispondi senza il chip</string>
+    <string name="document_without_chip_note">Rispondi alle richieste che non hanno bisogno del chip senza appoggiare il passaporto al telefono. Per farlo, questo telefono conserva la pagina dei dati del passaporto (nome, numero, data di nascita), cifrata dietro il blocco schermo, e chiunque possa sbloccare il telefono può rispondere a quelle richieste con essa. Disattivandolo la cancelli.</string>
+    <string name="document_without_chip_later">Per ora non è salvato nulla. I dati del passaporto vengono salvati alla prossima lettura di questo passaporto.</string>
+    <string name="without_chip_title">Il chip non verrà letto</string>
+    <string name="without_chip_lead">«%1$s» può rispondere a «%2$s» con ciò che questo telefono ne conserva. Non serve appoggiare il passaporto al telefono.</string>
+    <string name="without_chip_key">Il tuo passaporto ha una chiave del chip, ma questa prova non la userà, quindi non mostrerà che proprio il chip era presente.</string>
+    <string name="without_chip_start">Rispondi senza il chip</string>
+    <string name="without_chip_read">Leggi invece il chip</string>
     <string name="document_rename">Rinomina</string>
     <string name="document_save">Salva</string>
     <string name="document_delete">Elimina %s</string>
 
     <!-- About and licences -->
     <string name="licences_title">Informazioni e licenze</string>
+    <string name="files_title">File per la prova</string>
+    <string name="files_count">%1$d di %2$d</string>
+    <string name="files_lead">Per creare una prova, l\'app ha bisogno di file di programma adatti al modo in cui un passaporto protegge i suoi dati. Sono pubblici e uguali per tutti. L\'app usa un file solo se corrisponde all\'impronta inclusa nell\'app.</string>
+    <string name="files_have">Su questo telefono: %1$d file su %2$d, %3$s MB.</string>
+    <string name="files_tells_title">Cosa rivela un download</string>
+    <string name="files_tells">I file di cui un passaporto ha bisogno vengono scaricati la prima volta che lo usi, insieme ad altri che non gli servono, così che il download dica meno su di lui. Chi osserva il download potrebbe comunque restringere il modo in cui il tuo passaporto protegge i suoi dati e, con questo, i paesi che possono averlo rilasciato. Se prima scarichi tutto, un download non dice nulla sul tuo passaporto.</string>
+    <string name="files_download_all">Scarica tutto ora (%s MB)</string>
+    <string name="files_delete">Elimina i file scaricati</string>
+    <string name="files_downloading">Download in corso: %1$s di %2$s MB</string>
+    <string name="files_starting">Avvio del download…</string>
+    <string name="files_downloading_note">Tieni aperta l\'app. Lo schermo resta acceso. Se il download si interrompe, riprenderà più tardi da dove si era fermato.</string>
+    <string name="files_stop">Interrompi</string>
+    <string name="files_no_registry">In questa versione dell\'app non è configurato nessun registro, quindi non c\'è ancora un posto da cui scaricare i file.</string>
     <!-- The photo (R9) -->
     <string name="document_show_photo">Mostra la foto</string>
     <string name="document_photo_later">La foto viene letta la prossima volta che scegli questo documento per una richiesta, oppure ora con il pulsante qui sotto.</string>

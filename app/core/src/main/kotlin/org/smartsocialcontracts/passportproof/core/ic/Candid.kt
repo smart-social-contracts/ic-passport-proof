@@ -14,6 +14,9 @@ sealed class CandidType {
     class Vec(val inner: CandidType) : CandidType()
     class Record(val fields: List<Pair<String, CandidType>>) : CandidType()
 
+    /** A record whose fields are numbered from 0 instead of named, as Candid writes `record { text; text }`. */
+    class Tuple(val items: List<CandidType>) : CandidType()
+
     companion object {
         val Blob: CandidType = Vec(Nat8)
     }
@@ -70,6 +73,7 @@ object Candid {
     internal const val VEC = -19L
     internal const val RECORD = -20L
     internal const val VARIANT = -21L
+    internal const val FUNC = -22L
     internal const val PRINCIPAL = -24L
     internal val MAGIC = "DIDL".toByteArray()
 
@@ -114,6 +118,10 @@ object CandidEncoder {
                 val fields = sorted(type).map { (name, fieldType) -> Leb128.encode(Candid.idHash(name)) + Candid.sleb(codeOf(fieldType)) }
                 index(Candid.sleb(Candid.RECORD) + Leb128.encode(fields.size.toLong()) + fields.fold(ByteArray(0)) { a, f -> a + f })
             }
+            is CandidType.Tuple -> {
+                val fields = type.items.mapIndexed { i, item -> Leb128.encode(i.toLong()) + Candid.sleb(codeOf(item)) }
+                index(Candid.sleb(Candid.RECORD) + Leb128.encode(fields.size.toLong()) + fields.fold(ByteArray(0)) { a, f -> a + f })
+            }
         }
 
         private fun index(entry: ByteArray): Long {
@@ -151,6 +159,10 @@ object CandidEncoder {
                     writeValue(out, fieldType, record.fields[Candid.idHash(name)] ?: throw CandidException("Missing field $name"))
                 }
             }
+            is CandidType.Tuple -> {
+                val record = value as? CandidValue.Record ?: mismatch(type, value)
+                type.items.forEachIndexed { i, item -> writeValue(out, item, record.fields[i.toLong()] ?: throw CandidException("Missing item $i")) }
+            }
         }
     }
 
@@ -176,6 +188,9 @@ object CandidDecoder {
         class Vec(val inner: Long) : Wire()
         class Record(val fields: List<Pair<Long, Long>>) : Wire()
         class Variant(val fields: List<Pair<Long, Long>>) : Wire()
+
+        /** A function. Its type is read so that a message whose table has one can be read; the app takes no such value. */
+        object Func : Wire()
     }
 
     private class Reader(val bytes: ByteArray) {
@@ -200,6 +215,12 @@ object CandidDecoder {
             Candid.VEC -> Wire.Vec(leb.readSigned().toLong())
             Candid.RECORD -> Wire.Record(List(count()) { leb.readUnsigned().toLong() to leb.readSigned().toLong() })
             Candid.VARIANT -> Wire.Variant(List(count()) { leb.readUnsigned().toLong() to leb.readSigned().toLong() })
+            Candid.FUNC -> {
+                // The argument types, the result types, then the annotations (query, oneway), one byte each.
+                repeat(2) { repeat(count()) { leb.readSigned() } }
+                repeat(count()) { next() }
+                Wire.Func
+            }
             else -> throw CandidException("Unsupported type table entry $opcode")
         }
 
@@ -238,6 +259,7 @@ object CandidDecoder {
                 val (id, type) = wire.fields.getOrNull(count(wire.fields.size)) ?: throw CandidException("Bad variant index")
                 CandidValue.Variant(id, readValue(type, depth + 1))
             }
+            Wire.Func -> throw CandidException("Unsupported value: a function")
         }
 
         /** A length or count that cannot exceed the bytes that are left, so a forged one cannot allocate memory. */

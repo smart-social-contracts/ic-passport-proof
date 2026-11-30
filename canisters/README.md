@@ -135,8 +135,9 @@ writing `requesters = vec {}`). Controllers change the list; every change is an 
 
 **Files** (the circuits and the SRS for the app)
 
-The app ships 48 compiled circuits (109 MiB with their verification keys) and the 2^20 SRS (64 MiB). The canister can
-hold and serve the same files, so that a later app version downloads only the circuits a document needs.
+The app needs 48 compiled circuits (109 MiB) and the 2^20 SRS (64 MiB). The SRS is in its APK; the circuits are not:
+the canister holds and serves them (and their verification keys, and the SRS), and the app downloads the circuits a
+document needs ([app/README.md](../app/README.md), "Circuit files").
 
 - **The manifest** (`registry/files.manifest.json`) is compiled into the wasm. For each of the 98 files it has the id
   (the file's name: `reg_dsc_rsa4096_sha256.json`, `.vk`, `bn254_g1.dat`), content type, size, sha256, and the sha256 of
@@ -176,24 +177,35 @@ hold and serve the same files, so that a later app version downloads only the ci
   remove. Stable memory itself never shrinks, so what was grown stays allocated and paid for: pruning stops it
   from growing again, and the storage is bounded by the largest manifest the canister has had (169 MiB now,
   0.165 GiB of stable memory). Moving the survivors costs instructions in proportion to what moves ("Cost" below).
-- **For the app that downloads them** (the app side is not built yet; this is what it has to do):
-  - *The files are the app's pins, not the canister's.* Take the URL from the canister id pinned in the app
-    (`https://<id>.raw.icp0.io/files/<file id>`), never from a link or a reply. Download into a temporary file,
-    stop at the pinned size (the canister's `content-length` is not to be believed), check the whole file's sha256 against
-    the pin, and only then move it into place with an atomic rename. For a download by pieces (`?chunk=<n>`) check each
-    piece against its chunk hash from the manifest it ships with (`files.manifest.json`), so a break costs a piece.
-  - *Fall back.* A 404 (the files are not all uploaded yet or the manifest changed) or a 503 (a gateway that wants
-    certification: use the raw domain) is not an error to show; the app goes on with what it ships or tries later. Raw
-    domains are a dependency: if the IC's gateways stop serving them, nothing downloads, and the app has to keep working
-    without.
+- **For the app that downloads them** (what the Android app does, [app/README.md](../app/README.md), "Circuit files"):
+  - *The files are the app's pins, not the canister's.* The app takes the canister id from its own list
+    (`KnownRegistries`), never from a link or a reply, and asks that canister. It downloads by pieces
+    (`/files/<file id>?chunk=<n>`): a piece is taken only if the answer is a 200 with exactly the pinned number of bytes
+    that hash to the chunk hash the app was built with (the ones of `files.manifest.json`), so a break costs a piece; the
+    pieces go into a temporary file, the whole file's sha256 is checked against the pin, and only then is it moved into
+    place with an atomic rename.
+  - *By a query, not through the gateway's raw domain.* The app does not open
+    `https://<id>.raw.icp0.io/files/<file id>`. It sends the query the gateway would send, `http_request` with
+    `GET /files/<file id>?chunk=<n>`, itself, through the API endpoint it uses for everything else (`icp-api.io`). Why:
+    the raw address has the canister id in the host name, so DNS and the TLS server name tell every network on the way
+    which canister the phone is talking to, while a query keeps the id inside TLS and names no new host; a local IC's
+    gateway refuses uncertified answers on `localhost` (503) and serves them only for `<id>.raw.localhost`, which a phone
+    does not resolve; and the raw domain is then no dependency of the app. Integrity is the same either way: it rests on
+    the pins, not on a certificate. The answer to one query is one chunk of at most 1 MiB in an `HttpResponse`, under the
+    2 MiB a message carries. The raw domain stays what a browser or `curl` uses.
+  - *Fall back.* A 404 (the files are not all uploaded yet or the manifest changed) or a reject (a registry that has no
+    files) is told to the user in a plain sentence, with "Try again", which goes on with the pieces that arrived. The
+    app ships no circuit to go on with, so a registry without its files answers no new document: upload them with the
+    deployment (`IPP_FILES_DIR`).
   - *Versions.* The file ids are names. When the circuits change (a new bb or nargo), the new files get **new ids** (say a
     prefix with the toolchain) and the old entries **stay in the manifest**, so that older apps keep finding the files they
     pin. A generation costs about 110 MiB, about $1.4 a year to keep; `prune_chunks` removes one when no supported app pins
     it any more.
   - *What a download tells.* Fetching only the circuits a document needs tells the gateway (and what sits between it and
     the user, with the user's IP address) which circuits that is, and so which signature and hash algorithms the document
-    uses, which narrows its country. An app that cares downloads at install time, or all of them, not when a document is
-    read (docs/THREAT_MODEL.md, T16).
+    uses, which narrows its country. The app blurs it (with each registration circuit two others of its step, always all
+    four request circuits, an order that does not depend on what is needed) and offers "Download everything now", after
+    which a download says nothing about a document (docs/THREAT_MODEL.md, T16).
   - *The return link.* The app shows the host exactly as stored (ASCII, punycode: no decoding to Unicode), checks the link
     again itself (the same rules as `return_url.rs`), and opens it only after the answer is `Verified`, on a tap.
 - **`deploy.sh`** uploads the files, if `IPP_FILES_DIR` names a folder with them (below).
@@ -276,6 +288,11 @@ a directory applies every part (`proposal-*.json`) in name order. The registry c
 against today, and wants the official `http(s)` source URLs of `sources.json`. A phone on USB reaches the gateway with
 `adb reverse tcp:<port> tcp:<port>`, then a debug build of the app opens the request with the `ic_host` and
 `ic_root_key` extras ([app/README.md](../app/README.md)).
+
+`IPP_FILES_DIR` names a folder with the files the canister serves (below, "The files"): the 98 files, each named by its
+id, under `$IPP_BUILD` so that the sandbox sees it. They are uploaded as anyone could (`upload_chunk`, anonymously),
+`canisters.json` then says `"files_complete": 98`, and an app can download its circuits from this registry. **Without
+them a phone cannot prove against a local IC**: the app's APK has no circuits of its own.
 
 `IPP_REQUESTERS` lists the principals (comma or space separated) that may create requests, installed as the registry's
 `requesters`. With none set nobody can: call `add_requester` as the controller (the identity is in `deploy-local/`)

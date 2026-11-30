@@ -7,9 +7,9 @@
         </trust-anchors>
     </base-config>
     <domain-config cleartextTrafficPermitted="false">
-        <domain includeSubdomains="true">icp-api.io</domain>
-        <domain includeSubdomains="true">icp0.io</domain>
-        <domain includeSubdomains="true">ic0.app</domain>
+        <domain includeSubdomains="false">icp-api.io</domain>
+        <domain includeSubdomains="false">icp0.io</domain>
+        <domain includeSubdomains="false">ic0.app</domain>
     </domain-config>
     <domain-config cleartextTrafficPermitted="true">
         <domain includeSubdomains="false">localhost</domain>

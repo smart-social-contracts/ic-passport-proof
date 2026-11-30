@@ -84,10 +84,26 @@ class NoirWitnessBuilder(private val newSalt: () -> BigInteger) : WitnessBuilder
     override fun requestCircuit(chip: ChipData, request: RequestInfo): String = refusing { CircuitSelection.request(chip, request.query.requiresChipAuth) }
 
     override fun request(chip: ChipData, opening: DocumentOpening, material: RequestMaterial): CircuitCall = refusing {
+        val circuitId = requestCircuit(chip, material.request)
+        if (circuitId == CircuitSelection.REQUEST_NOAA) return@refusing requestWithoutChip(opening, material)
+        val dg15 = checkNotNull(chip.dg15)
+        val inputs = openingInputs(opening, material).bytes("dg15", Packing.pad(dg15, DocumentCommitments.DG15_SIZE)).number("dg15_len", dg15.size.toLong())
+        val answer = chip.activeAuth as ActiveAuthOutcome.Done
+        when (val key = SignerKey.fromDg15(dg15)) {
+            is SignerKey.Rsa -> addRsaActiveAuth(inputs, key, answer.response)
+            is SignerKey.Ec -> addEcdsaActiveAuth(inputs, key, answer, chip.dg14)
+        }
+        CircuitCall(circuitId, inputs.toJson())
+    }
+
+    override fun requestWithoutChip(opening: DocumentOpening, material: RequestMaterial): CircuitCall =
+        CircuitCall(CircuitSelection.REQUEST_NOAA, openingInputs(opening, material).number("dg15_hash", DocumentCommitments.dg15Hash(opening.dg15)).toJson())
+
+    /** What every request circuit takes: the request, and the opening of the document's leaf with its place in the tree. */
+    private fun openingInputs(opening: DocumentOpening, material: RequestMaterial): NoirInputs {
         val request = material.request
-        val circuitId = requestCircuit(chip, request)
         val (hi, lo) = Protocol.bindingHalves(request.binding)
-        val inputs = NoirInputs()
+        return NoirInputs()
             .number("tree_root", material.treeRoot)
             .number("scope_id", request.scopeId)
             .number("binding_hi", hi)
@@ -96,22 +112,10 @@ class NoirWitnessBuilder(private val newSalt: () -> BigInteger) : WitnessBuilder
             .number("mask", request.query.mask.toLong())
             .number("min_age", request.query.minAge.toLong())
             .number("leaf_salt", opening.salt)
-            .bytes("dg1", Packing.pad(chip.dg1, DocumentCommitments.DG1_SIZE))
+            .bytes("dg1", Packing.pad(opening.dg1, DocumentCommitments.DG1_SIZE))
             .number("private_nullifier", opening.privateNullifier)
             .number("leaf_index", material.leafIndex)
             .numbers("leaf_path", material.hashPath)
-        if (circuitId == CircuitSelection.REQUEST_NOAA) {
-            inputs.number("dg15_hash", DocumentCommitments.dg15Hash(chip.dg15))
-        } else {
-            val dg15 = checkNotNull(chip.dg15)
-            inputs.bytes("dg15", Packing.pad(dg15, DocumentCommitments.DG15_SIZE)).number("dg15_len", dg15.size.toLong())
-            val answer = chip.activeAuth as ActiveAuthOutcome.Done
-            when (val key = SignerKey.fromDg15(dg15)) {
-                is SignerKey.Rsa -> addRsaActiveAuth(inputs, key, answer.response)
-                is SignerKey.Ec -> addEcdsaActiveAuth(inputs, key, answer, chip.dg14)
-            }
-        }
-        CircuitCall(circuitId, inputs.toJson())
     }
 
     /** What the parts of a SOD say that no circuit covers is a [SodException]: the user is told, as the prover's other refusals are. */

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Policy checks on a built APK (R2, R3, R7, R12). Fails on the first violation, and on anything it could not look at.
 #   tools/check-apk.sh path/to/app.apk
-# Needs aapt2 from the pinned build-tools (ANDROID_HOME, see env.sh), unzip and grep.
+# Needs aapt2 from the pinned build-tools (ANDROID_HOME, see env.sh), unzip, grep and sha256sum.
 set -euo pipefail
 apk=${1:?usage: check-apk.sh <apk>}
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -59,6 +59,20 @@ if [ "$imported" != "$allowed" ]; then
   fail "$jp2 imports other functions than tools/libippjp2-imports.txt lists. Imported but not listed: ${extra:-none}. Listed but not imported: ${missing:-none}"
 fi
 
+# The compiled circuits are not in the APK (they were 76 MiB of it): the app downloads them and holds each to its pin.
+# assets/circuits/ is where the build used to put them, so nothing may be there. And no asset of another name may be
+# one: the sha256 of every asset is held against the sha256 of every circuit as it is compiled
+# (circuits/app-assets.manifest.json, which the app's own pins are tested against).
+if found -E '^assets/circuits/' <<<"$entries"; then fail "the APK contains compiled circuits (assets/circuits/); the app downloads them, they are not shipped"; fi
+circuits="$(grep -oE '"[a-z0-9_]+\.json": *"[0-9a-f]{64}"' "$here/../../circuits/app-assets.manifest.json" | grep -oE '[0-9a-f]{64}')" \
+  || fail "the sha256 of the compiled circuits could not be read from circuits/app-assets.manifest.json"
+assets="$(grep -E '^assets/' <<<"$entries" || [ $? -eq 1 ])" || fail "grep could not list the assets of $apk"
+while IFS= read -r asset; do
+  [ -n "$asset" ] || continue
+  sum="$(unzip -p "$apk" "$asset" </dev/null | sha256sum | cut -d' ' -f1)" || fail "unzip could not read $asset"
+  if found -qxF "$sum" <<<"$circuits"; then fail "the APK contains a compiled circuit as $asset; the app downloads them, they are not shipped"; fi
+done <<<"$assets"
+
 # The dex files go to a file before they are searched (see found).
 unzip -p "$apk" 'classes*.dex' > "$work/classes.dex" || fail "unzip could not read the dex files of $apk"
 found -aq 'org/smartsocialcontracts/passportproof/jp2/Jpeg2000' "$work/classes.dex" || fail "the app's code does not name the class that $jp2 exports its function for"
@@ -68,7 +82,8 @@ if found -aqE 'com/google/android/(gms|play|datatransport)|com/google/firebase|c
   fail "dex files reference Google services, Firebase, ML Kit, Play or AndroidX classes"
 fi
 
-# R2: no URL in the dex files or resources names a host other than a boundary node or a local replica.
+# R2: no URL in the dex files or resources names a host other than a boundary node's API or a local replica. A host below
+# one (<canister id>.icp0.io, <canister id>.raw.icp0.io) is not one: the app asks canisters through the API only.
 # schemas.android.com is an XML namespace, www.bouncycastle.org and similar appear in documentation strings only.
 cp "$work/classes.dex" "$work/text"
 unzip -p "$apk" 'resources.arsc' >> "$work/text" || fail "unzip could not read resources.arsc of $apk"
@@ -77,7 +92,7 @@ urls="$(grep -aoE '(https?|wss?)://[A-Za-z0-9._-]+' "$work/text" || [ $? -eq 1 ]
 hosts="$(sed -E 's|^[a-z]+://||' <<<"$urls" | sort -u)"
 for h in $hosts; do
   case $h in
-    icp-api.io|icp0.io|ic0.app|*.icp0.io|*.ic0.app|localhost|127.0.0.1|schemas.android.com) ;;
+    icp-api.io|icp0.io|ic0.app|localhost|127.0.0.1|schemas.android.com) ;;
     *) found -qxF "$h" <(grep -v '^#' "$here/url-allowlist.txt") || fail "APK contains a URL with host '$h' (add it to tools/url-allowlist.txt only if it is documentation text, never a request target)" ;;
   esac
 done

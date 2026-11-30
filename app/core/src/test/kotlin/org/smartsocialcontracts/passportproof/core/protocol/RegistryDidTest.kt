@@ -119,11 +119,14 @@ class RegistryDidTest {
     @Test
     fun theRequestRecordHasEveryFieldTheAppReads() {
         val fields = did.record("RequestInfo").fields.map { it.first }
-        for (name in listOf("requester", "scope", "mask", "min_age", "expires_at_ns", "nonce", "scope_id", "binding", "aa_challenge", "status", "environment")) {
+        for (name in listOf("requester", "scope", "mask", "min_age", "expires_at_ns", "nonce", "scope_id", "binding", "aa_challenge", "status", "environment", "return_url")) {
             assertTrue("RequestInfo.$name", name in fields)
         }
         val info = RegistryClient(Scripted { n, _ -> reply(n, TestRequests.fields()) }, canister).requestInfo(7)!!
         assertEquals("production", info.environment)
+        assertNull("the sample text is no link", info.returnLink)
+        val link = TestRequests.fields() + ("return_url" to CandidValue.Opt(CandidValue.Text("https://service.example/done")))
+        assertEquals("service.example", RegistryClient(Scripted { n, _ -> reply(n, link) }, canister).requestInfo(7)!!.returnLink?.host)
         assertNull(RegistryClient(Scripted { n, _ -> reply(n, value = CandidValue.Opt(null)) }, canister).requestInfo(7))
     }
 
@@ -191,6 +194,39 @@ class RegistryDidTest {
         val leaf = RegistryClient(Scripted { n, _ -> reply(n, case = mapOf("" to "Ok")) }, canister).registerDocument(7, listOf(proof))
         assertEquals(7L, leaf.index)
         assertEquals(32, leaf.root.size)
+    }
+
+    /**
+     * The files come from the method the HTTP gateway reads them with, asked as the gateway asks: a query, a GET for
+     * `/files/<file id>?chunk=<n>`. The app leaves out `certificate_version`, which the interface lets it.
+     */
+    @Test
+    fun aChunkOfAFileIsAskedForAsTheGatewayAsksAndItsAnswerIsRead() {
+        val chunk = ByteArray(5000) { (it * 7).toByte() }
+        val answer = mapOf("status_code" to CandidValue.nat(200), "body" to CandidValue.Blob(chunk), "streaming_strategy" to CandidValue.Opt(null))
+        val registry = Scripted { name, _ -> reply(name, answer) }
+        val got = RegistryClient(registry, canister).fileChunk("reg_dg_sha256.json", 3)
+        assertEquals(200, got.status)
+        assertArrayEquals(chunk, got.body)
+
+        val (kind, name, sent) = registry.calls.single()
+        assertEquals("http_request", name)
+        assertEquals("a query: sent as a replicated call the registry's door turns it away", "query", kind)
+        assertTrue(method("http_request").isQuery)
+        val request = did.record("HttpRequest")
+        assertTrue("what the app leaves out is optional", request.fields.single { it.first == "certificate_version" }.second is DidType.Opt)
+        val sentType = DidType.Rec(request.fields.filter { it.first != "certificate_version" })
+        val expected = CandidValue.record(
+            "method" to CandidValue.Text("GET"),
+            "url" to CandidValue.Text("/files/reg_dg_sha256.json?chunk=3"),
+            "headers" to CandidValue.Vec(emptyList()),
+            "body" to CandidValue.Blob(ByteArray(0)),
+        )
+        assertEquals(codec.encode(listOf(sentType), listOf(expected)).toHex(), sent.toHex())
+
+        // The canister's other answers: a status that is not 200 is passed on as it is, for the caller to refuse.
+        val missing = mapOf("status_code" to CandidValue.nat(404), "body" to CandidValue.Blob("not uploaded yet".toByteArray()), "streaming_strategy" to CandidValue.Opt(null))
+        assertEquals(404, RegistryClient(Scripted { n, _ -> reply(n, missing) }, canister).fileChunk("reg_dg_sha256.json", 0).status)
     }
 
     @Test

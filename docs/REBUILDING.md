@@ -31,13 +31,19 @@ It trusts GitHub's runners and Sigstore; the rebuild trusts neither.
    checkout, at a fixed path, and writes the APK, the SBOM, the LGPL source bundle and `SHA256SUMS` to
    `ipp-rebuild/out/`:
    - `app/prover-native/build.sh`: the prover library, from Rust and Barretenberg's C++ with the pinned NDK;
-   - `circuits/scripts/build-app-assets`: the circuits, compiled twice with the pinned `nargo` and `bb`, which must agree;
+   - `circuits/scripts/build-app-assets`: the circuits, compiled twice with the pinned `nargo` and `bb`, which must agree.
+     They are **not put into the APK**: the app downloads them from the registry canister and uses a file only if it is
+     the one it pins (app/README.md, "Circuit files"). They are compiled here to check those pins (last step);
    - `app/prover-native/srs.sh`: the SRS, whose download is checked against the sha256 in the repository;
    - `app/tools/build.sh assembleRelease`: Tesseract and Leptonica, and OpenJPEG (the decoder for the photo of a
      passport), from source, then the APK, with every Gradle dependency checked against
      `app/gradle/verification-metadata.xml`;
-   - `app/tools/check-apk.sh` (permissions, native libraries, Google classes, hosts in the code), 16 KiB zip alignment, and
-     that the prover and the SRS inside the APK are the files that were built and pinned.
+   - `app/tools/check-apk.sh` (permissions, native libraries, Google classes, hosts in the code, no circuit in the
+     APK), 16 KiB zip alignment, and that the prover and the SRS inside the APK are the files that were built and pinned;
+   - `canisters/scripts/files-manifest check`: the APK pins every circuit by the sha256 of the file and of each of its
+     1 MiB chunks, and the build takes those pins from `canisters/registry/files.manifest.json`. That manifest must be
+     exactly what the circuits compiled in this build give. So the files the rebuilt APK will accept are the ones this
+     source compiles to, whoever serves them.
 4. If you gave a release APK, runs `build/compare-release.sh`: `apksigcopier compare` copies the release's signature onto the
    unsigned build and has `apksigner` verify the result. That holds only if every other byte is the same.
 
@@ -58,7 +64,7 @@ up in it too; the other differences are the news. Please open an issue with the 
 | Tesseract4Android sources, MRZ language data | a commit; sha256 of the data | `app/tools/fetch-tesseract.sh` |
 | OpenJPEG sources (photo decoder) | the commit of a tag, and the sha256 over every file of the checkout | `app/tools/fetch-openjpeg.sh` |
 | The SRS | sha256 of both files | `app/prover-native/srs.sh` |
-| The circuits | sha256 of every compiled file | `circuits/app-assets.manifest.json` |
+| The circuits (downloaded by the app, not in the APK) | sha256 of every compiled file; and of each of its 1 MiB chunks, which is what the APK pins | `circuits/app-assets.manifest.json`; `canisters/registry/files.manifest.json` |
 
 What this does not give you:
 
@@ -68,6 +74,9 @@ What this does not give you:
 - **Downloads can disappear.** The build fetches from GitHub, Maven Central, Google, crates.io, Gradle, Adoptium and
   Aztec. Each file is checked, but if one is removed the rebuild fails until it is found elsewhere. The LGPL sources are
   attached to every release for that reason; a bundle of all dependencies is not yet.
+- **The circuits come from a canister.** The APK does not contain them. What a rebuild gives you is that the APK
+  accepts only the circuits this source compiles to (the pins); it says nothing about whether a registry serves them. A
+  phone needs them once per kind of document, and without them it cannot prove a document it has not seen before.
 - **Both CI builds run on GitHub's machines.** They show that the result does not depend on the runner, the user, the
   time zone, the locale, the umask, the CPU count or the path. They are not independent parties. You are.
 

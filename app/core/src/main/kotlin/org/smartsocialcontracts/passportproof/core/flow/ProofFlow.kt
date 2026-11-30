@@ -31,6 +31,10 @@ enum class FlowFailure {
     CHIP_NOT_ASKED,
     /** The request needs the chip's own proof, and the chip did not give it. */
     CHIP_DID_NOT_ANSWER,
+    /** The request needs the chip's own proof, and the document was to answer from what the phone keeps, without its chip. */
+    CHIP_NEEDED,
+    /** The document was to answer without its chip, but it is not in the registry's tree: registering it needs the chip. */
+    REGISTERING_NEEDS_CHIP,
 }
 
 /** The request cannot be answered with this document, for a reason the user can act on. */
@@ -47,6 +51,9 @@ sealed class FlowEvent {
      * the steps and say how long each may take.
      */
     data class Plan(val registration: List<String>, val request: String) : FlowEvent()
+
+    /** Circuit files are being fetched: so many bytes of so many. Sent only if a circuit of the plan is not on the phone yet. */
+    data class Downloading(val doneBytes: Long, val totalBytes: Long) : FlowEvent()
     data class Registering(val step: Int, val of: Int) : FlowEvent()
     object SendingRegistration : FlowEvent()
     object Proving : FlowEvent()
@@ -85,7 +92,9 @@ class ProofFlow(
         var tree = Tree.download(registry, pageSize)
         var index = tree.indexOf(opening.leaf)
         val registration = if (index < 0) witness.registration(chip, opening, trustAnchors()) else emptyList()
-        onEvent(FlowEvent.Plan(registration.map { it.circuitId }, witness.requestCircuit(chip, request)))
+        val plan = FlowEvent.Plan(registration.map { it.circuitId }, witness.requestCircuit(chip, request))
+        onEvent(plan)
+        circuits.prepare(plan.registration + plan.request) { done, total -> onEvent(FlowEvent.Downloading(done, total)) }
         if (registration.isNotEmpty()) {
             register(request, registration, opening, onEvent)
             // Registering takes a while and changes the tree: read it again before proving the request.
@@ -94,13 +103,39 @@ class ProofFlow(
             if (index < 0) throw FlowException(FlowFailure.NOT_REGISTERED)
         }
 
+        return answer(request, opening, tree, index, onEvent) { material -> witness.request(chip, opening, material) }
+    }
+
+    /**
+     * Answers [request] from what a remembered document keeps of itself ([opening], `RememberedDocument.keptOpening`),
+     * without its chip. Only a request that does not need the chip's own proof can be answered so, and only while the
+     * document is in the registry's tree: a registration is made from the chip's security file, which is never kept.
+     * The proof is the one of a chip that was read but not asked to sign: the registry records `aa_skipped` for a
+     * document with a chip key and `none_unsupported` for one without (protocol section 4).
+     */
+    fun runWithoutChip(request: RequestInfo, opening: DocumentOpening, onEvent: (FlowEvent) -> Unit): Verified {
+        if (request.query.requiresChipAuth) throw FlowException(FlowFailure.CHIP_NEEDED)
+        onEvent(FlowEvent.CheckingProver)
+        Prover.requireExpectedVersion(prover)
+        onEvent(FlowEvent.ReadingTree)
+        val tree = Tree.download(registry, pageSize)
+        val index = tree.indexOf(opening.leaf)
+        if (index < 0) throw FlowException(FlowFailure.REGISTERING_NEEDS_CHIP)
+        val plan = FlowEvent.Plan(emptyList(), CircuitSelection.REQUEST_NOAA)
+        onEvent(plan)
+        circuits.prepare(listOf(plan.request)) { done, total -> onEvent(FlowEvent.Downloading(done, total)) }
+        return answer(request, opening, tree, index, onEvent) { material -> witness.requestWithoutChip(opening, material) }
+    }
+
+    /** Proves the request for the leaf at [index] of [tree] and submits the proof, after checking it against the request. */
+    private fun answer(request: RequestInfo, opening: DocumentOpening, tree: Tree, index: Int, onEvent: (FlowEvent) -> Unit, inputs: (RequestMaterial) -> CircuitCall): Verified {
         val path = merklePath(tree.leaves, index)
         val root = MerkleTree.rootFromPath(opening.leaf, index.toLong(), path)
         if (!tree.recentRoots.contains(root)) throw FlowException(FlowFailure.TREE_CHANGED)
 
         onEvent(FlowEvent.Proving)
         val material = RequestMaterial(request, root, index.toLong(), path, today())
-        val call = witness.request(chip, opening, material)
+        val call = inputs(material)
         val proof = prove(call)
         checkRequestProof(call.circuitId, request, material, proof)
 

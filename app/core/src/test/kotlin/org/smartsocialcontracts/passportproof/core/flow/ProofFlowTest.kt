@@ -9,8 +9,11 @@ import org.smartsocialcontracts.passportproof.core.chip.ChipData
 import org.smartsocialcontracts.passportproof.core.chip.ReplayChipReader
 import org.smartsocialcontracts.passportproof.core.chip.ToolPassport
 import org.smartsocialcontracts.passportproof.core.documents.Documents
+import org.smartsocialcontracts.passportproof.core.files.FileException
+import org.smartsocialcontracts.passportproof.core.files.FileFailure
 import org.smartsocialcontracts.passportproof.core.protocol.Protocol
 import org.smartsocialcontracts.passportproof.core.protocol.RequestInfo
+import org.smartsocialcontracts.passportproof.core.prover.CircuitSource
 import org.smartsocialcontracts.passportproof.core.prover.ProverException
 import java.math.BigInteger
 
@@ -27,7 +30,8 @@ class ProofFlowTest {
         registry: FakeRegistry = FakeRegistry(),
         prover: FakeProver = FakeProver(),
         witness: WitnessBuilder = FakeWitnessBuilder(),
-    ) = ProofFlow(registry, prover, fakeCircuits, witness, clock)
+        circuits: CircuitSource = fakeCircuits,
+    ) = ProofFlow(registry, prover, circuits, witness, clock)
 
     /** Answers with a document that is not remembered: a fresh opening. */
     private fun ProofFlow.answer(request: RequestInfo, chip: ChipData, onEvent: (FlowEvent) -> Unit = noEvents) =
@@ -56,6 +60,46 @@ class ProofFlowTest {
             ),
             events,
         )
+    }
+
+    @Test
+    fun theCircuitsOfThePlanAreFetchedBeforeTheFirstProofAndTheDownloadIsReported() {
+        val prover = FakeProver()
+        val prepared = mutableListOf<List<String>>()
+        val circuits = object : CircuitSource {
+            override fun circuit(circuitId: String) = circuitId.toByteArray()
+
+            override fun prepare(circuitIds: List<String>, onProgress: (doneBytes: Long, totalBytes: Long) -> Unit) {
+                assertTrue("nothing is proved before the circuits are there", prover.proved.isEmpty())
+                prepared.add(circuitIds)
+                onProgress(10, 40)
+                onProgress(40, 40)
+            }
+        }
+        val events = mutableListOf<FlowEvent>()
+        flow(prover = prover, circuits = circuits).answer(request, chip()) { events.add(it) }
+
+        val plan = listOf("reg_dsc_rsa2048_sha256", "reg_sod_rsa2048_sha256", "reg_dg_sha256", "request_aa_rsa")
+        assertEquals("asked once, for every circuit of the run", listOf(plan), prepared)
+        val planned = events.indexOfFirst { it is FlowEvent.Plan }
+        assertEquals(listOf(FlowEvent.Downloading(10, 40), FlowEvent.Downloading(40, 40), FlowEvent.Registering(1, 3)), events.subList(planned + 1, planned + 4))
+        assertEquals(plan, prover.proved)
+    }
+
+    @Test
+    fun withoutTheCircuitFilesNothingIsProvedRegisteredOrSent() {
+        val registry = FakeRegistry()
+        val prover = FakeProver()
+        val circuits = object : CircuitSource {
+            override fun circuit(circuitId: String) = error("no circuit was fetched")
+
+            override fun prepare(circuitIds: List<String>, onProgress: (doneBytes: Long, totalBytes: Long) -> Unit) =
+                throw FileException(FileFailure.NOT_SERVED, "The registry answered 404")
+        }
+        val e = assertThrows(FileException::class.java) { flow(registry, prover, circuits = circuits).answer(request, chip()) }
+        assertEquals(FileFailure.NOT_SERVED, e.failure)
+        assertTrue(prover.proved.isEmpty())
+        assertTrue(registry.registered.isEmpty() && registry.submitted.isEmpty())
     }
 
     @Test
@@ -109,6 +153,72 @@ class ProofFlowTest {
         assertEquals("only the request proof", listOf("request_aa_rsa"), again.proved)
         assertEquals("still registered once", 1, registry.registered.size)
         assertEquals(2, registry.submitted.size)
+    }
+
+    // Answering without the chip: a remembered document that keeps its DG1 and DG15, for a request that does not need the chip's own proof.
+
+    /** A registry in which the document behind [opening] is registered, as after a first request answered with its chip. */
+    private fun registryWith(opening: DocumentOpening) = FakeRegistry().also { flow(it).run(request, chip(), opening, noEvents) }
+
+    /** What a remembered document that answers without its chip gives back from its record, with no chip at hand. */
+    private fun keptOpening(opening: DocumentOpening): DocumentOpening {
+        val storage = MemoryDocumentStorage()
+        Documents(storage, MemoryFirstVersion()).remember(opening, "Mine", showName = false, answerWithoutChip = true)
+        return Documents(storage, MemoryFirstVersion()).all().single().keptOpening()!!
+    }
+
+    @Test
+    fun aRegisteredDocumentAnswersFromWhatIsKeptWithoutItsChip() {
+        val opening = DocumentOpening.from(chip())
+        val registry = registryWith(opening)
+        val prover = FakeProver()
+        val events = mutableListOf<FlowEvent>()
+        val next = TestRequests.build(mask = 3, requestId = 8)
+
+        val verified = flow(registry, prover).runWithoutChip(next, keptOpening(opening)) { events.add(it) }
+
+        assertEquals(8L, verified.requestId)
+        assertEquals("only the request proof, and the one that uses no answer of the chip", listOf("request_noaa"), prover.proved)
+        assertEquals("nothing is registered again", 1, registry.registered.size)
+        val (id, proof) = registry.submitted.last()
+        assertEquals(8L, id)
+        assertEquals("request_noaa", proof.circuitId)
+        assertEquals(
+            listOf(FlowEvent.CheckingProver, FlowEvent.ReadingTree, FlowEvent.Plan(emptyList(), "request_noaa"), FlowEvent.Proving, FlowEvent.Submitting),
+            events,
+        )
+        // The proof is for this request and for the leaf the chip's own read registered.
+        val shown = org.smartsocialcontracts.passportproof.core.crypto.PublicInputs.parse("request_noaa", proof.publicInputs)
+        assertEquals(BigInteger(1, registry.documentTree().root), shown["tree_root"])
+        assertEquals(next.scopeId, shown["scope_id"])
+    }
+
+    @Test
+    fun aRequestThatNeedsTheChipsOwnProofIsNeverAnsweredWithoutTheChip() {
+        val opening = DocumentOpening.from(chip())
+        val registry = registryWith(opening)
+        val asked = registry.calls
+        val prover = FakeProver()
+        // Mask bit 8: the requester wants `aa_fresh`. What the phone keeps cannot give that, whatever else the request asks.
+        for (mask in listOf(8, 8 or 1, 8 or 2 or 4)) {
+            val needsChip = TestRequests.build(mask = mask, requestId = 9)
+            val e = assertThrows(FlowException::class.java) { flow(registry, prover).runWithoutChip(needsChip, keptOpening(opening), noEvents) }
+            assertEquals(FlowFailure.CHIP_NEEDED, e.failure)
+        }
+        assertTrue("nothing is proved", prover.proved.isEmpty())
+        assertEquals("and the registry is neither asked nor told anything", asked, registry.calls)
+    }
+
+    @Test
+    fun aDocumentThatIsNotRegisteredCannotAnswerWithoutItsChip() {
+        // Added to My documents without a request, or the registry is another one: its leaf is not in the tree, and a
+        // registration is made from the chip's security file, which the phone does not keep.
+        val registry = FakeRegistry()
+        val prover = FakeProver()
+        val e = assertThrows(FlowException::class.java) { flow(registry, prover).runWithoutChip(TestRequests.build(mask = 3), keptOpening(DocumentOpening.from(chip())), noEvents) }
+        assertEquals(FlowFailure.REGISTERING_NEEDS_CHIP, e.failure)
+        assertTrue(prover.proved.isEmpty())
+        assertTrue(registry.registered.isEmpty() && registry.submitted.isEmpty())
     }
 
     @Test

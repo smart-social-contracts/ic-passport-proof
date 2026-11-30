@@ -34,6 +34,31 @@ class CandidTest {
     }
 
     @Test
+    fun encodesATupleAsARecordOfNumberedFields() {
+        // record { text; text }: two fields, 0 and 1, both text (0x71); then "ab" and "c".
+        val pair = CandidType.Tuple(listOf(CandidType.Text, CandidType.Text))
+        val value = CandidValue.Record(mapOf(0L to CandidValue.Text("ab"), 1L to CandidValue.Text("c")))
+        assertEquals("4449444c016c020071017101000261620163", encode(pair, value))
+        // vec record { text; text }, empty: the list of headers the app sends with a request for a file.
+        assertEquals("4449444c026c02007101716d00010100", encode(CandidType.Vec(pair), CandidValue.Vec(emptyList())))
+        assertThrows(CandidException::class.java) { encode(pair, CandidValue.Record(mapOf(0L to CandidValue.Text("ab")))) }
+    }
+
+    @Test
+    fun readsPastAFunctionTypeButTakesNoFunctionValue() {
+        // Types: 0 = func (text) -> (nat8) query, 1 = opt 0, 2 = record { 1 : nat8; 2 : opt func }. As in the registry's
+        // HttpResponse, whose streaming strategy names a callback: the table has the type, the value is null.
+        val table = "4449444c" + "03" + "6a0171017b0101" + "6e00" + "6c02017b0201"
+        val decoded = CandidDecoder.decode((table + "0102" + "2a" + "00").hexToBytes()).single() as CandidValue.Record
+        assertEquals(CandidValue.nat(42), decoded.fields[1L])
+        assertEquals(CandidValue.Opt(null), decoded.fields[2L])
+        // The same record with a function in it: a value the app has no use for.
+        assertThrows(CandidException::class.java) { CandidDecoder.decode((table + "0102" + "2a" + "01" + "01" + "00" + "0161").hexToBytes()) }
+        // A function type that says it has more arguments than the message has bytes.
+        assertThrows(CandidException::class.java) { CandidDecoder.decode("4449444c016a7f".hexToBytes()) }
+    }
+
+    @Test
     fun rejectsValuesThatDoNotFit() {
         assertThrows(CandidException::class.java) { encode(CandidType.Nat8, CandidValue.nat(256)) }
         assertThrows(CandidException::class.java) { encode(CandidType.Nat64, CandidValue.Num(BigInteger.ONE.shiftLeft(64))) }

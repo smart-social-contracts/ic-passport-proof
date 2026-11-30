@@ -93,6 +93,21 @@ class RequestInfoTest {
     }
 
     @Test
+    fun theReturnLinkIsTakenOnlyIfItPassesTheAppsOwnCheck() {
+        fun link(value: CandidValue?) = parse(reply { fields -> value?.let { fields["return_url"] = it } })!!.returnLink
+        val given = link(CandidValue.Opt(CandidValue.Text("https://service.example/done?r=7")))
+        assertEquals("service.example", given?.host)
+        assertEquals("https://service.example/done?r=7", given?.url)
+        // A request without one, a registry from before the field, and a link the registry should never have stored.
+        assertNull(link(CandidValue.Opt(null)))
+        assertNull(link(null))
+        for (bad in listOf("http://service.example/", "https://service.example@evil.example/", "https://127.0.0.1/", "https://service.example/#x")) {
+            assertNull(bad, link(CandidValue.Opt(CandidValue.Text(bad))))
+        }
+        assertNull("not text", link(CandidValue.Opt(CandidValue.nat(1))))
+    }
+
+    @Test
     fun consentCarriesWhatIsAskedAndNothingElse() {
         val consent = Consent.of(parse(reply(mask = 1 or 2 or 4 or 8, minAge = 21))!!, nowMs = 0)
         assertTrue(consent.query.nationality && consent.query.ageAtLeast && consent.query.notExpired && consent.query.requiresChipAuth)

@@ -63,7 +63,7 @@
 
     <!-- The details that open the chip -->
     <string name="mrz_title">Votre passeport</string>
-    <string name="mrz_lead">Ces informations ouvrent la puce. Elles restent sur ce téléphone et ne sont pas conservées. Si vous mémorisez le document, un code formé à partir d\'elles est conservé.</string>
+    <string name="mrz_lead">Ces informations ouvrent la puce. Elles restent sur ce téléphone et ne sont pas conservées. Si vous mémorisez le document, un code formé à partir d\'elles est conservé ; les informations elles-mêmes seulement si vous le laissez répondre sans la puce.</string>
     <string name="mrz_camera">Les lire avec l\'appareil photo</string>
     <string name="mrz_number">Numéro de document</string>
     <string name="mrz_birth">Date de naissance</string>
@@ -160,9 +160,9 @@
     <string name="prove_chip_no_key">Ce passeport n\'a pas de clé de puce, donc sa puce ne peut pas montrer qu\'elle est bien présente.</string>
     <string name="prove_chip_not_asked">On n\'a pas demandé à la puce de montrer qu\'elle est bien présente.</string>
     <string name="prove_chip_no_answer">La puce a une clé, mais elle n\'a pas répondu au contrôle.</string>
-    <string name="prove_local">La preuve est créée sur ce téléphone. La première fois, le passeport est aussi inscrit au registre, ce qui prend plus de temps.</string>
+    <string name="prove_local">La preuve est créée sur ce téléphone. La première fois, les fichiers nécessaires sont téléchargés et le passeport est inscrit au registre, ce qui prend plus de temps.</string>
     <string name="prove_remember">Mémoriser ce document</string>
-    <string name="prove_remember_note">L\'inscription est sautée la prochaine fois, et le document apparaît dans Mes documents. Conservés seulement sur ce téléphone, chiffrés derrière votre verrouillage d\'écran : un surnom, le pays, la date d\'expiration et les trois derniers caractères du numéro, et un code qui ouvre la puce, sauf si vous le désactivez. Pas votre nom, sauf si vous l\'activez.</string>
+    <string name="prove_remember_note">L\'inscription est sautée la prochaine fois, et le document apparaît dans Mes documents. Conservés seulement sur ce téléphone, chiffrés derrière votre verrouillage d\'écran : un surnom, le pays, la date d\'expiration et les trois derniers caractères du numéro, et un code qui ouvre la puce, sauf si vous le désactivez. Pas votre nom, votre numéro complet ni votre date de naissance, sauf si vous activez « Afficher le nom » (le nom) ou « Répondre sans la puce » (les trois).</string>
     <string name="prove_no_lock">Définissez un verrouillage d\'écran sur ce téléphone pour mémoriser des documents.</string>
     <string name="prove_known">Voici « %s » de Mes documents. L\'inscription est sautée s\'il est toujours inscrit.</string>
     <string name="prove_not_chosen">Ce n\'est pas « %s », le document que vous avez choisi. C\'est le document lu qui est utilisé.</string>
@@ -180,6 +180,8 @@
     <string name="step_register">Inscrire le passeport</string>
     <string name="step_request">Prouver ce qui a été demandé</string>
     <string name="step_send">Envoyer la preuve</string>
+    <string name="step_download">Télécharger les fichiers de preuve</string>
+    <string name="step_bytes">%1$s sur %2$s Mo</string>
     <string name="step_now">Étape %1$d sur %2$d : %3$s.</string>
     <string name="step_now_about">Étape %1$d sur %2$d : %3$s. Environ %4$s.</string>
     <string name="step_about">environ %s</string>
@@ -213,9 +215,12 @@
     <string name="flow_no_chip_key">Le demandeur a besoin que la puce montre qu\'elle est bien présente, et ce passeport ne peut pas le faire : il n\'a pas de clé de puce.</string>
     <string name="flow_chip_not_asked">On n\'a pas demandé à la puce de montrer qu\'elle est bien présente. Lisez de nouveau le passeport.</string>
     <string name="flow_chip_no_answer">Le demandeur a besoin que la puce montre qu\'elle est bien présente, mais la puce n\'a pas répondu au contrôle. Lisez de nouveau le passeport.</string>
+    <string name="flow_chip_needed">Cette demande a besoin de la puce pour montrer qu\'elle est bien présente : on ne peut donc pas y répondre sans lire le passeport.</string>
+    <string name="flow_registering_needs_chip">Ce passeport n\'est pas encore inscrit auprès de ce registre, et l\'inscription a besoin de la puce. Tenez le passeport contre le téléphone cette fois-ci.</string>
     <string name="prover_missing">La bibliothèque de preuve ne fait pas partie de cette version de l\'application, donc aucune preuve ne peut être créée.</string>
     <string name="prover_refused">Le module de preuve a refusé les entrées de ce circuit, ou n\'a pas pu lire ses fichiers.</string>
-    <string name="circuit_missing">Le circuit « %s » ne fait pas partie de cette version de l\'application.</string>
+    <string name="error_files_not_served">Le registre ne propose pas les fichiers de preuve pour le moment : ils n\'ont pas pu être téléchargés. Réessayez plus tard.</string>
+    <string name="error_files_wrong">Un fichier de preuve téléchargé n\'était pas celui que cette application attend : il n\'a pas été utilisé. Réessayez.</string>
 
     <!-- A document the app cannot prove yet -->
     <string name="unsupported_title">Ce document n\'est pas encore pris en charge</string>
@@ -234,6 +239,8 @@
     <string name="done_title">Terminé</string>
     <string name="done_back_to">Vous pouvez maintenant retourner à « %s ».</string>
     <string name="done_return">Retourner à « %s »</string>
+    <string name="done_return_note">Le demandeur a choisi l\'adresse indiquée sur le bouton. L\'application ne peut pas vérifier qui se trouve derrière.</string>
+    <string name="done_return_no_app">Aucune application de ce téléphone ne peut ouvrir ce lien. Votre réponse a tout de même été reçue.</string>
     <string name="done_test_title">Accepté par un registre de test</string>
     <string name="result_sees">Le demandeur peut maintenant voir</string>
     <string name="result_once">Que ce passeport compte une seule fois pour lui</string>
@@ -277,7 +284,7 @@
     <string name="documents_add">Ajouter un passeport</string>
     <string name="add_save">Ajouter à Mes documents</string>
     <string name="add_later">Il sera inscrit la première fois que vous répondrez à une demande avec lui. Rien n\'est envoyé maintenant.</string>
-    <string name="add_kept">Conservés seulement sur ce téléphone, chiffrés derrière votre verrouillage d\'écran : un surnom, le pays, la date d\'expiration et les trois derniers caractères du numéro, et un code qui ouvre la puce, sauf si vous le désactivez. Pas votre nom, sauf si vous l\'activez.</string>
+    <string name="add_kept">Conservés seulement sur ce téléphone, chiffrés derrière votre verrouillage d\'écran : un surnom, le pays, la date d\'expiration et les trois derniers caractères du numéro, et un code qui ouvre la puce, sauf si vous le désactivez. Pas votre nom, votre numéro complet ni votre date de naissance, sauf si vous activez « Afficher le nom » (le nom) ou « Répondre sans la puce » (les trois).</string>
     <string name="add_already">Ce passeport est déjà dans Mes documents : « %s ».</string>
     <string name="documents_which">Quel document ?</string>
     <string name="document_unnamed">Document</string>
@@ -293,12 +300,33 @@
     <string name="document_key_on">Conserve un code formé du numéro et des dates, chiffré derrière le verrouillage de l\'écran, pour que vous n\'ayez plus à les scanner ni à les saisir. Le désactiver le supprime.</string>
     <string name="document_key_later">Rien n\'est encore conservé. Le code est enregistré à la prochaine lecture de ce passeport avec des informations saisies.</string>
     <string name="document_key_off">Aucun code n\'est conservé. Vous scannez ou saisissez les informations à chaque fois.</string>
+    <string name="document_without_chip">Répondre sans la puce</string>
+    <string name="document_without_chip_note">Répondre aux demandes qui n\'ont pas besoin de la puce sans tenir le passeport contre le téléphone. Pour cela, ce téléphone conserve la page de données du passeport (nom, numéro, date de naissance), chiffrée derrière votre verrouillage d\'écran, et toute personne capable de déverrouiller le téléphone peut répondre à ces demandes avec elle. Le désactiver la supprime.</string>
+    <string name="document_without_chip_later">Rien n\'est encore conservé. Les données du passeport seront enregistrées à la prochaine lecture de ce passeport.</string>
+    <string name="without_chip_title">La puce ne sera pas lue</string>
+    <string name="without_chip_lead">« %1$s » peut répondre à « %2$s » à partir de ce que ce téléphone en conserve. Vous n\'avez pas besoin de tenir le passeport contre le téléphone.</string>
+    <string name="without_chip_key">Votre passeport a une clé de puce, mais cette preuve ne l\'utilisera pas, donc elle ne montrera pas que la puce elle-même était présente.</string>
+    <string name="without_chip_start">Répondre sans la puce</string>
+    <string name="without_chip_read">Lire la puce à la place</string>
     <string name="document_rename">Renommer</string>
     <string name="document_save">Enregistrer</string>
     <string name="document_delete">Supprimer %s</string>
 
     <!-- About and licences -->
     <string name="licences_title">À propos et licences</string>
+    <string name="files_title">Fichiers de preuve</string>
+    <string name="files_count">%1$d sur %2$d</string>
+    <string name="files_lead">Pour créer une preuve, l\'application a besoin de fichiers de programme adaptés à la façon dont un passeport protège ses données. Ils sont publics et identiques pour tout le monde. L\'application n\'utilise un fichier que s\'il correspond à l\'empreinte intégrée à l\'application.</string>
+    <string name="files_have">Sur ce téléphone : %1$d fichiers sur %2$d, %3$s Mo.</string>
+    <string name="files_tells_title">Ce qu\'un téléchargement révèle</string>
+    <string name="files_tells">Les fichiers dont un passeport a besoin sont téléchargés à sa première utilisation, avec d\'autres dont il n\'a pas besoin, pour que le téléchargement en dise moins sur lui. Quelqu\'un qui observe le téléchargement pourrait tout de même cerner la façon dont votre passeport protège ses données, et donc les pays qui ont pu le délivrer. Si vous téléchargez tout d\'abord, un téléchargement ne dit rien sur votre passeport.</string>
+    <string name="files_download_all">Tout télécharger maintenant (%s Mo)</string>
+    <string name="files_delete">Supprimer les fichiers téléchargés</string>
+    <string name="files_downloading">Téléchargement : %1$s sur %2$s Mo</string>
+    <string name="files_starting">Démarrage du téléchargement…</string>
+    <string name="files_downloading_note">Gardez l\'application ouverte. L\'écran reste allumé. Si le téléchargement s\'interrompt, il reprendra plus tard là où il s\'est arrêté.</string>
+    <string name="files_stop">Arrêter</string>
+    <string name="files_no_registry">Aucun registre n\'est configuré dans cette version de l\'application : il n\'y a donc encore nulle part d\'où télécharger les fichiers.</string>
     <!-- The photo (R9) -->
     <string name="document_show_photo">Afficher la photo</string>
     <string name="document_photo_later">La photo est lue la prochaine fois que vous choisirez ce document pour une demande, ou maintenant avec le bouton ci-dessous.</string>

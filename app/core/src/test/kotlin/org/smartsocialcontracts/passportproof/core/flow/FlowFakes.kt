@@ -12,6 +12,7 @@ import org.smartsocialcontracts.passportproof.core.ic.hexToBytes
 import org.smartsocialcontracts.passportproof.core.ic.toHex
 import org.smartsocialcontracts.passportproof.core.protocol.ChipAuth
 import org.smartsocialcontracts.passportproof.core.protocol.CscaEntry
+import org.smartsocialcontracts.passportproof.core.protocol.FileChunk
 import org.smartsocialcontracts.passportproof.core.protocol.LeafInfo
 import org.smartsocialcontracts.passportproof.core.protocol.ProofData
 import org.smartsocialcontracts.passportproof.core.protocol.Protocol
@@ -66,6 +67,9 @@ class FakeRegistry(override val canister: Principal = Principal.fromText("ryjl3-
         submitted.add(requestId to proof)
         return Verified(requestId, ByteArray(32), "UTO", 18, true, ChipAuth.AA_FRESH, 1L, "production")
     }
+
+    /** This registry holds no files. */
+    override fun fileChunk(fileId: String, chunk: Int): FileChunk = FileChunk(404, ByteArray(0)).also { calls++ }
 }
 
 /** A prover that echoes: the "inputs" it is given are the public inputs it reports, as hex. */
@@ -98,10 +102,13 @@ class FakeWitnessBuilder(private val wrongBinding: Boolean = false) : WitnessBui
 
     override fun requestCircuit(chip: ChipData, request: RequestInfo) = CircuitSelection.request(chip, request.query.requiresChipAuth)
 
-    override fun request(chip: ChipData, opening: DocumentOpening, material: RequestMaterial): CircuitCall {
+    override fun request(chip: ChipData, opening: DocumentOpening, material: RequestMaterial): CircuitCall = request(requestCircuit(chip, material.request), material)
+
+    override fun requestWithoutChip(opening: DocumentOpening, material: RequestMaterial): CircuitCall = request(CircuitSelection.REQUEST_NOAA, material)
+
+    private fun request(id: String, material: RequestMaterial): CircuitCall {
         val request = material.request
         val (hi, lo) = Protocol.bindingHalves(request.binding)
-        val id = requestCircuit(chip, request)
         val values = mapOf(
             "tree_root" to material.treeRoot,
             "scope_id" to request.scopeId,

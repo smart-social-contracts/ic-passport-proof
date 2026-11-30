@@ -90,7 +90,8 @@ class Documents(
      * Remembers the document behind [opening] under [nickname]. The holder's name is kept only if [showName] is on, and
      * [readWith], the key that just opened the chip, only if [keepChipKey] is. A document remembered without a key to
      * keep gets one from the next read with typed details ([seen]). The photo, the small picture `FacePhotos` made from the
-     * chip's DG2, is kept only if [showPhoto] is on.
+     * chip's DG2, is kept only if [showPhoto] is on. DG1 and DG15, from which the document can answer without its chip, are
+     * kept only if [answerWithoutChip] is on, which it is not unless the user says so.
      */
     fun remember(
         opening: DocumentOpening,
@@ -100,7 +101,8 @@ class Documents(
         keepChipKey: Boolean = true,
         showPhoto: Boolean = false,
         photo: ByteArray? = null,
-    ): RememberedDocument = RememberedDocument.of(newId(), opening, nickname, showName, keepChipKey, readWith, showPhoto, photo).also(::save)
+        answerWithoutChip: Boolean = false,
+    ): RememberedDocument = RememberedDocument.of(newId(), opening, nickname, showName, keepChipKey, readWith, showPhoto, photo, answerWithoutChip).also(::save)
 
     fun rename(document: RememberedDocument, nickname: String): RememberedDocument = document.copy(nickname = nickname).also(::save)
 
@@ -123,17 +125,25 @@ class Documents(
         document.copy(showPhoto = show, photo = document.photo.takeIf { show }).also(::save)
 
     /**
+     * Turning it off deletes the chip's files (DG1, DG15) at once. Turning it on only notes the wish: the files are not on
+     * the phone, so they are kept from the next time the chip is read ([seen]).
+     */
+    fun answerWithoutChip(document: RememberedDocument, answer: Boolean): RememberedDocument =
+        document.copy(answerWithoutChip = answer, chipFiles = document.chipFiles.takeIf { answer }).also(::save)
+
+    /**
      * The document was just read with [readWith]: the moment to fill in a name the user asked to see, the key the user
-     * asked to keep and the photo the user asked to see. Only what changed is written, so a read with the key that is
-     * stored needs no writing. [photo] is the small picture made from the DG2 of this read, if it was asked for; it is
-     * kept only if this is the document, its switch is on and it has none yet.
+     * asked to keep, the photo the user asked to see and the files the user asked to answer from. Only what changed is
+     * written, so a read with the key that is stored needs no writing. [photo] is the small picture made from the DG2 of
+     * this read, if it was asked for; it is kept only if this is the document, its switch is on and it has none yet.
      */
     fun seen(document: RememberedDocument, chip: ChipData, readWith: ChipAccessKey?, photo: ByteArray? = null): RememberedDocument {
         if (!document.isFor(chip)) return document
         val named = if (document.showName && document.name == null) document.copy(name = DocumentFacts.of(chip.dg1).name) else document
         val keyed = if (named.keepChipKey && readWith != null && named.chipKey != readWith) named.copy(chipKey = readWith) else named
         val pictured = if (keyed.photoPending && photo != null) keyed.copy(photo = photo) else keyed
-        return if (pictured === document) document else pictured.also(::save)
+        val filed = if (pictured.answerWithoutChip && pictured.chipFiles == null) pictured.copy(chipFiles = ChipFiles(chip.dg1, chip.dg15)) else pictured
+        return if (filed === document) document else filed.also(::save)
     }
 
     fun delete(document: RememberedDocument) = storage.delete(document.id)

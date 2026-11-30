@@ -3,14 +3,12 @@ package org.smartsocialcontracts.passportproof
 import android.content.Context
 import org.smartsocialcontracts.passportproof.core.crypto.MerkleTree
 import org.smartsocialcontracts.passportproof.core.protocol.Protocol
-import org.smartsocialcontracts.passportproof.core.prover.CircuitSource
 import org.smartsocialcontracts.passportproof.core.prover.ProofBytes
 import org.smartsocialcontracts.passportproof.core.prover.Prover
 import org.smartsocialcontracts.passportproof.core.prover.ProverException
 import org.smartsocialcontracts.passportproof.core.prover.SrsFiles
 import org.smartsocialcontracts.passportproof.prover.NativeProver
 import java.io.File
-import java.io.IOException
 import java.math.BigInteger
 
 /**
@@ -61,14 +59,4 @@ fun nativeMerklePath(leaves: List<BigInteger>, index: Int): List<BigInteger> {
     }
     check(words.size == 32 * depth) { "The native library returned a path of the wrong length" }
     return List(depth) { BigInteger(1, words.copyOfRange(32 * it, 32 * it + 32)) }
-}
-
-/** The compiled circuits shipped as app assets: `assets/circuits/<circuit id>.json`. */
-class AssetCircuitSource(private val context: Context) : CircuitSource {
-    override fun circuit(circuitId: String): ByteArray = try {
-        require(circuitId.matches(Regex("[a-z0-9_]+"))) { "Not a circuit id: $circuitId" }
-        context.assets.open("circuits/$circuitId.json").use { it.readBytes() }
-    } catch (e: IOException) {
-        throw ProverException(context.getString(R.string.circuit_missing, circuitId), e)
-    }
 }

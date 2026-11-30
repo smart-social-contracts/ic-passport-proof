@@ -27,7 +27,8 @@ class NetworkPolicyTest {
     fun releaseNetworkConfigAllowsOnlyBoundaryHostsOverHttps() {
         val config = domainConfigs(File(Project.appDir, "android/src/main/res/xml/network_security_config.xml"))
         val domains = config.flatMap { it.domains }
-        assertEquals(HostPolicy.boundaryDomains.sorted(), domains.sorted())
+        assertEquals(HostPolicy.boundaryHosts.sorted(), domains.sorted())
+        assertTrue("A host below an API host in the release config", config.none { it.withSubdomains })
         assertTrue("Cleartext in the release config", config.none { it.cleartext })
         assertTrue("base-config must forbid cleartext", baseCleartext(File(Project.appDir, "android/src/main/res/xml/network_security_config.xml")) == false)
     }
@@ -38,7 +39,8 @@ class NetworkPolicyTest {
         val cleartextDomains = config.filter { it.cleartext }.flatMap { it.domains }
         assertEquals(HostPolicy.localHosts.sorted(), cleartextDomains.sorted())
         val tlsDomains = config.filterNot { it.cleartext }.flatMap { it.domains }
-        assertEquals(HostPolicy.boundaryDomains.sorted(), tlsDomains.sorted())
+        assertEquals(HostPolicy.boundaryHosts.sorted(), tlsDomains.sorted())
+        assertTrue("A host below a listed host in the debug config", config.none { it.withSubdomains })
     }
 
     @Test
@@ -51,7 +53,7 @@ class NetworkPolicyTest {
         assertTrue("Network entry points outside IcHttpTransport: ${offenders.map { it.name }}", offenders.isEmpty())
     }
 
-    private class DomainConfig(val cleartext: Boolean, val domains: List<String>)
+    private class DomainConfig(val cleartext: Boolean, val domains: List<String>, val withSubdomains: Boolean)
 
     private fun parse(file: File) = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file).documentElement
 
@@ -64,6 +66,7 @@ class NetworkPolicyTest {
             DomainConfig(
                 cleartext = node.getAttribute("cleartextTrafficPermitted") == "true",
                 domains = (0 until domains.length).map { domains.item(it).textContent.trim() },
+                withSubdomains = (0 until domains.length).any { (domains.item(it) as org.w3c.dom.Element).getAttribute("includeSubdomains") != "false" },
             )
         }
     }

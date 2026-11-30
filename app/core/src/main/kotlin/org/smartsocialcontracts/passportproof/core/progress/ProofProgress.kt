@@ -2,13 +2,22 @@ package org.smartsocialcontracts.passportproof.core.progress
 
 import org.smartsocialcontracts.passportproof.core.flow.FlowEvent
 
-/** The steps the progress screen names, in the order they happen. The three registration proofs and REGISTER only when the document is new to the registry. */
-enum class ProofStep { PREPARE, PROVE_CERTIFICATE, PROVE_SIGNATURE, PROVE_DATA, REGISTER, PROVE_REQUEST, SEND }
+/**
+ * The steps the progress screen names, in the order they happen. DOWNLOAD only when circuit files have to be fetched; the
+ * three registration proofs and REGISTER only when the document is new to the registry.
+ */
+enum class ProofStep { PREPARE, DOWNLOAD, PROVE_CERTIFICATE, PROVE_SIGNATURE, PROVE_DATA, REGISTER, PROVE_REQUEST, SEND }
 
 enum class StepStatus { WAITING, RUNNING, DONE }
 
-/** One line of the progress screen. [estimateMillis] is null for a step whose length the phone cannot guess (the network's). */
-data class StepState(val step: ProofStep, val status: StepStatus, val elapsedMillis: Long, val estimateMillis: Long?)
+/** How far a download is. */
+data class Download(val doneBytes: Long, val totalBytes: Long)
+
+/**
+ * One line of the progress screen. [estimateMillis] is null for a step whose length the phone cannot guess (the
+ * network's); [download] is set for the step that fetches files.
+ */
+data class StepState(val step: ProofStep, val status: StepStatus, val elapsedMillis: Long, val estimateMillis: Long?, val download: Download? = null)
 
 /**
  * Follows a run of the proof flow by its events: which step is running, how long each took, and how long the proofs
@@ -23,7 +32,8 @@ class ProofProgress(speed: ProvingSpeed, private val clock: () -> Long = System:
     var current = ProofStep.PREPARE
         private set
 
-    private var steps = listOf(ProofStep.PREPARE, ProofStep.PROVE_REQUEST, ProofStep.SEND)
+    private var registers = false
+    private var download: Download? = null
     private val circuits = mutableMapOf<ProofStep, String>()
     private val took = mutableMapOf<ProofStep, Long>()
     private var currentSince = clock()
@@ -33,6 +43,7 @@ class ProofProgress(speed: ProvingSpeed, private val clock: () -> Long = System:
         when (event) {
             FlowEvent.CheckingProver, FlowEvent.ReadingTree -> Unit
             is FlowEvent.Plan -> plan(event)
+            is FlowEvent.Downloading -> downloading(event)
             is FlowEvent.Registering -> enter(REGISTRATION_PROOFS[event.step - 1])
             FlowEvent.SendingRegistration -> enter(ProofStep.REGISTER)
             FlowEvent.Proving -> enter(ProofStep.PROVE_REQUEST)
@@ -46,20 +57,32 @@ class ProofProgress(speed: ProvingSpeed, private val clock: () -> Long = System:
         finished = true
     }
 
-    fun steps(): List<StepState> = steps.map { step ->
+    fun steps(): List<StepState> = ProofStep.entries.filter(::happens).map { step ->
         val estimate = circuits[step]?.let(speed::estimateMillis)
+        val fetched = download.takeIf { step == ProofStep.DOWNLOAD }
         when {
-            step in took -> StepState(step, StepStatus.DONE, took.getValue(step), estimate)
-            step == current && !finished -> StepState(step, StepStatus.RUNNING, clock() - currentSince, estimate)
-            else -> StepState(step, StepStatus.WAITING, 0, estimate)
+            step in took -> StepState(step, StepStatus.DONE, took.getValue(step), estimate, fetched)
+            step == current && !finished -> StepState(step, StepStatus.RUNNING, clock() - currentSince, estimate, fetched)
+            else -> StepState(step, StepStatus.WAITING, 0, estimate, fetched)
         }
+    }
+
+    /** Whether this run has the step at all. */
+    private fun happens(step: ProofStep) = when (step) {
+        ProofStep.DOWNLOAD -> download != null
+        ProofStep.REGISTER, in REGISTRATION_PROOFS -> registers
+        else -> true
     }
 
     private fun plan(plan: FlowEvent.Plan) {
         circuits[ProofStep.PROVE_REQUEST] = plan.request
-        if (plan.registration.isEmpty()) return
         REGISTRATION_PROOFS.zip(plan.registration).forEach { (step, circuit) -> circuits[step] = circuit }
-        steps = ProofStep.entries
+        registers = plan.registration.isNotEmpty()
+    }
+
+    private fun downloading(event: FlowEvent.Downloading) {
+        if (download == null) enter(ProofStep.DOWNLOAD)
+        download = Download(event.doneBytes, event.totalBytes)
     }
 
     private fun enter(step: ProofStep) {

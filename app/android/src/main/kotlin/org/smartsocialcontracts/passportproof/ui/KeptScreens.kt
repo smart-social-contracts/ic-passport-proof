@@ -54,6 +54,8 @@ class DocumentActions(
     val add: (() -> Unit)?,
     val showName: (RememberedDocument, Boolean) -> Unit,
     val keepChipKey: (RememberedDocument, Boolean) -> Unit,
+    /** Turning it off deletes the chip's files the document keeps at once. */
+    val answerWithoutChip: (RememberedDocument, Boolean) -> Unit,
     /** Turning it off deletes the stored photo at once. */
     val showPhoto: (RememberedDocument, Boolean) -> Unit,
     /** Read the chip now for the photo the user asked to see. */
@@ -86,6 +88,9 @@ fun documentsScreen(ui: Ui, words: Words, documents: List<RememberedDocument>, u
             if (document.showName && document.name == null) ui.note(ui.text(R.string.document_name_later)) else null,
             ui.switch(ui.text(R.string.document_keep_key), document.keepChipKey) { on -> actions.keepChipKey(document, on) },
             ui.note(ui.text(keyNote(document))),
+            ui.switch(ui.text(R.string.document_without_chip), document.answerWithoutChip) { on -> actions.answerWithoutChip(document, on) },
+            // Turned on after the document was remembered, there is nothing to answer from yet: DG1 is not on the phone.
+            ui.note(ui.text(if (document.answerWithoutChip && document.chipFiles == null) R.string.document_without_chip_later else R.string.document_without_chip_note)),
             ui.switch(ui.text(R.string.document_show_photo), document.showPhoto) { on -> actions.showPhoto(document, on) },
             if (document.photoPending) ui.note(ui.text(R.string.document_photo_later)) else null,
             if (document.photoPending) ui.secondaryButton(ui.text(R.string.document_read_photo)) { actions.readPhoto(document) } else null,
@@ -120,7 +125,13 @@ fun addDocumentScreen(ui: Ui, known: String?, photo: PhotoRead, problem: String?
     val nickname = ui.field(ui.text(R.string.document_nickname), ui.text(R.string.document_nickname_hint))
     val showName = ui.switch(ui.text(R.string.document_show_name), checked = false) {}
     val keepKey = ui.switch(ui.text(R.string.document_keep_key), checked = true) {}
-    content.add(ui.card(nickname.view, showName, keepKey, ui.note(ui.text(R.string.document_key_on)), ui.note(ui.text(R.string.add_kept))))
+    val withoutChip = ui.switch(ui.text(R.string.document_without_chip), checked = false) {}
+    content.add(
+        ui.card(
+            nickname.view, showName, keepKey, ui.note(ui.text(R.string.document_key_on)), withoutChip, ui.note(ui.text(R.string.document_without_chip_note)),
+            ui.note(ui.text(R.string.add_kept)),
+        ),
+    )
     when (photo) {
         PhotoRead.NOT_ASKED -> {}
         PhotoRead.READ -> content.add(ui.remark(ui.text(R.string.add_photo_read)))
@@ -128,7 +139,9 @@ fun addDocumentScreen(ui: Ui, known: String?, photo: PhotoRead, problem: String?
     }
     content.add(ui.body(ui.text(R.string.add_later)))
     val buttons = listOf(
-        ui.primaryButton(ui.text(R.string.add_save)) { onAdd(Remember(nickname.input.text.toString().trim(), showName.isChecked, keepKey.isChecked, showPhoto = photo != PhotoRead.NOT_ASKED)) },
+        ui.primaryButton(ui.text(R.string.add_save)) {
+            onAdd(Remember(nickname.input.text.toString().trim(), showName.isChecked, keepKey.isChecked, withoutChip.isChecked, showPhoto = photo != PhotoRead.NOT_ASKED))
+        },
         ui.textButton(ui.text(R.string.cancel), onCancel),
     )
     return ui.screen(ui.text(R.string.documents_add), onCancel, content, buttons)
