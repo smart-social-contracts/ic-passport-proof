@@ -91,6 +91,7 @@
     <string name="mrz_choose">Choose from My documents</string>
     <string name="mrz_chosen">You chose “%s”. Its expiry date is filled in. Type the rest.</string>
     <string name="mrz_will_save">These details will be saved as a code for this passport, encrypted behind your screen lock, so you will not need to type them again.</string>
+    <string name="mrz_may_save">If this passport is one of your remembered documents, a code made from these details is saved for it, encrypted behind your screen lock, unless you turned that off for it.</string>
     <string name="mrz_saved_refused">The saved details did not open this passport’s chip. Is it the one you chose? Type its details once more.</string>
     <string name="mrz_personal_number">Personal number</string>
     <string name="mrz_whole_zone">The zone as a whole</string>
@@ -169,7 +170,7 @@
     <string name="prove_chip_no_answer">The chip has a key, but it did not answer the check.</string>
     <string name="prove_local">The proof is made on this phone. The first time, the passport is also registered, which takes longer.</string>
     <string name="prove_remember">Remember this document</string>
-    <string name="prove_remember_note">Registering is skipped next time, and the document appears in My documents. Kept only on this phone, encrypted behind your screen lock: a nickname, the country, the expiry date and the last three characters of the number. Not your name, unless you turn it on.</string>
+    <string name="prove_remember_note">Registering is skipped next time, and the document appears in My documents. Kept only on this phone, encrypted behind your screen lock: a nickname, the country, the expiry date and the last three characters of the number, and a code that opens the chip unless you turn that off. Not your name, unless you turn it on.</string>
     <string name="prove_no_lock">Set a screen lock on this phone to remember documents.</string>
     <string name="prove_known">This is “%s” from My documents. Registering is skipped if it is still registered.</string>
     <string name="prove_not_chosen">This is not “%s”, the document you chose. The document that was read is used.</string>
@@ -284,7 +285,7 @@
     <string name="documents_add">Add a passport</string>
     <string name="add_save">Add to My documents</string>
     <string name="add_later">It will be registered the first time you answer a request with it. Nothing is sent now.</string>
-    <string name="add_kept">Kept only on this phone, encrypted behind your screen lock: a nickname, the country, the expiry date and the last three characters of the number. Not your name, unless you turn it on.</string>
+    <string name="add_kept">Kept only on this phone, encrypted behind your screen lock: a nickname, the country, the expiry date and the last three characters of the number, and a code that opens the chip unless you turn that off. Not your name, unless you turn it on.</string>
     <string name="add_already">This passport is already in My documents: “%s”.</string>
     <string name="documents_which">Which document?</string>
     <string name="document_unnamed">Document</string>

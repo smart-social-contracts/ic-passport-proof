@@ -99,11 +99,15 @@ JMRTD 0.8.10, scuba 0.1.0 and BouncyCastle, unmodified, from Maven Central (LGPL
   plus the chip's Active Authentication answer. DG2, the photo, is never read (R9).
 - What opens the chip is a `ChipAccessKey`, not the typed fields (`MrzKey.accessKey()` derives it): the MRZ password K,
   SHA-1 over the document number, the date of birth and the expiry date, each with its check digit (ICAO Doc 9303 part
-  11; 20 bytes), and the CAN if there is one. PACE takes K whole (`PACEKeySpec(K, MRZ_PACE_KEY_REFERENCE)`) or the CAN;
-  BAC takes K's first 16 bytes as its seed: JMRTD 0.8.10's `doBAC(AccessKeySpec)` uses whatever `getKey()` returns as
-  K_seed, so BAC works from the key bytes and the fields are not needed again. `ChipAccessKeyTest` checks that the
-  specs equal the ones JMRTD builds from the fields, and the seed against ICAO's worked example. This is what a
-  remembered document keeps (see "What the phone keeps").
+  11; 20 bytes), and the CAN if there is one. PACE takes K whole (`PACEKeySpec(K, MRZ_PACE_KEY_REFERENCE)`) or the CAN.
+  BAC takes K's first 16 bytes as its seed K_seed and derives K_ENC and K_MAC from it (`ChipAccessKey.bacKeys`, with
+  JMRTD's `Util.deriveKey`, as `BACProtocol.doBAC` does). `PassportService.doBAC(AccessKeySpec)` cannot be used: it
+  accepts only a `BACKeySpec`, which is made of the number and the dates, so the app calls the form that takes the two
+  keys. `ChipAccessKeyTest` checks that the PACE spec equals the one JMRTD builds from the fields, the BAC keys equal
+  the ones it derives from them, and the seed against ICAO's worked example; `NfcChipReaderTest` runs BAC against a
+  scripted chip that checks what the reader sends (GET CHALLENGE, then EXTERNAL AUTHENTICATE with the chip's challenge
+  under K_ENC and the right MAC under K_MAC), from typed details and from a kept key alike. This is what a remembered
+  document keeps (see "What the phone keeps").
 - One attempt (`JmrtdChipReader`): PACE with the CAN or the MRZ if EF.CardAccess offers it, else BAC (also if PACE fails
   for a reason other than a lost link); EF.COM, EF.SOD, EF.DG1; EF.DG15 and `INTERNAL AUTHENTICATE` with the request's
   8-byte challenge if the SOD lists DG15. A chip that has DG15 but does not answer gives `ActiveAuthOutcome.Failed`, so
@@ -364,8 +368,11 @@ up, sealed with AES-256-GCM keys that live in the Android Keystore (`store/Keyst
   chip read with typed details. The record's format is version 2 (`RememberedDocument`); a version 1 record, from
   before the key, reads as "switch on, no key", and the first chip read with typed details fills it in (`Documents.seen`,
   which writes only if something changed: a read with the stored key writes nothing and needs no screen lock). The
-  screen says so once, where the details are asked for a document that was chosen ("These details will be saved as a
-  code for this passport...") and in the list ("Nothing is kept yet...").
+  screen says so where the details are asked for: for a document that was chosen ("These details will be saved as a code
+  for this passport..."), and, when documents are remembered and none was chosen, because the document is known only
+  after the chip is read ("If this passport is one of your remembered documents, a code made from these details is
+  saved for it..."); and in the list ("Nothing is kept yet..."). The forms' notes on what is kept ("Remember this
+  document", "Add a passport") name the code too.
 - **Add a passport** (the maintainer's decision of 29 Nov 2026) puts a passport in the list without a request: from My
   documents, and from the home screen while the list is empty. It is the same path as in a request (the details typed
   or read by the camera, the chip read with the same guidance, the same checks of what was read), then a nickname and
@@ -407,8 +414,8 @@ up, sealed with AES-256-GCM keys that live in the Android Keystore (`store/Keyst
   Turning it off stops the noting and leaves what is there until the user deletes it.
 - The phone's proving speed: one number in the app's preferences (see "Proving").
 
-**Not run on a phone**: BAC and PACE from stored key bytes (the specs equal JMRTD's own, tested; no real chip or card
-simulator was used), the Keystore keys (the 30 seconds, StrongBox, the locked phone), the confirm screen and the
+**Not run on a phone**: BAC and PACE on a real chip (BAC is run against a scripted chip that checks the keys and the MAC;
+PACE from kept bytes is tested only by the spec being equal to the one JMRTD builds from the fields), the Keystore keys (the 30 seconds, StrongBox, the locked phone), the confirm screen and the
 two sealed files of `FirstVersionOpening` are as the platform documents them and are untested. Unit tested with the
 storage replaced (`DocumentsTest`, `HistoryTest`): the records, the list's rules, and what happens to the first
 version's document (moved when the list is unlocked, kept if the list cannot be written, deleted when it cannot be

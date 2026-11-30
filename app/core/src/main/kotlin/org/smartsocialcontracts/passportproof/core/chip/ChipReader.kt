@@ -33,5 +33,5 @@ interface ChipReader {
      * [aaChallenge] (8 bytes) if the document supports Active Authentication. A null challenge skips AA.
      */
     @Throws(ChipException::class)
-    fun read(key: ChipAccessKey,aaChallenge: ByteArray?, onEvent: (ChipEvent) -> Unit): ChipData
+    fun read(key: ChipAccessKey, aaChallenge: ByteArray?, onEvent: (ChipEvent) -> Unit): ChipData
 }

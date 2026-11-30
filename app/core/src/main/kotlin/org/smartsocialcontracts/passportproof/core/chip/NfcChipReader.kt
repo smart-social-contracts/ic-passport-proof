@@ -36,7 +36,7 @@ class NfcChipReader(
     private val sleep: (Long) -> Unit = { Thread.sleep(it) },
     private val attempt: ReadAttempt = JmrtdChipReader::readOnce,
 ) : ChipReader {
-    override fun read(key: ChipAccessKey,aaChallenge: ByteArray?, onEvent: (ChipEvent) -> Unit): ChipData {
+    override fun read(key: ChipAccessKey, aaChallenge: ByteArray?, onEvent: (ChipEvent) -> Unit): ChipData {
         var number = 1
         while (true) {
             try {

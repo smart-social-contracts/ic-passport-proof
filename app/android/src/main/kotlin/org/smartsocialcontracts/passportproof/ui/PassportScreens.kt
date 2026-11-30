@@ -40,14 +40,16 @@ class MrzScreen(val view: View, private val ui: Ui, private val problems: Linear
 
 /**
  * The details that open the chip, typed as three fields or as the zone's lines. [fromCamera] is what the camera read,
- * for the user to compare; [chosen] the remembered document the user picked, whose expiry date is filled in. [title]
- * says what the passport is read for.
+ * for the user to compare; [chosen] the remembered document the user picked, whose expiry date is filled in. [mayFillKey]
+ * is set when nothing was picked but there are remembered documents: the one that is read may get its key from these
+ * details, and the screen says so. [title] says what the passport is read for.
  */
-fun mrzScreen(ui: Ui, title: String, zoneMode: Boolean, problem: String?, fromCamera: MrzKey?, chosen: RememberedDocument?, actions: MrzActions): MrzScreen {
+fun mrzScreen(ui: Ui, title: String, zoneMode: Boolean, problem: String?, fromCamera: MrzKey?, chosen: RememberedDocument?, mayFillKey: Boolean, actions: MrzActions): MrzScreen {
     val content = mutableListOf<View>(ui.title(title), ui.lead(ui.text(R.string.mrz_lead)))
     chosen?.let { content.add(ui.remark(ui.text(R.string.mrz_chosen, it.nickname.ifEmpty { ui.text(R.string.document_unnamed) }))) }
-    // The one time a remembered document asks for its details, with a key to be kept, the screen says they will be kept.
+    // Where the details may become a document's key (see Documents.seen), the screen says so before they are typed.
     if (chosen != null && chosen.keepChipKey && chosen.chipKey == null) content.add(ui.note(ui.text(R.string.mrz_will_save)))
+    if (chosen == null && mayFillKey) content.add(ui.note(ui.text(R.string.mrz_may_save)))
     if (fromCamera != null) content.add(ui.remark(ui.text(R.string.mrz_from_camera)))
     val problems = ui.column()
     problem?.let { problems.addView(ui.alert(it)) }

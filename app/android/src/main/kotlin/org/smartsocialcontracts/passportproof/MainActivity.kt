@@ -381,7 +381,9 @@ class MainActivity : Activity() {
             cancel = { leave(info) },
             back = back,
         )
-        screen = mrzScreen(ui, getString(if (info == null) R.string.documents_add else R.string.mrz_title), zoneMode, problem, fromCamera, chosen, actions)
+        // Which remembered document is read is known only after the chip: with some remembered and none chosen, say that its key may be saved.
+        val mayFillKey = info != null && chosen == null && auth.available && documents.count > 0
+        screen = mrzScreen(ui, getString(if (info == null) R.string.documents_add else R.string.mrz_title), zoneMode, problem, fromCamera, chosen, mayFillKey, actions)
         show(screen.view, back = back)
     }
 

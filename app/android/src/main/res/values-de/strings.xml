@@ -83,6 +83,7 @@
     <string name="mrz_choose">Aus Meine Dokumente wählen</string>
     <string name="mrz_chosen">Sie haben „%s“ gewählt. Das Ablaufdatum ist eingetragen. Geben Sie den Rest ein.</string>
     <string name="mrz_will_save">Diese Angaben werden als Code für diesen Reisepass gespeichert, verschlüsselt hinter Ihrer Bildschirmsperre, damit Sie sie nicht noch einmal eingeben müssen.</string>
+    <string name="mrz_may_save">Wenn dieser Reisepass eines Ihrer gemerkten Dokumente ist, wird ein aus diesen Angaben gebildeter Code dafür gespeichert, verschlüsselt hinter Ihrer Bildschirmsperre, außer Sie haben das für ihn ausgeschaltet.</string>
     <string name="mrz_saved_refused">Die gespeicherten Angaben haben den Chip dieses Reisepasses nicht geöffnet. Ist es der, den Sie gewählt haben? Geben Sie seine Angaben noch einmal ein.</string>
     <string name="mrz_personal_number">Persönliche Nummer</string>
     <string name="mrz_whole_zone">Die Zone als Ganzes</string>
@@ -161,7 +162,7 @@
     <string name="prove_chip_no_answer">Der Chip hat einen Schlüssel, hat die Prüfung aber nicht beantwortet.</string>
     <string name="prove_local">Der Nachweis wird auf diesem Smartphone erstellt. Beim ersten Mal wird der Reisepass auch registriert, was länger dauert.</string>
     <string name="prove_remember">Dieses Dokument merken</string>
-    <string name="prove_remember_note">Beim nächsten Mal entfällt das Registrieren, und das Dokument erscheint in Meine Dokumente. Nur auf diesem Smartphone gespeichert, verschlüsselt hinter Ihrer Bildschirmsperre: ein Spitzname, das Land, das Ablaufdatum und die letzten drei Zeichen der Nummer. Nicht Ihr Name, außer Sie schalten es ein.</string>
+    <string name="prove_remember_note">Beim nächsten Mal entfällt das Registrieren, und das Dokument erscheint in Meine Dokumente. Nur auf diesem Smartphone gespeichert, verschlüsselt hinter Ihrer Bildschirmsperre: ein Spitzname, das Land, das Ablaufdatum und die letzten drei Zeichen der Nummer, dazu ein Code, der den Chip öffnet, außer Sie schalten das aus. Nicht Ihr Name, außer Sie schalten es ein.</string>
     <string name="prove_no_lock">Richten Sie auf diesem Smartphone eine Bildschirmsperre ein, um Dokumente zu merken.</string>
     <string name="prove_known">Das ist „%s“ aus Meine Dokumente. Das Registrieren entfällt, wenn das Dokument noch registriert ist.</string>
     <string name="prove_not_chosen">Das ist nicht „%s“, das Dokument, das Sie gewählt haben. Es wird das Dokument verwendet, das gelesen wurde.</string>
@@ -276,7 +277,7 @@
     <string name="documents_add">Reisepass hinzufügen</string>
     <string name="add_save">Zu Meine Dokumente hinzufügen</string>
     <string name="add_later">Er wird registriert, wenn Sie zum ersten Mal eine Anfrage damit beantworten. Jetzt wird nichts gesendet.</string>
-    <string name="add_kept">Nur auf diesem Smartphone gespeichert, verschlüsselt hinter Ihrer Bildschirmsperre: ein Spitzname, das Land, das Ablaufdatum und die letzten drei Zeichen der Nummer. Nicht Ihr Name, außer Sie schalten es ein.</string>
+    <string name="add_kept">Nur auf diesem Smartphone gespeichert, verschlüsselt hinter Ihrer Bildschirmsperre: ein Spitzname, das Land, das Ablaufdatum und die letzten drei Zeichen der Nummer, dazu ein Code, der den Chip öffnet, außer Sie schalten das aus. Nicht Ihr Name, außer Sie schalten es ein.</string>
     <string name="add_already">Dieser Reisepass ist schon in Meine Dokumente: „%s“.</string>
     <string name="documents_which">Welches Dokument?</string>
     <string name="document_unnamed">Dokument</string>

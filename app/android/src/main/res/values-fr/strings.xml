@@ -83,6 +83,7 @@
     <string name="mrz_choose">Choisir dans Mes documents</string>
     <string name="mrz_chosen">Vous avez choisi « %s ». Sa date d\'expiration est remplie. Saisissez le reste.</string>
     <string name="mrz_will_save">Ces informations seront enregistrées sous forme de code pour ce passeport, chiffrées derrière le verrouillage de l\'écran, pour que vous n\'ayez plus à les saisir.</string>
+    <string name="mrz_may_save">Si ce passeport fait partie de vos documents mémorisés, un code formé à partir de ces informations est enregistré pour lui, chiffré derrière le verrouillage de l\'écran, sauf si vous l\'avez désactivé pour lui.</string>
     <string name="mrz_saved_refused">Les informations enregistrées n\'ont pas ouvert la puce de ce passeport. Est-ce bien celui que vous avez choisi ? Saisissez ses informations une fois de plus.</string>
     <string name="mrz_personal_number">Numéro personnel</string>
     <string name="mrz_whole_zone">La zone entière</string>
@@ -161,7 +162,7 @@
     <string name="prove_chip_no_answer">La puce a une clé, mais elle n\'a pas répondu au contrôle.</string>
     <string name="prove_local">La preuve est créée sur ce téléphone. La première fois, le passeport est aussi inscrit au registre, ce qui prend plus de temps.</string>
     <string name="prove_remember">Mémoriser ce document</string>
-    <string name="prove_remember_note">L\'inscription est sautée la prochaine fois, et le document apparaît dans Mes documents. Conservés seulement sur ce téléphone, chiffrés derrière votre verrouillage d\'écran : un surnom, le pays, la date d\'expiration et les trois derniers caractères du numéro. Pas votre nom, sauf si vous l\'activez.</string>
+    <string name="prove_remember_note">L\'inscription est sautée la prochaine fois, et le document apparaît dans Mes documents. Conservés seulement sur ce téléphone, chiffrés derrière votre verrouillage d\'écran : un surnom, le pays, la date d\'expiration et les trois derniers caractères du numéro, et un code qui ouvre la puce, sauf si vous le désactivez. Pas votre nom, sauf si vous l\'activez.</string>
     <string name="prove_no_lock">Définissez un verrouillage d\'écran sur ce téléphone pour mémoriser des documents.</string>
     <string name="prove_known">Voici « %s » de Mes documents. L\'inscription est sautée s\'il est toujours inscrit.</string>
     <string name="prove_not_chosen">Ce n\'est pas « %s », le document que vous avez choisi. C\'est le document lu qui est utilisé.</string>
@@ -276,7 +277,7 @@
     <string name="documents_add">Ajouter un passeport</string>
     <string name="add_save">Ajouter à Mes documents</string>
     <string name="add_later">Il sera inscrit la première fois que vous répondrez à une demande avec lui. Rien n\'est envoyé maintenant.</string>
-    <string name="add_kept">Conservés seulement sur ce téléphone, chiffrés derrière votre verrouillage d\'écran : un surnom, le pays, la date d\'expiration et les trois derniers caractères du numéro. Pas votre nom, sauf si vous l\'activez.</string>
+    <string name="add_kept">Conservés seulement sur ce téléphone, chiffrés derrière votre verrouillage d\'écran : un surnom, le pays, la date d\'expiration et les trois derniers caractères du numéro, et un code qui ouvre la puce, sauf si vous le désactivez. Pas votre nom, sauf si vous l\'activez.</string>
     <string name="add_already">Ce passeport est déjà dans Mes documents : « %s ».</string>
     <string name="documents_which">Quel document ?</string>
     <string name="document_unnamed">Document</string>

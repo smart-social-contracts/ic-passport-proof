@@ -83,6 +83,7 @@
     <string name="mrz_choose">Elegir de Mis documentos</string>
     <string name="mrz_chosen">Elegiste «%s». Su fecha de caducidad ya está rellenada. Escribe el resto.</string>
     <string name="mrz_will_save">Estos datos se guardarán como un código para este pasaporte, cifrados tras el bloqueo de pantalla, para que no tengas que escribirlos otra vez.</string>
+    <string name="mrz_may_save">Si este pasaporte es uno de tus documentos recordados, se guarda para él un código hecho con estos datos, cifrado tras el bloqueo de pantalla, salvo que lo hayas desactivado para él.</string>
     <string name="mrz_saved_refused">Los datos guardados no abrieron el chip de este pasaporte. ¿Es el que elegiste? Escribe sus datos una vez más.</string>
     <string name="mrz_personal_number">Número personal</string>
     <string name="mrz_whole_zone">La zona completa</string>
@@ -161,7 +162,7 @@
     <string name="prove_chip_no_answer">El chip tiene una clave, pero no respondió a la comprobación.</string>
     <string name="prove_local">La prueba se crea en este teléfono. La primera vez también se registra el pasaporte, y eso tarda más.</string>
     <string name="prove_remember">Recordar este documento</string>
-    <string name="prove_remember_note">La próxima vez no hará falta registrarlo, y el documento aparecerá en Mis documentos. Se guarda solo en este teléfono, cifrado tras tu bloqueo de pantalla: un apodo, el país, la fecha de caducidad y los tres últimos caracteres del número. No tu nombre, salvo que lo actives.</string>
+    <string name="prove_remember_note">La próxima vez no hará falta registrarlo, y el documento aparecerá en Mis documentos. Se guarda solo en este teléfono, cifrado tras tu bloqueo de pantalla: un apodo, el país, la fecha de caducidad y los tres últimos caracteres del número, y un código que abre el chip, salvo que lo desactives. No tu nombre, salvo que lo actives.</string>
     <string name="prove_no_lock">Configura un bloqueo de pantalla en este teléfono para recordar documentos.</string>
     <string name="prove_known">Este es «%s» de Mis documentos. Si sigue registrado, no hará falta registrarlo de nuevo.</string>
     <string name="prove_not_chosen">Este no es «%s», el documento que elegiste. Se usa el documento que se leyó.</string>
@@ -276,7 +277,7 @@
     <string name="documents_add">Añadir un pasaporte</string>
     <string name="add_save">Añadir a Mis documentos</string>
     <string name="add_later">Se registrará la primera vez que respondas a una solicitud con él. Ahora no se envía nada.</string>
-    <string name="add_kept">Se guarda solo en este teléfono, cifrado tras tu bloqueo de pantalla: un apodo, el país, la fecha de caducidad y los tres últimos caracteres del número. No tu nombre, salvo que lo actives.</string>
+    <string name="add_kept">Se guarda solo en este teléfono, cifrado tras tu bloqueo de pantalla: un apodo, el país, la fecha de caducidad y los tres últimos caracteres del número, y un código que abre el chip, salvo que lo desactives. No tu nombre, salvo que lo actives.</string>
     <string name="add_already">Este pasaporte ya está en Mis documentos: «%s».</string>
     <string name="documents_which">¿Qué documento?</string>
     <string name="document_unnamed">Documento</string>

@@ -1,8 +1,9 @@
 package org.smartsocialcontracts.passportproof.core.chip
 
-import org.jmrtd.AccessKeySpec
 import org.jmrtd.PACEKeySpec
 import org.jmrtd.PassportService
+import org.jmrtd.Util
+import javax.crypto.SecretKey
 
 /**
  * What opens a chip, in the form the chip's own protocols use, so that the details printed in the document need not be
@@ -25,18 +26,18 @@ class ChipAccessKey(mrzPassword: ByteArray, val can: String?) {
     fun paceSpec(): PACEKeySpec =
         if (can != null) PACEKeySpec.createCANKey(can) else PACEKeySpec(mrzPassword, PassportService.MRZ_PACE_KEY_REFERENCE)
 
-    /** BAC with K_seed, the first 16 bytes of the MRZ password. */
-    fun bacSpec(): AccessKeySpec = BacSeed(mrzPassword.copyOf(SEED_SIZE))
+    /**
+     * BAC's two keys, K_ENC and K_MAC, derived from K_seed as `BACProtocol.doBAC` derives them. `PassportService.doBAC`
+     * takes only a `BACKeySpec`, which is made of the number and the dates, so BAC is done with the keys themselves.
+     */
+    fun bacKeys(): Pair<SecretKey, SecretKey> {
+        val seed = mrzPassword.copyOf(SEED_SIZE)
+        return Util.deriveKey(seed, Util.ENC_MODE) to Util.deriveKey(seed, Util.MAC_MODE)
+    }
 
     override fun equals(other: Any?) = other is ChipAccessKey && mrzPassword.contentEquals(other.mrzPassword) && can == other.can
 
     override fun hashCode() = 31 * mrzPassword.contentHashCode() + (can?.hashCode() ?: 0)
-
-    /** JMRTD's BAC takes whatever an [AccessKeySpec] gives as K_seed, so the seed can be handed over without the fields. */
-    private class BacSeed(private val seed: ByteArray) : AccessKeySpec {
-        override fun getAlgorithm() = "BAC"
-        override fun getKey(): ByteArray = seed.copyOf()
-    }
 
     companion object {
         const val PASSWORD_SIZE = 20

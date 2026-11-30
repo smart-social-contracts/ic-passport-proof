@@ -2,6 +2,7 @@ package org.smartsocialcontracts.passportproof.core.chip
 
 import org.jmrtd.BACKey
 import org.jmrtd.PACEKeySpec
+import org.jmrtd.Util
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -33,17 +34,22 @@ class ChipAccessKeyTest {
         assertArrayEquals(PACEKeySpec.createMRZKey(fields).key, icao.accessKey().paceSpec().key)
     }
 
+    /** K_ENC and K_MAC as JMRTD derives them from the fields: what BAC must be done with. The chip itself is in `NfcChipReaderTest`. */
+    private fun assertBacKeysOf(fields: BACKey, key: ChipAccessKey) {
+        val (encryption, mac) = key.bacKeys()
+        assertArrayEquals(Util.deriveKey(fields.key, Util.ENC_MODE).encoded, encryption.encoded)
+        assertArrayEquals(Util.deriveKey(fields.key, Util.MAC_MODE).encoded, mac.encoded)
+    }
+
     @Test
-    fun bacFromTheKeyIsWhatJmrtdMakesFromTheFields() {
-        // doBAC takes whatever AccessKeySpec.getKey() returns as K_seed.
-        assertArrayEquals(BACKey("L898902C<", "690806", "940623").key, icao.accessKey().bacSpec().key)
-        assertEquals(16, icao.accessKey().bacSpec().key.size)
+    fun bacKeysFromTheKeyAreWhatJmrtdMakesFromTheFields() {
+        assertBacKeysOf(BACKey("L898902C<", "690806", "940623"), icao.accessKey())
     }
 
     @Test
     fun aShortDocumentNumberIsPaddedLikeInTheZone() {
         val typed = MrzKey.fromFields(" ab123 ", "740812", "120415")
-        assertArrayEquals(BACKey("AB123<<<<", "740812", "120415").key, typed.accessKey().bacSpec().key)
+        assertBacKeysOf(BACKey("AB123<<<<", "740812", "120415"), typed.accessKey())
         assertEquals(PACEKeySpec.createMRZKey(BACKey("AB123<<<<", "740812", "120415")), typed.accessKey().paceSpec())
     }
 
@@ -51,7 +57,7 @@ class ChipAccessKeyTest {
     fun theCanOfAnIdCardIsWhatPaceUsesAndBacStillGetsTheSeed() {
         val withCan = MrzKey.fromFields("D23145890", "740812", "120415", can = "123456").accessKey()
         assertEquals(PACEKeySpec.createCANKey("123456"), withCan.paceSpec())
-        assertArrayEquals(BACKey("D23145890", "740812", "120415").key, withCan.bacSpec().key)
+        assertBacKeysOf(BACKey("D23145890", "740812", "120415"), withCan)
         assertNotEquals(withCan, MrzKey.fromFields("D23145890", "740812", "120415").accessKey())
     }
 

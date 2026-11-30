@@ -4,11 +4,20 @@ import net.sf.scuba.smartcards.CardService
 import net.sf.scuba.smartcards.CardServiceException
 import net.sf.scuba.smartcards.CommandAPDU
 import net.sf.scuba.smartcards.ResponseAPDU
+import org.bouncycastle.crypto.engines.DESEngine
+import org.bouncycastle.crypto.macs.ISO9797Alg3Mac
+import org.bouncycastle.crypto.paddings.ISO7816d4Padding
+import org.bouncycastle.crypto.params.KeyParameter
+import org.jmrtd.BACKey
+import org.jmrtd.Util
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.smartsocialcontracts.passportproof.core.mrz.MrzKey
+import javax.crypto.Cipher
+import javax.crypto.spec.IvParameterSpec
 
 /** A card that answers every command with the same status word, or fails every command. */
 private class ScriptedCard(private val answer: (CommandAPDU) -> ResponseAPDU, private val lost: Boolean = false) : CardService() {
@@ -21,6 +30,52 @@ private class ScriptedCard(private val answer: (CommandAPDU) -> ResponseAPDU, pr
     override fun getATR() = ByteArray(0)
     override fun close() { closed = true }
     override fun isConnectionLost(e: Exception?) = lost
+}
+
+/**
+ * A chip that does its half of Basic Access Control: it has no EF.CardAccess, so the reader must use BAC, answers GET
+ * CHALLENGE, and checks the EXTERNAL AUTHENTICATE it gets against the keys of [seed]. Then it refuses, so nothing is read.
+ */
+private class BacChip(seed: ByteArray) {
+    private val encryptionKey = Util.deriveKey(seed, Util.ENC_MODE)
+    private val macKey = Util.deriveKey(seed, Util.MAC_MODE)
+    private val challenge = ByteArray(8) { (it + 1).toByte() }
+
+    /** The reader's EXTERNAL AUTHENTICATE held the chip's challenge, encrypted under K_ENC. */
+    var challengeReturned = false
+
+    /** Its MAC was the one K_MAC gives. */
+    var macCorrect = false
+    val card = ScriptedCard(::answer)
+
+    private fun answer(command: CommandAPDU): ResponseAPDU = when {
+        command.ins == INS_SELECT && command.p1 == SELECT_BY_NAME -> ResponseAPDU(OK)
+        command.ins == INS_GET_CHALLENGE -> ResponseAPDU(challenge + OK)
+        command.ins == INS_EXTERNAL_AUTHENTICATE -> {
+            check(command.data)
+            ResponseAPDU(byteArrayOf(0x63, 0x00))
+        }
+        else -> ResponseAPDU(byteArrayOf(0x6A, 0x82.toByte()))
+    }
+
+    private fun check(data: ByteArray) {
+        val encrypted = data.copyOf(32)
+        val cipher = Cipher.getInstance("DESede/CBC/NoPadding").apply { init(Cipher.DECRYPT_MODE, encryptionKey, IvParameterSpec(ByteArray(8))) }
+        challengeReturned = cipher.doFinal(encrypted).copyOfRange(8, 16).contentEquals(challenge)
+        val mac = ISO9797Alg3Mac(DESEngine(), 64, ISO7816d4Padding()).apply { init(KeyParameter(macKey.encoded)) }
+        val expected = ByteArray(8)
+        mac.update(encrypted, 0, encrypted.size)
+        mac.doFinal(expected, 0)
+        macCorrect = expected.contentEquals(data.copyOfRange(32, 40))
+    }
+
+    private companion object {
+        const val INS_SELECT = 0xA4
+        const val INS_GET_CHALLENGE = 0x84
+        const val INS_EXTERNAL_AUTHENTICATE = 0x82
+        const val SELECT_BY_NAME = 0x04
+        val OK = byteArrayOf(0x90.toByte(), 0x00)
+    }
 }
 
 class NfcChipReaderTest {
@@ -119,6 +174,23 @@ class NfcChipReaderTest {
         val e = assertThrows(ChipException::class.java) { JmrtdChipReader.readOnce(card, passport.key, null, 224, noEvents) }
         assertEquals(ChipFailure.ACCESS_DENIED, e.failure)
         assertTrue(card.commands.isNotEmpty())
+    }
+
+    @Test
+    fun basicAccessControlRunsFromTypedDetailsAndFromAKeptKeyAlike() {
+        // JMRTD's PassportService.doBAC takes only a BACKeySpec (the number and the dates): a key kept as bytes must still
+        // reach the chip as the same GET CHALLENGE and EXTERNAL AUTHENTICATE, made with the keys the fields give.
+        val seedFromFields = BACKey("L898902C<", "690806", "940623").key
+        val typed = MrzKey.fromFields("L898902C", "690806", "940623").accessKey()
+        val kept = ChipAccessKey(typed.mrzPassword, can = null)
+        for ((what, key) in listOf("typed details" to typed, "a kept key" to kept)) {
+            val chip = BacChip(seedFromFields)
+            val e = assertThrows(what, ChipException::class.java) { JmrtdChipReader.readOnce(chip.card, key, null, 224, noEvents) }
+            assertEquals(what, ChipFailure.ACCESS_DENIED, e.failure) // the scripted chip refuses once it has checked
+            assertEquals(what, listOf(0x84, 0x82), chip.card.commands.map { it.ins }.filter { it == 0x84 || it == 0x82 })
+            assertTrue("$what: the chip's challenge is in what was sent", chip.challengeReturned)
+            assertTrue("$what: the MAC is the one the fields give", chip.macCorrect)
+        }
     }
 
     @Test

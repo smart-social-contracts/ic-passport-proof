@@ -83,6 +83,7 @@
     <string name="mrz_choose">Kies uit Mijn documenten</string>
     <string name="mrz_chosen">Je koos “%s”. De vervaldatum is al ingevuld. Typ de rest.</string>
     <string name="mrz_will_save">Deze gegevens worden als code voor dit paspoort bewaard, versleuteld achter je schermvergrendeling, zodat je ze niet opnieuw hoeft te typen.</string>
+    <string name="mrz_may_save">Als dit paspoort een van je onthouden documenten is, wordt er een code van deze gegevens voor bewaard, versleuteld achter je schermvergrendeling, tenzij je dat voor dit document hebt uitgezet.</string>
     <string name="mrz_saved_refused">De bewaarde gegevens openden de chip van dit paspoort niet. Is het de chip die je koos? Typ de gegevens nog één keer.</string>
     <string name="mrz_personal_number">Persoonsnummer</string>
     <string name="mrz_whole_zone">De hele zone</string>
@@ -161,7 +162,7 @@
     <string name="prove_chip_no_answer">De chip heeft een sleutel, maar gaf geen antwoord op de chipcontrole.</string>
     <string name="prove_local">Het bewijs wordt op deze telefoon gemaakt. De eerste keer wordt het paspoort ook geregistreerd, wat langer duurt.</string>
     <string name="prove_remember">Onthoud dit document</string>
-    <string name="prove_remember_note">De volgende keer wordt het registreren overgeslagen en het document komt in Mijn documenten te staan. Alleen op deze telefoon bewaard, versleuteld achter je schermvergrendeling: een bijnaam, het land, de vervaldatum en de laatste drie tekens van het nummer. Je naam niet, tenzij je dat aanzet.</string>
+    <string name="prove_remember_note">De volgende keer wordt het registreren overgeslagen en het document komt in Mijn documenten te staan. Alleen op deze telefoon bewaard, versleuteld achter je schermvergrendeling: een bijnaam, het land, de vervaldatum en de laatste drie tekens van het nummer, en een code die de chip opent, tenzij je dat uitzet. Je naam niet, tenzij je dat aanzet.</string>
     <string name="prove_no_lock">Stel een schermvergrendeling in op deze telefoon om documenten te onthouden.</string>
     <string name="prove_known">Dit is “%s” uit Mijn documenten. Registreren wordt overgeslagen als het document nog geregistreerd is.</string>
     <string name="prove_not_chosen">Dit is niet “%s”, het document dat je koos. Het document dat is gelezen, wordt gebruikt.</string>
@@ -276,7 +277,7 @@
     <string name="documents_add">Paspoort toevoegen</string>
     <string name="add_save">Toevoegen aan Mijn documenten</string>
     <string name="add_later">Het wordt geregistreerd de eerste keer dat je er een verzoek mee beantwoordt. Nu wordt er niets verstuurd.</string>
-    <string name="add_kept">Alleen op deze telefoon bewaard, versleuteld achter je schermvergrendeling: een bijnaam, het land, de vervaldatum en de laatste drie tekens van het nummer. Je naam niet, tenzij je dat aanzet.</string>
+    <string name="add_kept">Alleen op deze telefoon bewaard, versleuteld achter je schermvergrendeling: een bijnaam, het land, de vervaldatum en de laatste drie tekens van het nummer, en een code die de chip opent, tenzij je dat uitzet. Je naam niet, tenzij je dat aanzet.</string>
     <string name="add_already">Dit paspoort staat al in Mijn documenten: “%s”.</string>
     <string name="documents_which">Welk document?</string>
     <string name="document_unnamed">Document</string>

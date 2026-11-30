@@ -4,6 +4,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.Switch
+import android.widget.TextView
 import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
 import com.android.resources.Density
@@ -15,6 +16,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.smartsocialcontracts.passportproof.R
+import org.smartsocialcontracts.passportproof.core.documents.RememberedDocument
 import org.smartsocialcontracts.passportproof.core.protocol.RegistryRefusedException
 
 /**
@@ -109,6 +111,31 @@ class ScreensTest {
         keySwitches[0].performClick()
         keySwitches[2].performClick()
         assertEquals(listOf("My passport" to false, "" to true), changed)
+    }
+
+    /** The details screen says, before anything is typed, when the details may become a remembered document's key. */
+    @Test
+    fun theDetailsScreenSaysWhenTheDetailsMayBecomeAKey() {
+        val ui = Ui(paparazzi.context)
+        val (kept, toBeKept, notKept) = ScreenCatalogue(paparazzi.context).documentsForTests
+        val will = ui.text(R.string.mrz_will_save)
+        val may = ui.text(R.string.mrz_may_save)
+        val actions = MrzActions({}, {}, {}, {}, {}, {})
+        fun notes(chosen: RememberedDocument?, mayFillKey: Boolean): List<String> {
+            val shown = texts(mrzScreen(ui, "Title", false, null, null, chosen, mayFillKey, actions).view)
+            return listOf(will, may).filter { it in shown }
+        }
+        assertEquals("a chosen document that will get its key", listOf(will), notes(toBeKept, mayFillKey = false))
+        assertEquals("nothing chosen, documents remembered", listOf(may), notes(null, mayFillKey = true))
+        assertEquals("nothing remembered", emptyList<String>(), notes(null, mayFillKey = false))
+        assertEquals("a chosen document that has its key", emptyList<String>(), notes(kept, mayFillKey = false))
+        assertEquals("a chosen document that keeps none", emptyList<String>(), notes(notKept, mayFillKey = false))
+    }
+
+    private fun texts(view: View): List<String> = when (view) {
+        is TextView -> listOf(view.text.toString())
+        is ViewGroup -> (0 until view.childCount).flatMap { texts(view.getChildAt(it)) }
+        else -> emptyList()
     }
 
     private fun switches(view: View): List<Switch> = when (view) {

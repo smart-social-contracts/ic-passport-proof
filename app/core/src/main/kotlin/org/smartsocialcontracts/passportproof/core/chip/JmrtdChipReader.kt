@@ -89,7 +89,8 @@ internal object JmrtdChipReader {
         }
         try {
             service.sendSelectApplet(false)
-            service.doBAC(key.bacSpec())
+            val (encryptionKey, macKey) = key.bacKeys()
+            service.doBAC(encryptionKey, macKey)
             return AccessMethod.BAC
         } catch (e: Exception) {
             if (card.isConnectionLost(e)) throw classify(e, card)
