@@ -1,9 +1,10 @@
 //! Shared helpers for the PocketIC tests: locating the wasm files, a PocketIC instance with fixed time, calls that
-//! also measure the cycles the callee burned, and the Candid types of both canisters.
+//! also measure the cycles the callee burned, and the Candid types of the canister.
 //!
-//! Wasm paths come from the environment (set by `canisters/scripts/test.sh`):
-//! `IPP_VERIFIER_WASM`, `IPP_MOCK_VERIFIER_WASM`, `IPP_REGISTRY_WASM`. The PocketIC server binary is
-//! `POCKET_IC_BIN` (pinned, checksummed: see `canisters/scripts/fetch-tools.sh`).
+//! Wasm paths come from the environment (set by `canisters/scripts/test.sh`): `IPP_REGISTRY_WASM` is the canister,
+//! `IPP_REGISTRY_MOCK_WASM` the same code built with the `mock-verifier` feature (a test double that checks no
+//! proof, for the tests of the registry's rules). The PocketIC server binary is `POCKET_IC_BIN` (pinned,
+//! checksummed: see `canisters/scripts/fetch-tools.sh`).
 pub mod protocol;
 pub mod registry;
 
@@ -25,7 +26,7 @@ pub fn repo_root() -> PathBuf {
 }
 
 pub fn verifier_fixture(name: &str, file: &str) -> Vec<u8> {
-    let p = repo_root().join("canisters/verifier/tests/fixtures/zkverify-bb5").join(name).join(file);
+    let p = repo_root().join("canisters/registry/tests/fixtures/zkverify-bb5").join(name).join(file);
     fs::read(&p).unwrap_or_else(|e| panic!("cannot read {}: {e}", p.display()))
 }
 
@@ -135,7 +136,7 @@ pub fn record_measurement(v: serde_json::Value) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Verifier types (canisters/verifier/verifier.did)
+// Verification keys (canisters/registry/registry.did)
 
 #[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Flavour {
@@ -154,26 +155,6 @@ pub struct VkInfo {
     pub log_n: u64,
     pub num_public_inputs: u64,
     pub set_at_ns: u64,
-}
-
-#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
-pub struct VerifierLogEntry {
-    pub seq: u64,
-    pub at_ns: u64,
-    pub by: Principal,
-    pub kind: String,
-    pub circuit_id: String,
-    #[serde(with = "serde_bytes")]
-    pub sha256: Vec<u8>,
-    pub summary: String,
-}
-
-#[derive(CandidType, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
-pub struct VerifierMetrics {
-    pub verify_calls: u64,
-    pub verify_ok: u64,
-    pub last_verify_instructions: u64,
-    pub max_verify_instructions: u64,
 }
 
 pub type UnitResult = Result<(), String>;

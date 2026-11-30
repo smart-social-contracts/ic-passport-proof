@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["verifier", "mock_verifier", "pocketic_tests"]
+members = ["registry", "pocketic_tests"]
 
 [workspace.package]
 edition = "2021"
@@ -13,6 +13,7 @@ ic-cdk = "0.20.3"
 ic-stable-structures = "0.7.2"
 serde = { version = "1", features = ["derive"] }
 serde_bytes = "0.11.19"
+serde_json = "1"
 sha2 = { version = "0.10.9", default-features = false }
 # zkVerify's port of Noir's UltraHonk Solidity verifier (Keccak transcript, bb v5.0.0), MIT/Apache-2.0.
 # Pinned to the revision measured in phase 0 (spikes/canister-verify). Moving it means moving circuits/TOOLCHAIN too.
@@ -29,6 +30,11 @@ panic = "abort"
 # The PocketIC harness is plain host code; no debug info keeps the shared build folder small.
 [profile.dev]
 debug = 0
+
+# The host tests verify a thousand proofs and hash thousands of times: the field arithmetic of the dependencies is
+# too slow unoptimised. (The test profile inherits this.)
+[profile.dev.package."*"]
+opt-level = 2
 
 [profile.test]
 debug = 0

@@ -233,6 +233,9 @@ and a measurement.
     too much. Measure it in phase 0.
   - Expected outcome: Basilisk for the API, registries and nullifiers, plus a small Rust verifier, as a separate
     canister or linked in if Basilisk allows. Decide with numbers: instructions and cycles per verification.
+  - **Replaced on 29 Nov 2026 by the maintainer's decision:** one Rust canister does both
+    ([docs/decisions/0002-one-rust-canister.md](docs/decisions/0002-one-rust-canister.md)). Phase 1 was built as R17
+    expected (a Basilisk registry and a Rust verifier) and measured; the numbers are in that decision.
 
 ### No server
 

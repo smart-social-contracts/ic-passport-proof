@@ -1,6 +1,6 @@
-# Build and test the canisters (canisters/README.md): the Rust verifier, the Basilisk registry, PocketIC tests.
-# Everything runs on a local PocketIC; nothing is deployed. Tools are pinned and checksummed in
-# canisters/scripts/fetch-tools.sh; Rust builds use --locked.
+# Build and test the registry canister (canisters/README.md): host tests against the vectors of crypto-py, PocketIC
+# tests, and the end-to-end test with real proofs. Everything runs on a local PocketIC; nothing is deployed. Tools are
+# pinned and checksummed in canisters/scripts/fetch-tools.sh; Rust builds use --locked.
 name: canisters
 
 on:
@@ -53,13 +53,13 @@ jobs:
             ${{ runner.temp }}/ipp-build/target
           key: canisters-cargo-${{ hashFiles('canisters/Cargo.lock', 'canisters/rust-toolchain.toml') }}
 
-      - name: Fetch pinned tools (PocketIC, Basilisk, Hypothesis, nargo, bb, Noir dependencies)
+      - name: Fetch pinned tools (PocketIC, nargo, bb, Noir dependencies)
         run: canisters/scripts/fetch-tools.sh
 
       - name: Put the pinned tools on PATH (nargo and bb for the end-to-end test's prover)
         run: echo "$IPP_BUILD/home/bin" >> "$GITHUB_PATH"
 
-      - name: Build canisters
+      - name: Build the canister
         run: canisters/scripts/build.sh
 
       - name: Test

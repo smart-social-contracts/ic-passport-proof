@@ -7,7 +7,6 @@ use crate::{protocol::*, wasm, Env};
 
 #[derive(CandidType, Deserialize, Clone, Debug)]
 pub struct InitArgs {
-    pub verifier: Principal,
     pub test_mode: bool,
     /// The principals allowed to create requests. Empty: a closed registry.
     pub requesters: Vec<Principal>,
@@ -133,6 +132,17 @@ pub struct TrustAnchor {
 }
 
 #[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct ProposalInfo {
+    pub id: u64,
+    pub status: String,
+    pub sha256: ByteBuf,
+    pub by: Principal,
+    pub at: u64,
+    pub summary: String,
+    pub applied_at: Option<u64>,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Status {
     pub version: String,
     pub environment: String,
@@ -167,43 +177,44 @@ pub fn hex(s: &str) -> Vec<u8> {
     (0..s.len()).step_by(2).map(|i| u8::from_str_radix(&s[i..i + 2], 16).unwrap()).collect()
 }
 
-/// A registry (test mode or not) wired to the mock verifier. `requester` is the one principal it allows to ask.
+/// A registry and the one principal it allows to ask. In test mode it is the build with the mock verifier, so the
+/// tests can make "proofs" for any public inputs. That build refuses to run outside test mode, so a production-mode
+/// registry is the real canister (its tests need no proof).
 pub struct Reg {
     pub env: Env,
     pub id: Principal,
+    /// The canister that verifies the proofs: the registry itself.
     pub verifier: Principal,
     pub requester: Principal,
 }
 
 impl Reg {
     pub fn new(test_mode: bool) -> Self {
-        Self::with_verifier(test_mode, wasm("IPP_MOCK_VERIFIER_WASM"))
-    }
-
-    pub fn with_verifier(test_mode: bool, verifier_wasm: Vec<u8>) -> Self {
-        let requester = crate::principal("ipp-test-requester");
-        Self::install(test_mode, verifier_wasm, vec![requester])
+        Self::install(test_mode, vec![crate::principal("ipp-test-requester")])
     }
 
     /// Installed with an empty requester list, as an operator who passes none would.
     pub fn closed(test_mode: bool) -> Self {
-        Self::install(test_mode, wasm("IPP_MOCK_VERIFIER_WASM"), vec![])
+        Self::install(test_mode, vec![])
     }
 
-    fn install(test_mode: bool, verifier_wasm: Vec<u8>, requesters: Vec<Principal>) -> Self {
+    fn install(test_mode: bool, requesters: Vec<Principal>) -> Self {
         let env = Env::new();
-        let verifier = env.install(verifier_wasm, candid::encode_args(()).unwrap());
-        let arg = encode_one(InitArgs { verifier, test_mode, requesters }).unwrap();
-        let id = env.install(wasm("IPP_REGISTRY_WASM"), arg);
-        Reg { env, id, verifier, requester: crate::principal("ipp-test-requester") }
+        let arg = encode_one(InitArgs { test_mode, requesters }).unwrap();
+        let id = env.install(wasm(if test_mode { "IPP_REGISTRY_MOCK_WASM" } else { "IPP_REGISTRY_WASM" }), arg);
+        Reg { env, id, verifier: id, requester: crate::principal("ipp-test-requester") }
     }
+
+    // A call the registry will refuse may be turned away at the door (inspect_message), which is a reject of the
+    // ingress message, or by the method, which answers Err. Both are a refusal with the reason in the text, and the
+    // helpers below fold them into Err, so the tests state what the API promises, not how a build reaches it.
 
     pub fn propose(&self, sender: Principal, text: &str) -> ApiResult<u64> {
-        self.env.update(self.id, sender, "propose_update", (text.to_string(),)).unwrap()
+        self.env.update(self.id, sender, "propose_update", (text.to_string(),)).unwrap_or_else(Err)
     }
 
     pub fn apply(&self, sender: Principal, pid: u64) -> ApiResult<LogEntry> {
-        self.env.update(self.id, sender, "apply_update", (pid,)).unwrap()
+        self.env.update(self.id, sender, "apply_update", (pid,)).unwrap_or_else(Err)
     }
 
     pub fn add_anchor(&self, fixture_name: &str) -> LogEntry {
@@ -231,8 +242,6 @@ impl Reg {
             min_age,
             expires_at_ns: self.env.now_ns() + ttl_secs * 1_000_000_000,
         };
-        // A caller the registry will refuse may be turned away at the door (inspect_message), which is a reject of the
-        // ingress message, or by the method, which answers Err. Both are a refusal with the reason in the text.
         self.env.update(self.id, who, "create_request", (spec,)).unwrap_or_else(Err)
     }
 
@@ -270,7 +279,6 @@ impl Reg {
     }
 
     pub fn register_for(&self, rid: u64, proofs: Vec<Proof>) -> ApiResult<LeafInfo> {
-        // as for create_request, a refusal at the door counts as an Err
         self.env.update(self.id, Principal::anonymous(), "register_document", (rid, proofs)).unwrap_or_else(Err)
     }
 
@@ -279,11 +287,11 @@ impl Reg {
     }
 
     pub fn add_requester(&self, sender: Principal, who: Principal) -> ApiResult<LogEntry> {
-        self.env.update(self.id, sender, "add_requester", (who,)).unwrap()
+        self.env.update(self.id, sender, "add_requester", (who,)).unwrap_or_else(Err)
     }
 
     pub fn remove_requester(&self, sender: Principal, who: Principal) -> ApiResult<LogEntry> {
-        self.env.update(self.id, sender, "remove_requester", (who,)).unwrap()
+        self.env.update(self.id, sender, "remove_requester", (who,)).unwrap_or_else(Err)
     }
 
     /// Request-circuit inputs for request `rid` against the current tree root, as an honest prover would make them.
@@ -304,11 +312,13 @@ impl Reg {
     }
 
     pub fn submit(&self, rid: u64, proof: Proof) -> ApiResult<Verified> {
-        self.env.update(self.id, Principal::anonymous(), "submit_proof", (rid, proof)).unwrap()
+        self.env.update(self.id, Principal::anonymous(), "submit_proof", (rid, proof)).unwrap_or_else(Err)
     }
 
+    /// How many proofs were verified (the `verify` row of `metrics`).
     pub fn verifier_calls(&self) -> u64 {
-        self.env.query(self.verifier, Principal::anonymous(), "calls", ())
+        let ms: Vec<Metric> = self.env.query(self.verifier, Principal::anonymous(), "metrics", ());
+        ms.into_iter().find(|m| m.method == "verify").map(|m| m.calls).unwrap_or(0)
     }
 
     pub fn log(&self) -> Vec<LogEntry> {

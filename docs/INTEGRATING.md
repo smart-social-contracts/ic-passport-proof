@@ -7,8 +7,8 @@ canister, show the holder a QR code, and read what the holder's proof showed. Yo
 > **Pre-release.** The registry is not deployed on the IC mainnet; everything here has been run against a local registry
 > in test mode with synthetic passports. See [STATUS.md](STATUS.md).
 >
-> The registry is moving to a single Rust canister (today: a Basilisk registry and a Rust verifier) **with the same
-> Candid API**, so your calls do not change. **Your identifiers do, if the canister id changes**: a passport's
+> The registry is a single Rust canister since 29 Nov 2026 (before: a Basilisk registry and a Rust verifier) **with
+> the same Candid API**, so your calls do not change. **Your identifiers do, if the canister id changes**: a passport's
 > identifier is derived from the registry's canister id, your principal and your scope (see
 > [the scope](#step-by-step) below). Under a new registry id every passport gets a new identifier, so a passport you
 > counted before can be counted again, and accounts made with the old identifiers cannot be matched with the new ones.

@@ -495,7 +495,7 @@ They run with the unit tests and in `tools/check-apk.sh`, and fail the build on:
 
 ## Your own registry (a fork)
 
-Another project can run its own registry and verifier, paid with its own cycles (canisters/README.md, "What a
+Another project can run its own registry, paid with its own cycles (canisters/README.md, "What a
 deployer needs"), and its own build of this app. Three things in this directory are the fork's to change, and nothing
 else names this project's canisters:
 

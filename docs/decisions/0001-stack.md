@@ -17,7 +17,8 @@ lead decided; the maintainer may revisit. Measurements are in `spikes/` and `doc
    the maintainer should accept that in writing. The result says `aa_fresh`, `aa_skipped` or `none_unsupported`, and a
    requester can demand `aa_fresh`.
 4. **Canisters: Basilisk for the API, registries, nullifiers and change log; a small Rust canister for verification**
-   (R17).
+   (R17). *Replaced on 29 Nov 2026 by [decision 0002](0002-one-rust-canister.md): one Rust canister does both. The
+   numbers below are why verification was in Rust from the start; what Basilisk was kept for is now Rust too.*
 5. **App: native Kotlin**, using JMRTD/scuba (LGPL, unchanged, from Maven Central), BouncyCastle, Camera2 and
    Tesseract built from source. Our own small IC client. The prover is built from source with the NDK and called over
    JNI.
