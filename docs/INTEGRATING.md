@@ -49,7 +49,10 @@ diagnosis `request_info` and `status`.
      registry refuses anything else with the reason. The app shows its host on a button and opens it only after your
      answer has been verified, and only when the holder taps. **It proves nothing**: it is not part of what the proof
      binds, anyone can open a link, so arriving on it says nothing about the holder. Always ask the registry for the
-     `result`, with your own records, as before (`returnUrl` also comes back in `request_info`).
+     `result`, with your own records, as before (`returnUrl` also comes back in `request_info`). **Put no secret in it**: `request_info`
+     shows the request, link included, to anyone who has the request id, and the request id is in the QR code. A link
+     that carries a session token or a one-time code lets whoever scans the code, or reads it over the holder's shoulder,
+     use it.
 4. **Show it to the holder** as a QR code and a link: `ipp://request?c=<registry>&r=<request id>`. The holder's own
    camera app scans it and opens our app; a typed or pasted link works too. The [widget](#the-widget) does this. The
    app answers only the registries its build lists (`KnownRegistries.kt`): a link to any other canister is refused on the
@@ -211,7 +214,8 @@ nothing else: treat it as personal data.
   and uses it, so the machine's clock does not matter to it; any other client must keep its clock synchronised, or
   an expiry close to 86400 seconds gets `Err`. Ten to fifteen minutes is plenty for a holder.
 - **Results are deleted 30 days after the request expired.** `result` then answers nothing. Keep what you need.
-- A scope is 1 to 256 bytes, a return link at most 512. A request takes five proof attempts, then it is `Failed`. Only the requester reads its result.
+- A scope is 1 to 256 bytes, a return link at most 512: a request with a full-length link takes about twice the room in
+  the registry's memory (it is kept until 30 days after the request expired). A request takes five proof attempts, then it is `Failed`. Only the requester reads its result.
 - **Replicated calls are slower than queries** (seconds on the mainnet), and the registry spends cycles on every one.
   Poll every 3 seconds or less often, which is the SDK's default. The widget polls your backend, not the registry; if
   many holders wait at once, let the backend ask the registry once per request and answer the widgets from its own state.
