@@ -5,6 +5,7 @@
 //! `IPP_REGISTRY_MOCK_WASM` the same code built with the `mock-verifier` feature (a test double that checks no
 //! proof, for the tests of the registry's rules). The PocketIC server binary is `POCKET_IC_BIN` (pinned,
 //! checksummed: see `canisters/scripts/fetch-tools.sh`).
+pub mod files;
 pub mod protocol;
 pub mod registry;
 

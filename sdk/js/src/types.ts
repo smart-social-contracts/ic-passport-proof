@@ -69,6 +69,8 @@ export interface RequestInfo {
   attempts: number;
   maxAttempts: number;
   environment: string;
+  /** Where the requester asked the app to offer to send the holder back after an answer (https, at most 512 bytes). */
+  returnUrl?: string;
 }
 
 export interface RegistryStatus {

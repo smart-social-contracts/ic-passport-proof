@@ -38,8 +38,8 @@ test("createRequest sends the query as a mask and an age, with the expiry from n
 
   assert.equal(calls.length, 1);
   assert.equal(calls[0].methodName, "create_request");
-  const [spec] = IDL.decode([RequestSpecIdl], calls[0].arg) as [{ scope: string; mask: number; min_age: number; expires_at_ns: bigint }];
-  assert.deepEqual(spec, { scope: "club", mask: 15, min_age: 18, expires_at_ns: BigInt(NOW_MS + 600_000) * 1_000_000n });
+  const [spec] = IDL.decode([RequestSpecIdl], calls[0].arg) as [{ scope: string; mask: number; min_age: number; expires_at_ns: bigint; return_url: [] | [string] }];
+  assert.deepEqual(spec, { scope: "club", mask: 15, min_age: 18, expires_at_ns: BigInt(NOW_MS + 600_000) * 1_000_000n, return_url: [] });
   assert.deepEqual(request, {
     registry: REGISTRY,
     requestId: 4242n,
@@ -48,6 +48,21 @@ test("createRequest sends the query as a mask and an age, with the expiry from n
     expiresAtNs: BigInt(NOW_MS + 600_000) * 1_000_000n,
     link: `ipp://request?c=${REGISTRY}&r=4242`,
   });
+});
+
+test("createRequest sends the return link when given one, and it is not part of the query", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: NOW_MS });
+  const { client, calls } = clientWith(() => IDL.encode([CreateRequestResultIdl], [{ Ok: 9n }]));
+  const request = await client.createRequest({ scope: "club", minAge: 18, returnUrl: "https://service.example/done?r=1" });
+  const [spec] = IDL.decode([RequestSpecIdl], calls[0].arg) as [{ return_url: [] | [string]; mask: number }];
+  assert.deepEqual(spec.return_url, ["https://service.example/done?r=1"]);
+  assert.equal(spec.mask, 2);
+  assert.deepEqual(request.query, { minAge: 18 });
+});
+
+test("a return link the registry refuses is a RegistryRefused with its reason", async () => {
+  const { client } = clientWith(() => IDL.encode([CreateRequestResultIdl], [{ Err: "return_url must start with https://" }]));
+  await assert.rejects(client.createRequest({ scope: "club", returnUrl: "http://service.example/" }), (error: Error) => error instanceof RegistryRefused && /https/.test(error.message));
 });
 
 test("createRequest counts the expiry from the network's clock, not the machine's", async (t) => {
@@ -186,6 +201,7 @@ function infoReply(changes: Record<string, unknown>) {
     attempts: 0,
     max_attempts: 5,
     environment: "production",
+    return_url: [],
     ...changes,
   };
   return IDL.encode([IDL.Opt(RequestInfoIdl)], [[info]]);

@@ -11,6 +11,7 @@ on:
       - "canisters/**"
       - "crypto-py/**"
       - "circuits/**"
+      - "app/prover-native/srs.sh"
       - "tools/synthetic-passport/**"
       - ".github/workflows/canisters.yml"
 

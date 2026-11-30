@@ -98,7 +98,7 @@ fn allowlist_changes_are_controller_only_and_logged() {
 fn a_call_that_would_be_refused_is_dropped_at_the_door_and_costs_nothing() {
     let r = Reg::new(true);
     let stranger = principal("stranger");
-    let spec = |r: &Reg| RequestSpec { scope: "s".into(), mask: 0, min_age: 0, expires_at_ns: r.env.now_ns() + 300_000_000_000 };
+    let spec = |r: &Reg| RequestSpec { scope: "s".into(), mask: 0, min_age: 0, expires_at_ns: r.env.now_ns() + 300_000_000_000, return_url: None };
 
     let (res, used) = r.env.update_measured::<_, ApiResult<u64>>(r.id, stranger, "create_request", (spec(&r),), &[r.id]);
     let e = res.expect_err("the ingress message is rejected: nothing ran");

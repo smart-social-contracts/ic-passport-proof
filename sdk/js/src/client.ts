@@ -53,6 +53,13 @@ export interface NewRequest extends Query {
   scope: string;
   /** How long the request stays open. Default 900 (15 minutes), at most 86400 (24 hours). */
   expiresInSeconds?: number;
+  /**
+   * Where the app offers to send the holder back after an answer: an `https://` link of at most 512 bytes, printable
+   * ASCII, with a host name, without a user name, a fragment (`#...`) or a backslash. The registry refuses any other
+   * with a reason. The app shows the host and opens the link only after a verified answer: it is not part of what the
+   * proof binds, so never treat arriving on it as proof of anything.
+   */
+  returnUrl?: string;
 }
 
 /** A request the registry created: what to show the holder, and what to check in the answer. */
@@ -107,7 +114,7 @@ export class RegistryClient {
 
   /** Creates a request; the caller becomes its requester. Throws `RegistryRefused` if the registry says no. */
   async createRequest(input: NewRequest): Promise<IssuedRequest> {
-    const { scope, expiresInSeconds = DEFAULT_EXPIRY_SECONDS, ...query } = input;
+    const { scope, expiresInSeconds = DEFAULT_EXPIRY_SECONDS, returnUrl, ...query } = input;
     checkScope(scope);
     if (!(expiresInSeconds > 0 && expiresInSeconds <= MAX_EXPIRY_SECONDS)) {
       throw new RangeError(`expiresInSeconds must be more than 0 and at most ${MAX_EXPIRY_SECONDS}`);
@@ -116,7 +123,7 @@ export class RegistryClient {
     await this.syncTime();
     const networkNowMs = Date.now() + this.agent.getTimeDiffMsecs(); // the registry judges the expiry by the network's clock
     const expiresAtNs = BigInt(networkNowMs) * 1_000_000n + BigInt(Math.round(expiresInSeconds * 1000)) * 1_000_000n;
-    const spec = { scope, mask, min_age: minAge, expires_at_ns: expiresAtNs };
+    const spec = { scope, mask, min_age: minAge, expires_at_ns: expiresAtNs, return_url: returnUrl === undefined ? [] : [returnUrl] };
     const answer = (await this.call("create_request", [RequestSpecIdl], [spec], CreateRequestResultIdl)) as { Ok?: bigint; Err?: string };
     if (answer.Err !== undefined || answer.Ok === undefined) throw new RegistryRefused(answer.Err ?? "no request id");
     return { registry: this.registry, requestId: answer.Ok, scope, query, expiresAtNs, link: buildDeepLink(this.registry, answer.Ok) };

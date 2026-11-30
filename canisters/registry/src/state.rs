@@ -24,6 +24,8 @@
 //! | 14 | `log` | B-tree | seq (u64) | [`StoredLogEntry`]: the append-only change log |
 //! | 15 | `metrics` | B-tree | method name | [`MetricRow`] |
 //! | 16 | `vkeys` | B-tree | circuit_id | [`StoredVk`]: a verification key |
+//! | 17 | `file_chunks` | B-tree | sha256 of a chunk | offset of the chunk in memory 18 (files.rs) |
+//! | 18 | `file_data` | raw bytes | | the stored chunks, one after the other in the order they were uploaded |
 //!
 //! Records are stored in Candid (self-describing, so a later version can add an optional field and still read the old
 //! records); keys and the fixed-size values use `ic-stable-structures`' own encodings of integers, byte arrays,
@@ -69,11 +71,13 @@ pub struct Config {
     pub next_proposal_id: u64,
     /// The registration token bucket: (tokens in millionths, the time it was last refilled). None: full.
     pub registration_bucket: Option<(i64, u64)>,
+    /// Bytes of memory 18 in use: where the next stored chunk goes. None: nothing stored.
+    pub file_bytes: Option<u64>,
 }
 
 impl Default for Config {
     fn default() -> Self {
-        Config { test_mode: false, next_proposal_id: 1, registration_bucket: None }
+        Config { test_mode: false, next_proposal_id: 1, registration_bucket: None, file_bytes: None }
     }
 }
 
@@ -102,6 +106,8 @@ pub struct Request {
     pub attempts: u32,
     /// Registrations that reached the verifier.
     pub registrations: u32,
+    /// Absent in requests stored before the field existed.
+    pub return_url: Option<String>,
 }
 
 #[derive(CandidType, Deserialize, Clone, Debug)]
@@ -276,6 +282,8 @@ pub struct State {
     pub log: StableBTreeMap<u64, StoredLogEntry, Memory>,
     pub metrics: StableBTreeMap<String, MetricRow, Memory>,
     pub vkeys: StableBTreeMap<String, StoredVk, Memory>,
+    pub file_chunks: StableBTreeMap<[u8; 32], u64, Memory>,
+    pub file_data: Memory,
 }
 
 impl State {
@@ -301,6 +309,8 @@ impl State {
             log: StableBTreeMap::init(at(14)),
             metrics: StableBTreeMap::init(at(15)),
             vkeys: StableBTreeMap::init(at(16)),
+            file_chunks: StableBTreeMap::init(at(17)),
+            file_data: at(18),
         }
     }
 
@@ -357,6 +367,44 @@ mod tests {
         assert_eq!(DocTree::from_bytes(bytes), stored);
         let roots = Roots(vec![[7; 32], [8; 32]]);
         assert_eq!(Roots::from_bytes(roots.to_bytes()), roots);
+    }
+
+    /// A request stored by a version that had no return link reads back with none.
+    #[test]
+    fn a_request_stored_before_return_urls_existed_is_read_back_without_one() {
+        #[derive(CandidType)]
+        struct Before {
+            requester: Principal,
+            scope: String,
+            mask: u8,
+            min_age: u8,
+            expires_at_ns: u64,
+            created_at_ns: u64,
+            nonce: ByteBuf,
+            scope_id: ByteBuf,
+            query_hash: ByteBuf,
+            binding: ByteBuf,
+            state: RequestState,
+            attempts: u32,
+            registrations: u32,
+        }
+        let old = Before {
+            requester: Principal::anonymous(),
+            scope: "s".into(),
+            mask: 3,
+            min_age: 18,
+            expires_at_ns: 9,
+            created_at_ns: 1,
+            nonce: ByteBuf::from(vec![1]),
+            scope_id: ByteBuf::from(vec![2]),
+            query_hash: ByteBuf::from(vec![3]),
+            binding: ByteBuf::from(vec![4]),
+            state: RequestState::Open,
+            attempts: 2,
+            registrations: 1,
+        };
+        let read = Request::from_bytes(Cow::Owned(Encode!(&old).unwrap()));
+        assert_eq!((read.scope.as_str(), read.attempts, read.registrations, read.return_url), ("s", 2, 1, None));
     }
 
     /// What an upgrade does: the heap goes, the memory stays, and the state is opened again from it.

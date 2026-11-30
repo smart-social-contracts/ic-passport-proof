@@ -49,7 +49,7 @@ fn request_lifecycle_and_cost() {
     assert!(e.contains("anonymous"), "{e}");
 
     let (res, cycles) = r.env.update_measured::<_, ApiResult<u64>>(r.id, r.requester, "create_request",
-        (RequestSpec { scope: "age-check".into(), mask: 7, min_age: 18, expires_at_ns: r.env.now_ns() + 300_000_000_000 },),
+        (RequestSpec { scope: "age-check".into(), mask: 7, min_age: 18, expires_at_ns: r.env.now_ns() + 300_000_000_000, return_url: None },),
         &[r.id]);
     let rid = res.unwrap().unwrap();
     record_measurement(json!({"canister": "registry", "call": "create_request",

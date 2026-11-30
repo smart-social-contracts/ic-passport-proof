@@ -18,6 +18,7 @@ pub struct RequestSpec {
     pub mask: u8,
     pub min_age: u8,
     pub expires_at_ns: u64,
+    pub return_url: Option<String>,
 }
 
 #[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -49,6 +50,7 @@ pub struct RequestInfo {
     pub attempts: u32,
     pub max_attempts: u32,
     pub environment: String,
+    pub return_url: Option<String>,
 }
 
 #[derive(CandidType, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -241,6 +243,7 @@ impl Reg {
             mask,
             min_age,
             expires_at_ns: self.env.now_ns() + ttl_secs * 1_000_000_000,
+            return_url: None,
         };
         self.env.update(self.id, who, "create_request", (spec,)).unwrap_or_else(Err)
     }

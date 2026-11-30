@@ -20,7 +20,9 @@ pub mod crypto;
 pub mod dates;
 pub mod der;
 pub mod door;
+pub mod files;
 pub mod proposals;
+pub mod return_url;
 pub mod rules;
 pub mod state;
 #[cfg(test)]
@@ -269,6 +271,35 @@ fn verify(circuit_id: String, proof: ByteBuf, public_inputs: ByteBuf) -> Result<
     verify_and_count(&circuit_id, &proof, &public_inputs)
 }
 
+// ---- files -------------------------------------------------------------------------------------------------------
+
+/// Anyone. Stores chunk `index` of the file `file_id` of the manifest, if `bytes` is exactly that chunk (its length and
+/// sha256) and it is not stored yet. Returns what is still missing of the file.
+#[ic_cdk::update]
+fn upload_chunk(file_id: String, index: u32, bytes: ByteBuf) -> Result<FileStatus, String> {
+    let status = change(|s| files::upload(s, &file_id, index, &bytes))?;
+    record_metric("upload_chunk");
+    Ok(status)
+}
+
+/// Every file of the manifest and which of its chunks are not stored yet.
+#[ic_cdk::query]
+fn files() -> Vec<FileStatus> {
+    read(files::list)
+}
+
+/// The HTTP gateway's entry: `GET /files/<file id>` (and `?chunk=<n>` for one chunk). Answers are not certified.
+#[ic_cdk::query]
+fn http_request(request: HttpRequest) -> HttpResponse {
+    read(|s| files::http_request(s, canister_self(), &request))
+}
+
+/// The gateway's callback for the chunks of a file after the first.
+#[ic_cdk::query]
+fn http_request_streaming_callback(token: StreamingToken) -> StreamingCallbackHttpResponse {
+    read(|s| files::streaming_callback(s, &token)).unwrap_or_else(|reason| ic_cdk::trap(&reason))
+}
+
 // ---- operations --------------------------------------------------------------------------------------------------
 
 /// Entries seq = start .. start+limit (at most 1000). The log is append-only.
@@ -302,7 +333,7 @@ ic_cdk::export_candid!();
 
 #[cfg(test)]
 mod tests {
-    use candid_parser::utils::{service_equal, CandidSource};
+    use candid_parser::utils::{service_compatible, service_equal, CandidSource};
 
     /// registry.did is the published interface, written by hand in the form the app's and the SDK's tests read (one
     /// type per line). It must describe exactly the service this code exports.
@@ -312,5 +343,16 @@ mod tests {
         let exported = super::__export_service();
         service_equal(CandidSource::Text(&exported), CandidSource::File(&path))
             .unwrap_or_else(|e| panic!("registry.did and the code differ: {e}\nthe code exports:\n{exported}"));
+    }
+
+    /// The interface only gains: whatever a client of the interface before the return link and the files (the file in
+    /// tests/fixtures) sent or decoded still works. An argument may gain an optional field, a result any field, and the
+    /// service new methods; changing a type or removing a method would fail this.
+    #[test]
+    fn a_client_of_the_interface_before_the_return_link_and_the_files_still_works() {
+        let before = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/registry-before-return-url-and-files.did");
+        let exported = super::__export_service();
+        service_compatible(CandidSource::Text(&exported), CandidSource::File(&before))
+            .unwrap_or_else(|e| panic!("this interface cannot stand in for the one before it: {e}"));
     }
 }
