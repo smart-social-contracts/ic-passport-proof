@@ -325,8 +325,11 @@ is made, the chip that goes on to the proof is the one without DG2 (`ChipData.wi
   components while it reads the header: the input is at most 1 MiB, and the SIZ marker segment (found at the start of a bare
   codestream, or in the first `jp2c` box of a JP2 file) must say 1 to 4 components of at most 16 bits, a picture of at most
   4096 pixels a side and 2 million pixels, a sane tile grid, and at most 1024 tiles. The other components cannot be larger than
-  the picture's grid, so that bounds them all. After the header, the size of **every** component, and the sum, is checked
-  again. It decodes only from the array it is handed, sets no message handler, and returns null for anything it does not
+  the picture's grid, so that bounds them all. The marker segments after SIZ are walked too (`markers_acceptable`): the main
+  header's COD and COC may ask for at most 16 quality layers, 10 wavelet levels and precincts of at least 16 samples, no HT
+  code-blocks, no POC anywhere, and the tile-part headers may carry no COD, COC or POC at all. That came from the fuzzer: a
+  kilobyte asking for 63491 layers and 28 levels kept the decoder busy for more than twenty seconds (the input is kept as a
+  regression test, `fuzz/regressions`). After the header, the size of **every** component, and the sum, is checked again. It decodes only from the array it is handed, sets no message handler, and returns null for anything it does not
   accept; the picture is decoded at the smallest scale that still has the kept size (a JPEG 2000 codestream can leave its
   finest levels out), which also keeps the memory small; a codestream with no level to leave out is decoded whole (OpenJPEG
   keeps a reduction it has refused, and the decoder then reads outside its table: a crash found in review, tested now).

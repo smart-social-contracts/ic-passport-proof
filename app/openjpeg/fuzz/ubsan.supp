@@ -1,6 +1,0 @@
-# Suppressions of the fuzz run (fuzz.sh). Each is a report that is not a memory error, with the reason.
-#
-# OpenJPEG adds the length of an empty band to a null pointer ("a += dwt->sn" in opj_v8dwt_interleave_h): a zero offset to a null
-# pointer, which C leaves undefined and every compiler turns into no instruction. Found after 360 thousand runs; it reads or
-# writes nothing.
-pointer-overflow:dwt.c

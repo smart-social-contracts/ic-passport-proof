@@ -25,5 +25,5 @@ exported="$(nm -D --defined-only "$WORK/build/libippjp2.so" | awk '{print $3}')"
   || { echo "libippjp2.so exports: $exported" >&2; exit 1; }
 
 javac -d "$WORK/classes" "$HERE/src/main/java/org/smartsocialcontracts/passportproof/jp2/Jpeg2000.java" "$HERE/tests/JniSmoke.java"
-java -Djava.library.path="$WORK/build" -cp "$WORK/classes" JniSmoke "$REPO/tools/synthetic-passport/faces"
+java -Djava.library.path="$WORK/build" -cp "$WORK/classes" JniSmoke "$REPO/tools/synthetic-passport/faces" "$HERE/fuzz/regressions"
 echo "host test of the JPEG 2000 decoder passed"

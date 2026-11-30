@@ -13,13 +13,16 @@ import org.smartsocialcontracts.passportproof.jp2.Jpeg2000;
  */
 public class JniSmoke {
     private static File faces;
+    private static File regressions;
     private static BufferedImage reference;
 
     public static void main(String[] args) throws Exception {
         faces = new File(args[0]);
+        regressions = new File(args[1]);
         reference = ImageIO.read(new File(faces, "face.png"));
         // First, while the process is still small: what a file promises is refused before OpenJPEG allocates for it.
         refusesPicturesThatPromiseTooMuchBeforeAllocatingForThem();
+        aCodingStyleThatAsksForTooMuchWorkIsRefusedAtOnce();
         losslessPictureComesBackExactly();
         aPictureWithOneResolutionLevelIsDecodedWholeAndDoesNotCrash();
         aCodestreamThatSaysItIsHighThroughputIsRefused();
@@ -105,6 +108,37 @@ public class JniSmoke {
         lying[12 + 20 + 3] = (byte) 200;
         check(decode(lying, 144, 192) == null, "a box longer than the file");
         check(decode(Arrays.copyOf(jp2(codestream(100, 100, 100, 100, components(3, 1))), 40), 144, 192) == null, "a JP2 file with no codestream");
+    }
+
+    /**
+     * What a small file can ask of the decoder's time: the fuzzer found a kilobyte with 63491 quality layers and 28
+     * resolution levels that kept it busy for more than twenty seconds (and hundreds of megabytes). The coding style of a
+     * good picture with one number changed is refused too: layers, levels.
+     */
+    private static void aCodingStyleThatAsksForTooMuchWorkIsRefusedAtOnce() throws Exception {
+        byte[] found = Files.readAllBytes(new File(regressions, "timeout-63491-layers-28-levels.j2k").toPath());
+        long start = System.nanoTime();
+        check(decode(found, 144, 192) == null, "the fuzzer's slow input");
+        byte[] picture = file("face.j2k");
+        int cod = -1;
+        for (int i = 0; i + 14 < picture.length && cod < 0; i++) {
+            if (picture[i] == (byte) 0xFF && picture[i + 1] == 0x52) cod = i;
+        }
+        check(cod > 0, "a COD marker");
+        // COD: marker (2), Lcod (2), Scod (1), progression (1), layers (2), colour transform (1), levels (1) ...
+        byte[] layers = picture.clone();
+        layers[cod + 6] = (byte) 0xFF;
+        layers[cod + 7] = (byte) 0xFF;
+        check(decode(layers, 144, 192) == null, "65535 layers");
+        byte[] fewer = picture.clone();
+        fewer[cod + 6] = 0;
+        fewer[cod + 7] = 17;
+        check(decode(fewer, 144, 192) == null, "17 layers");
+        byte[] levels = picture.clone();
+        levels[cod + 9] = 28;
+        check(decode(levels, 144, 192) == null, "28 levels");
+        check((System.nanoTime() - start) / 1_000_000 < 2000, "refused at once, not after a long decode");
+        check(decode(picture, 144, 192) != null, "the picture itself is fine");
     }
 
     /** One resolution level, none to leave out: OpenJPEG keeps a refused reduction and read outside its table (a crash). */

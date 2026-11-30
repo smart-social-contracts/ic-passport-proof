@@ -4,7 +4,9 @@
  * What goes in is untrusted: the chip's bytes match the hash in its security object, but nothing on the phone checks
  * who signed that object. So what the file promises is read and limited before OpenJPEG is given the file: the SIZ
  * marker segment that opens every codestream (the picture's size, its number of components, its tiles) is parsed here
- * first, because OpenJPEG allocates for the tiles and the components while it reads that header. Whatever it then reads
+ * first, because OpenJPEG allocates for the tiles and the components while it reads that header, and so are the marker
+ * segments that follow it (markers_acceptable), because a file of a thousand bytes can ask for 63491 quality layers and
+ * 28 resolution levels and keep a decoder busy for twenty seconds (a finding of the fuzzer). Whatever OpenJPEG then reads
  * is checked again, for every component. Every failure ends in the same way: the function returns null. The library is
  * given no file, no network and no logging: it reads from the array it is handed, and no message handler is set, so it
  * prints nothing. HTJ2K (the high throughput code-blocks) is left out: ht_stub.c refuses it.
@@ -26,6 +28,10 @@
 #define MAX_PIXELS 2000000
 #define MAX_COMPONENTS 4
 #define MAX_TILES 1024
+/* What a coding style may ask of the decoder: face pictures use one to a dozen layers and five or six wavelet levels. */
+#define MAX_LAYERS 16
+#define MAX_DECOMPOSITION_LEVELS 10
+#define MIN_PRECINCT_EXPONENT 4
 #define MAX_WANTED_SIDE 4096
 #define STREAM_BUFFER 65536
 
@@ -205,6 +211,76 @@ static int siz_acceptable(const uint8_t *cs, size_t length) {
     return 1;
 }
 
+/*
+ * The parameters of a coding style (SPcod of a COD segment, SPcoc of a COC segment, ISO/IEC 15444-1 A.6.1, A.6.2): the number
+ * of decomposition levels, the code-block size and style, the transform, and the precinct sizes if [precincts] says they are
+ * given. [length] is what is left of the segment. HT code-blocks (style bit 0x40) are refused here, as the decoder would.
+ */
+static int coding_style_acceptable(const uint8_t *parameters, size_t length, int precincts) {
+    if (length < 5) return 0;
+    unsigned levels = parameters[0];
+    if (levels > MAX_DECOMPOSITION_LEVELS) return 0;
+    unsigned width_exponent = (unsigned)(parameters[1] & 0x0F) + 2, height_exponent = (unsigned)(parameters[2] & 0x0F) + 2;
+    if (width_exponent > 10 || height_exponent > 10 || width_exponent + height_exponent > 12) return 0;
+    if (parameters[3] & 0xC0) return 0;
+    if (precincts) {
+        if (length < 5 + (size_t)levels + 1) return 0;
+        for (unsigned r = 0; r <= levels; r++) {
+            uint8_t size = parameters[5 + r];
+            if ((size & 0x0F) < MIN_PRECINCT_EXPONENT || (size >> 4) < MIN_PRECINCT_EXPONENT) return 0;
+        }
+    }
+    return 1;
+}
+
+/*
+ * The marker segments after SIZ, up to the end of the codestream, with the limits above: the main header's COD and COC may
+ * not ask for more than MAX_LAYERS layers, MAX_DECOMPOSITION_LEVELS levels or precincts smaller than 16 samples; the headers
+ * of the tile-parts may carry no COD, COC or POC at all (so the limits hold for every tile), and no POC is accepted anywhere
+ * (progression order changes make the number of packets a product nobody bounded). The segments are walked by their own
+ * lengths, and each tile-part by the Psot of its SOT, as a decoder does: a malformed length ends the walk and the picture.
+ */
+static int markers_acceptable(const uint8_t *cs, size_t length) {
+    size_t position = 4 + (size_t)be16(cs + 4); /* SOC, then SIZ with its two marker bytes and its Lsiz bytes */
+    size_t tile_part_end = 0;
+    int in_tile_part = 0;
+    while (position + 2 <= length) {
+        if (cs[position] != 0xFF) return 0;
+        unsigned marker = cs[position + 1];
+        if (marker == 0xD9) return 1; /* EOC */
+        if (marker == 0x93) {         /* SOD: what follows is the tile-part's data, to its end */
+            if (tile_part_end == 0) return 1; /* Psot 0: to the end of the codestream */
+            if (tile_part_end < position + 2 || tile_part_end > length) return 0;
+            position = tile_part_end;
+            in_tile_part = 0;
+            continue;
+        }
+        if (position + 4 > length) return 0;
+        size_t segment = be16(cs + position + 2); /* counts its own two length bytes */
+        if (segment < 2 || position + 2 + segment > length) return 0;
+        const uint8_t *body = cs + position + 4;
+        size_t body_length = segment - 2;
+        if (marker == 0x90) { /* SOT: Isot (2), Psot (4), TPsot (1), TNsot (1) */
+            if (body_length != 8) return 0;
+            uint64_t psot = be32(body + 2);
+            if (psot != 0 && psot < 14) return 0;
+            tile_part_end = psot == 0 ? 0 : position + (size_t)psot;
+            in_tile_part = 1;
+        } else if (marker == 0x5F) { /* POC */
+            return 0;
+        } else if (marker == 0x52) { /* COD: Scod (1), progression (1), layers (2), colour transform (1), then SPcod */
+            if (in_tile_part || body_length < 5 + 5) return 0;
+            if (be16(body + 2) < 1 || be16(body + 2) > MAX_LAYERS) return 0;
+            if (!coding_style_acceptable(body + 5, body_length - 5, body[0] & 1)) return 0;
+        } else if (marker == 0x53) { /* COC: Ccoc (1 byte with at most 256 components), Scoc (1), then SPcoc */
+            if (in_tile_part || body_length < 2 + 5) return 0;
+            if (!coding_style_acceptable(body + 2, body_length - 2, body[1] & 1)) return 0;
+        }
+        position += 2 + segment;
+    }
+    return 1;
+}
+
 /* What OpenJPEG read, checked for every component, not only the first: their sizes and the sum of them. */
 static int header_acceptable(const opj_image_t *image) {
     if (image->numcomps < 1 || image->numcomps > MAX_COMPONENTS || image->comps == NULL) return 0;
@@ -230,7 +306,10 @@ static jint *decode(const uint8_t *bytes, size_t size, int wanted_width, int wan
         return NULL;
     }
     /* Before OpenJPEG sees a byte: what the picture promises must be small. */
-    if (!codestream_of(bytes, size, &codestream, &codestream_length) || !siz_acceptable(codestream, codestream_length)) return NULL;
+    if (!codestream_of(bytes, size, &codestream, &codestream_length) || !siz_acceptable(codestream, codestream_length) ||
+        !markers_acceptable(codestream, codestream_length)) {
+        return NULL;
+    }
 
     Source source = {bytes, size, 0};
     opj_stream_t *stream = opj_stream_create(STREAM_BUFFER, OPJ_TRUE);

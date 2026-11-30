@@ -16,9 +16,12 @@ CMAKE="${CMAKE:-$(command -v cmake || true)}"
 
 rm -rf "$WORK"
 mkdir -p "$WORK/build" "$WORK/corpus" "$WORK/crashes"
-# Not the "function" check of UBSan: OpenJPEG calls its codec functions through pointers of another type on every decode (openjpeg.c),
-# which stops every run at its first call and says nothing about memory.
-sanitize="-fsanitize=address,undefined,fuzzer-no-link -fno-sanitize=function -fno-sanitize-recover=undefined -fno-omit-frame-pointer -g -O1"
+# Two checks of UBSan are left out, for reasons that are not about memory: "function", because OpenJPEG calls its codec functions
+# through pointers of another type on every decode (openjpeg.c), which stops every run at its first call; and "pointer-overflow",
+# which reports a zero offset added to a null pointer (dwt.c, in the inverse wavelet of an empty band: C leaves it undefined and
+# every compiler turns it into no instruction; it was found after 360 thousand runs and again, in another function, after 560
+# thousand). AddressSanitizer still stops every real out-of-bounds access, use after free and leak.
+sanitize="-fsanitize=address,undefined,fuzzer-no-link -fno-sanitize=function,pointer-overflow -fno-sanitize-recover=undefined -fno-omit-frame-pointer -g -O1"
 # libFuzzer is C++: the linker needs the system's libstdc++, which clang (the NDK's does not know this machine's gcc) may not find.
 cxx_directory="$(dirname "$(c++ -print-file-name=libstdc++.so)")"
 "$CMAKE" -S "$HERE/src/main/cpp" -B "$WORK/build" -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER="$CLANG" \
@@ -32,7 +35,7 @@ if [ "${FUZZ_FACES:-0}" = 1 ]; then cp "$REPO"/tools/synthetic-passport/faces/*.
 export ASAN_OPTIONS=allocator_may_return_null=1:detect_leaks=1:abort_on_error=0
 # A stack with names in it: llvm-symbolizer next to the clang that built it.
 export ASAN_SYMBOLIZER_PATH="$(dirname "$CLANG")/llvm-symbolizer"
-export UBSAN_OPTIONS=print_stacktrace=1:suppressions="$HERE/fuzz/ubsan.supp"
+export UBSAN_OPTIONS=print_stacktrace=1
 # A few kilobytes are what the seeds are; with FUZZ_FACES=1 set FUZZ_MAX_LEN=100000.
 "$WORK/build/fuzz_decode" -max_total_time="$SECONDS_TO_RUN" -max_len=${FUZZ_MAX_LEN:-20000} -rss_limit_mb=2048 -timeout=20 \
   -dict="$HERE/fuzz/jpeg2000.dict" -artifact_prefix="$WORK/crashes/" "$WORK/corpus"
