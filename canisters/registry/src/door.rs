@@ -30,8 +30,8 @@ use crate::state::State;
 use crate::types::{ApiResult, Proof};
 
 /// Updates that only controllers may call.
-const CONTROLLER_METHODS: [&str; 7] =
-    ["propose_update", "apply_update", "add_requester", "remove_requester", "set_vk", "remove_vk", "verify"];
+const CONTROLLER_METHODS: [&str; 8] =
+    ["propose_update", "apply_update", "add_requester", "remove_requester", "set_vk", "remove_vk", "verify", "prune_chunks"];
 
 /// Queries. The largest argument any of them takes is a circuit id.
 const QUERIES: [&str; 17] = [

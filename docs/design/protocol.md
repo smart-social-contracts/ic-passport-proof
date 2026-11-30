@@ -168,6 +168,7 @@ propose_update / apply_update                                   // controllers o
 requesters     : () -> (vec principal) query                    // who may create requests
 add_requester / remove_requester : (principal) -> (Result<LogEntry, text>)   // controllers only
 upload_chunk   : (text, nat32, blob) -> (Result<FileStatus, text>)  // anyone: file id, chunk index, the chunk (files, below)
+prune_chunks   : () -> (Result<LogEntry, text>)                  // controllers only: forget chunks the manifest no longer names
 files          : () -> (vec FileStatus) query                    // which files the canister holds completely
 http_request / http_request_streaming_callback                  // the HTTP gateway's reads of /files/<file id>
 set_vk         : (text, blob, variant { zk; plain }) -> (Result<blob, text>)  // controllers only: circuit_id, key, flavour

@@ -14,7 +14,8 @@
 //!
 //! **Storage.** The chunks are written one after the other in one stable memory (the layout is in state.rs); a map
 //! from chunk sha256 to offset says which are there. Keyed by hash, the data survives an upgrade that changes the
-//! manifest: a chunk the new manifest still names is still stored, and the ones it no longer names stay (unused).
+//! manifest: a chunk the new manifest still names is still stored, and the ones it no longer names stay until a
+//! controller has them pruned (`prune_chunks`), which also closes the gaps they leave.
 //!
 //! **Serving** is the HTTP gateway protocol's `http_request` (a query): `GET /files/<file id>` answers the first chunk
 //! and a streaming callback that the gateway calls for the others and joins into one response, as each message of the
@@ -29,6 +30,7 @@ use serde::Deserialize;
 use serde_bytes::ByteBuf;
 use sha2::{Digest, Sha256};
 
+use crate::rules::{self, Ctx};
 use crate::state::State;
 use crate::types::*;
 
@@ -167,6 +169,64 @@ pub fn upload(s: &mut State, file_id: &str, index: u32, bytes: &[u8]) -> ApiResu
     s.file_chunks.insert(hash, at);
     s.update_config(|c| c.file_bytes = Some(at + bytes.len() as u64));
     Ok(status(s, file))
+}
+
+/// What `prune` removed and kept: (chunks, bytes) of each.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Pruned {
+    pub removed: (u64, u64),
+    pub kept: (u64, u64),
+}
+
+/// Removes the stored chunks that `manifest` does not name, and moves the ones it names to the start of the memory, so
+/// that the next uploads use the space again. (Stable memory itself never shrinks: what was grown stays allocated, and
+/// is paid for, but is not needed again.) The chunks lie one after the other, so a chunk's length is the distance to
+/// the next one.
+pub fn prune(s: &mut State, manifest: &Manifest) -> Pruned {
+    let mut wanted = std::collections::HashSet::new();
+    manifest.files.iter().for_each(|f| wanted.extend(f.chunks.iter().copied()));
+    let mut stored: Vec<(u64, Hash)> = s.file_chunks.iter().map(|e| (e.value(), *e.key())).collect();
+    stored.sort();
+    let used = s.config.get().file_bytes.unwrap_or(0);
+    let ends: Vec<u64> = stored.iter().skip(1).map(|(at, _)| *at).chain([used]).collect();
+    let (mut removed, mut kept, mut end) = ((0, 0), (0, 0), 0);
+    for ((at, hash), next) in stored.into_iter().zip(ends) {
+        let len = (next - at) as usize;
+        if !wanted.contains(&hash) {
+            s.file_chunks.remove(&hash);
+            removed = (removed.0 + 1, removed.1 + len as u64);
+            continue;
+        }
+        if at != end {
+            // read it whole before writing: the two places may overlap
+            let mut bytes = vec![0; len];
+            s.file_data.read(at, &mut bytes);
+            s.file_data.write(end, &bytes);
+            s.file_chunks.insert(hash, end);
+        }
+        end += len as u64;
+        kept = (kept.0 + 1, kept.1 + len as u64);
+    }
+    s.update_config(|c| c.file_bytes = Some(end));
+    Pruned { removed, kept }
+}
+
+/// Controllers only: `prune` with the manifest of this build, logged in the change log. Refused if it would remove
+/// nothing.
+pub fn prune_chunks(s: &mut State, ctx: &Ctx, manifest: &Manifest) -> ApiResult<LogEntry> {
+    if !rules::is_authorised(ctx, "prune_chunks") {
+        return Err("not authorised: only controllers may call prune_chunks".into());
+    }
+    let pruned = prune(s, manifest);
+    if pruned.removed.0 == 0 {
+        return Err("every stored chunk is one the manifest names: there is nothing to prune".into());
+    }
+    let summary = format!(
+        "{} chunks ({} bytes) of files the manifest no longer names removed; {} chunks ({} bytes) kept",
+        pruned.removed.0, pruned.removed.1, pruned.kept.0, pruned.kept.1
+    );
+    let seq = s.append_log(ctx.now, ctx.caller, "prune_chunks", summary, &[]);
+    Ok(rules::log_entry(s, seq))
 }
 
 /// Writes `bytes` at `offset` in `memory`, which grows by the pages that are missing.
@@ -416,6 +476,67 @@ mod tests {
         assert_eq!(s.config.get().file_bytes, Some(300), "nothing was stored a second time");
         let response = http_request(&s, canister(), &get("/files/twin.json"));
         assert_eq!((response.status_code, response.body.to_vec()), (200, content));
+    }
+
+    /// The test manifest as a later build might have it, without some of its files.
+    fn manifest_without(ids: &[&str]) -> Manifest {
+        let mut json: serde_json::Value = serde_json::from_str(include_str!("../tests/fixtures/files-test.manifest.json")).unwrap();
+        json["files"].as_array_mut().unwrap().retain(|f| !ids.contains(&f["id"].as_str().unwrap()));
+        Manifest::parse(&json.to_string()).unwrap()
+    }
+
+    #[test]
+    fn pruning_removes_what_the_manifest_no_longer_names_and_closes_the_gaps() {
+        let mut s = new_state(true);
+        for id in ["large.bin", "two-chunks.bin", "small.json"] {
+            upload_all(&mut s, id);
+        }
+        let used = s.config.get().file_bytes.unwrap();
+        let large_bytes = 4 * CHUNK_BYTES + 512 * 1024;
+        let kept_bytes = CHUNK_BYTES + 12345 + 300;
+        assert_eq!(used, (large_bytes + kept_bytes) as u64);
+
+        // a build that has no large.bin: its five chunks go, and the others move down over them
+        let pruned = prune(&mut s, &manifest_without(&["large.bin"]));
+        assert_eq!(pruned, Pruned { removed: (5, large_bytes as u64), kept: (3, kept_bytes as u64) });
+        assert_eq!(s.config.get().file_bytes, Some(kept_bytes as u64));
+        for id in ["two-chunks.bin", "small.json", "twin.json"] {
+            let file = embedded().file(id).unwrap();
+            let content = test_content(id, file.bytes as usize);
+            for (index, chunk) in content.chunks(CHUNK_BYTES).enumerate() {
+                assert_eq!(read_chunk(&s, file, index as u32).unwrap(), chunk, "{id} chunk {index} after it moved");
+            }
+        }
+        assert_eq!(status(&s, embedded().file("large.bin").unwrap()).missing.len(), 5);
+
+        // the space is used again: the same chunks go back in, and nothing is allocated beyond what was
+        upload_all(&mut s, "large.bin");
+        assert_eq!(s.config.get().file_bytes, Some(used));
+        assert_eq!(read_chunk(&s, embedded().file("large.bin").unwrap(), 4).unwrap(), test_content("large.bin", large_bytes)[4 * CHUNK_BYTES..]);
+        // and with the manifest that names everything there is nothing left to remove
+        assert_eq!(prune(&mut s, embedded()), Pruned { removed: (0, 0), kept: (8, used) });
+    }
+
+    #[test]
+    fn only_a_controller_prunes_and_it_is_in_the_change_log() {
+        let mut s = new_state(true);
+        upload_all(&mut s, "large.bin");
+        upload_all(&mut s, "small.json");
+        let later = manifest_without(&["large.bin"]);
+        let log_before = s.log.len();
+        for who in [ctx_of(requester(), T0), ctx_of(Principal::anonymous(), T0)] {
+            assert!(prune_chunks(&mut s, &who, &later).unwrap_err().contains("not authorised"));
+        }
+        assert!(status(&s, embedded().file("large.bin").unwrap()).complete, "a stranger removed nothing");
+        assert_eq!(s.log.len(), log_before);
+
+        let entry = prune_chunks(&mut s, &controller_ctx(), &later).unwrap();
+        assert_eq!((entry.kind.as_str(), entry.seq), ("prune_chunks", log_before));
+        assert!(entry.summary.starts_with("5 chunks (4718592 bytes)"), "{}", entry.summary);
+        assert!(!status(&s, embedded().file("large.bin").unwrap()).complete);
+        // nothing changes, nothing is logged
+        assert!(prune_chunks(&mut s, &controller_ctx(), &later).unwrap_err().contains("nothing to prune"));
+        assert_eq!(s.log.len(), log_before + 1);
     }
 
     fn get(url: &str) -> HttpRequest {

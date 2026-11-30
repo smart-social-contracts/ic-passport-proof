@@ -138,6 +138,18 @@ fn an_upgrade_keeps_the_files_and_the_rest_of_an_upload_goes_on_after_it() {
 }
 
 #[test]
+fn only_a_controller_can_prune_and_a_canister_whose_chunks_are_all_named_has_nothing_to_prune() {
+    let r = Reg::new(true);
+    r.upload_file("small.json", 300);
+    let (answer, used) = r.env.update_measured::<_, ApiResult<LogEntry>>(r.id, principal("stranger"), "prune_chunks", (), &[r.id]);
+    assert!(answer.expect_err("turned away at the door").contains("only controllers may call prune_chunks"));
+    assert_eq!(used[0], 0);
+    let answer: ApiResult<LogEntry> = r.env.update(r.id, r.env.controller, "prune_chunks", ()).unwrap();
+    assert!(answer.unwrap_err().contains("nothing to prune"));
+    assert!(r.files().iter().any(|f| f.file_id == "small.json" && f.complete), "nothing was removed");
+}
+
+#[test]
 fn the_real_canister_names_the_apps_98_files_and_turns_a_wrong_chunk_away_for_nothing() {
     let r = Reg::new(false);
     let listed = r.files();

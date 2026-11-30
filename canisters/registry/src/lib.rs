@@ -282,6 +282,15 @@ fn upload_chunk(file_id: String, index: u32, bytes: ByteBuf) -> Result<FileStatu
     Ok(status)
 }
 
+/// Controllers only. Removes the stored chunks that the manifest of this build no longer names (after an upgrade that
+/// changed it) and reuses their space; the change is in the change log. Refused if there is nothing to remove.
+#[ic_cdk::update]
+fn prune_chunks() -> Result<LogEntry, String> {
+    let entry = change(|s| files::prune_chunks(s, &ctx(), files::embedded()))?;
+    record_metric("prune_chunks");
+    Ok(entry)
+}
+
 /// Every file of the manifest and which of its chunks are not stored yet.
 #[ic_cdk::query]
 fn files() -> Vec<FileStatus> {

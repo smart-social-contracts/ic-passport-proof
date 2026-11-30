@@ -29,6 +29,7 @@ type SetVkResult = variant { Ok : blob; Err : text };
 type UnitResult = variant { Ok : null; Err : text };
 type FileStatus = record { file_id : text; bytes : nat64; sha256 : blob; chunks : nat32; missing : vec nat32; complete : bool };
 type UploadResult = variant { Ok : FileStatus; Err : text };
+type PruneResult = variant { Ok : LogEntry; Err : text };
 type HeaderField = record { text; text };
 type HttpRequest = record { method : text; url : text; headers : vec HeaderField; body : blob; certificate_version : opt nat16 };
 type StreamingToken = record { file_id : text; index : nat32 };
@@ -60,6 +61,7 @@ service : (InitArgs) -> {
   "vk" : (text) -> (opt blob) query;
   "verify" : (text, blob, blob) -> (UnitResult);
   "upload_chunk" : (text, nat32, blob) -> (UploadResult);
+  "prune_chunks" : () -> (PruneResult);
   "files" : () -> (vec FileStatus) query;
   "http_request" : (HttpRequest) -> (HttpResponse) query;
   "http_request_streaming_callback" : (StreamingToken) -> (StreamingCallbackHttpResponse) query;

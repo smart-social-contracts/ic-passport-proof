@@ -52,7 +52,7 @@ writing `requesters = vec {}`). Controllers change the list; every change is an 
   every ingress message it accepts, by the byte, whatever the method then answers. So an ingress call is let in only
   if its method would act on it:
   - the controllers' methods (`propose_update`, `apply_update`, `add_requester`, `remove_requester`, `set_vk`,
-    `remove_vk`, `verify`) only from a controller;
+    `remove_vk`, `verify`, `prune_chunks`) only from a controller;
   - `create_request` only from a listed requester;
   - `submit_proof` and `register_document` only if they pass every check that needs no verification, and are no
     larger than the largest proofs. A proof for an unknown, answered, failed or expired request, with other values
@@ -169,15 +169,19 @@ hold and serve the same files, so that a later app version downloads only the ci
 - **Storage** is in two more stable memories (17, 18 in state.rs): the chunks written one after the other, exactly the
   bytes of the files, and a map from the chunk's sha256 to its place. Keyed by hash, the data survives an upgrade,
   also one with a different manifest: a chunk that the new manifest still names is still there, and one it does not
-  name stays, unused (an upgrade that replaces every file leaves the old 169 MiB behind; reinstalling is the way to
-  clear them). The storage is bounded by the manifest: at most 169 MiB, 0.165 GiB of stable memory.
+  name stays until a controller calls **`prune_chunks() -> Result<LogEntry>`**, which removes the stored chunks the
+  manifest of the build no longer names, moves the others down over the gaps so that the next uploads use the room,
+  and logs it (kind `prune_chunks`, the numbers in the summary). It is refused, and not logged, if there is nothing to
+  remove. Stable memory itself never shrinks, so what was grown stays allocated and paid for: pruning stops it
+  from growing again, and the storage is bounded by the largest manifest the canister has had (169 MiB now,
+  0.165 GiB of stable memory). Moving the survivors costs instructions in proportion to what moves ("Cost" below).
 - **`deploy.sh`** uploads the files, if `IPP_FILES_DIR` names a folder with them (below).
 - **The cost** is in "Cost" below, and the threat in docs/THREAT_MODEL.md, T8.
 
 **Operations**
 
 - `change_log(from, limit)`: append-only `{seq, at, by, kind, summary, proposal_sha256}`; kinds `init`, `upgrade`,
-  `propose`, `csca_update`, `requester_add`, `requester_remove`, `set_vk`, `remove_vk`. `proposal_sha256` is the
+  `propose`, `csca_update`, `requester_add`, `requester_remove`, `set_vk`, `remove_vk`, `prune_chunks`. `proposal_sha256` is the
   sha256 of the proposal text for `propose` and `csca_update`, of the key for `set_vk` and `remove_vk` (the circuit is
   in the summary), and empty otherwise.
 - `status()`: version, environment, crypto implementation, counts. `verifier` is the registry's own id.
