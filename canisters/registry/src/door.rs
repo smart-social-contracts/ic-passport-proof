@@ -9,8 +9,9 @@
 //! - `create_request` only from a listed requester;
 //! - `submit_proof` and `register_document` only if they pass every check that needs no verification, and are no
 //!   larger than the largest proofs the method takes;
-//! - `upload_chunk` only for a chunk the manifest names, of its length and sha256, that is not stored yet: anyone may
-//!   upload, and a chunk is paid for (about 2.2B cycles for 1 MiB of ingress) only if it is one the canister wants;
+//! - `upload_chunk` only for a chunk the manifest names, of its length and sha256, that is not stored yet, and in an
+//!   argument no larger than that chunk and a small envelope: anyone may upload, and a chunk is paid for (about 2.2B
+//!   cycles for 1 MiB of ingress) only if it is one the canister wants;
 //! - the queries, which anyone may also send as replicated calls for a certified answer (the app does, for
 //!   `request_info`), with arguments of at most 1 KiB;
 //! - not the two methods the HTTP gateway reads files with: they answer up to 1 MiB, which a replicated call would
@@ -61,8 +62,11 @@ const SMALL_ARGUMENT_BYTES: usize = 1024;
 /// The most one `Proof` can take in an argument: the largest proof, and room for its circuit id, its public inputs
 /// and the encoding.
 const PROOF_ARGUMENT_BYTES: usize = rules::MAX_PROOF_BYTES + 1024;
-/// The most `upload_chunk` can take: a chunk, and room for the file id, the index and the encoding.
-const CHUNK_ARGUMENT_BYTES: usize = files::CHUNK_BYTES + 1024;
+/// What an `upload_chunk` argument has besides the chunk: the Candid header, the file id (at most 64 bytes), the index
+/// and the length of the chunk.
+const UPLOAD_ENVELOPE_BYTES: usize = 256;
+/// The most `upload_chunk` can take before it is read: a whole chunk and the envelope.
+const CHUNK_ARGUMENT_BYTES: usize = files::CHUNK_BYTES + UPLOAD_ENVELOPE_BYTES;
 
 fn at_most(limit: usize, method: &str, arg: &[u8]) -> ApiResult<()> {
     if arg.len() <= limit {
@@ -106,7 +110,10 @@ pub fn inspect(s: &State, ctx: &Ctx, method: &str, arg: &[u8]) -> ApiResult<()> 
         "upload_chunk" => {
             at_most(CHUNK_ARGUMENT_BYTES, method, arg)?;
             let (file_id, index, bytes): (String, u32, ByteBuf) = decode(method, arg)?;
-            files::check_upload(s, &file_id, index, &bytes).map(|_| ())
+            let (file, _) = files::check_upload(s, &file_id, index, &bytes)?;
+            // Nothing rides along with the chunk: a short last chunk with a megabyte of unread arguments after it would
+            // be charged as ingress by its whole size.
+            at_most(file.chunk_len(index) + UPLOAD_ENVELOPE_BYTES, method, arg)
         }
         _ if FILE_READS.contains(&method) => {
             Err(format!("{method} is read by the HTTP gateway as a query; as a replicated call it is not let in"))
@@ -244,6 +251,19 @@ mod tests {
         // megabytes cannot ride along with a chunk, and garbage does not decode
         let padded = upload_arg("two-chunks.bin", 1, &vec![7; files::CHUNK_BYTES + 2048]);
         assert!(inspect(&s, &anyone, "upload_chunk", &padded).unwrap_err().contains("it takes at most"));
+        // not even after the right chunk: the short last one, with unread arguments behind it, would be paid for by the
+        // size of the whole message
+        let with_padding = |extra: usize| {
+            encode_args(("two-chunks.bin".to_string(), 1u32, ByteBuf::from(last.to_vec()), ByteBuf::from(vec![0; extra]))).unwrap()
+        };
+        assert_eq!(inspect(&s, &anyone, "upload_chunk", &with_padding(0)), Ok(()), "an extra empty argument is nothing");
+        let reason = inspect(&s, &anyone, "upload_chunk", &with_padding(UPLOAD_ENVELOPE_BYTES)).unwrap_err();
+        assert!(reason.contains("it takes at most"), "{reason}");
+        // (a megabyte of it is more than the decoder will skip, so that is refused for that)
+        assert!(inspect(&s, &anyone, "upload_chunk", &with_padding(900_000)).is_err());
+        // the longest file id still fits in the envelope
+        let longest = upload_arg(&"a".repeat(64), u32::MAX, first);
+        assert!(longest.len() < first.len() + UPLOAD_ENVELOPE_BYTES, "{} bytes for a chunk of {}", longest.len(), first.len());
         for garbage in [vec![], b"DIDL".to_vec(), encode_args(("two-chunks.bin",)).unwrap()] {
             assert!(inspect(&s, &anyone, "upload_chunk", &garbage).unwrap_err().contains("do not decode"));
         }

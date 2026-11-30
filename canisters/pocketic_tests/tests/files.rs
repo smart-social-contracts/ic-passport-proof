@@ -41,6 +41,16 @@ fn a_chunk_that_would_be_refused_is_turned_away_at_the_door_and_costs_nothing() 
         assert!(refusal.contains(reason), "{id} {index}: {refusal}");
         assert_eq!(used, 0, "{id} {index}: no cycles for a message that was not executed");
     }
+    // the right short chunk with a megabyte of unread argument behind it: the ingress would be charged by its whole size
+    let padded = (
+        "two-chunks.bin".to_string(),
+        1u32,
+        ByteBuf::from(last.to_vec()),
+        ByteBuf::from(vec![0; 900_000]),
+    );
+    let (answer, used) = r.env.update_measured::<_, ApiResult<FileStatus>>(r.id, stranger, "upload_chunk", padded, &[r.id]);
+    answer.expect_err("turned away");
+    assert_eq!(used[0], 0);
     assert_eq!((upload_calls(&r), r.files().iter().filter(|f| f.complete).count()), (0, 0));
 
     // the right chunk gets in, from anyone, and is paid for once
