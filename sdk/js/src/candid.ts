@@ -13,6 +13,7 @@ export const RequestSpecIdl = IDL.Record({
   mask: IDL.Nat8,
   min_age: IDL.Nat8,
   expires_at_ns: IDL.Nat64,
+  return_url: IDL.Opt(IDL.Text),
 });
 
 const RequestStatusIdl = IDL.Variant({
@@ -63,6 +64,7 @@ export const RequestInfoIdl = IDL.Record({
   attempts: IDL.Nat32,
   max_attempts: IDL.Nat32,
   environment: IDL.Text,
+  return_url: IDL.Opt(IDL.Text),
 });
 
 export const StatusIdl = IDL.Record({
@@ -120,6 +122,7 @@ export interface RawRequestInfo {
   attempts: number;
   max_attempts: number;
   environment: string;
+  return_url: Opt<string>;
 }
 
 export interface RawStatus {
@@ -157,7 +160,7 @@ export function toRequestResult(r: RawRequestResult): RequestResult {
 }
 
 export function toRequestInfo(i: RawRequestInfo): RequestInfo {
-  return {
+  const info: RequestInfo = {
     requestId: i.request_id,
     registry: i.registry.toText(),
     requester: i.requester.toText(),
@@ -175,6 +178,8 @@ export function toRequestInfo(i: RawRequestInfo): RequestInfo {
     maxAttempts: i.max_attempts,
     environment: i.environment,
   };
+  if (i.return_url.length) info.returnUrl = i.return_url[0];
+  return info;
 }
 
 export function toRegistryStatus(s: RawStatus): RegistryStatus {

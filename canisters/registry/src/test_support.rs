@@ -82,6 +82,21 @@ pub fn principal(seed: &str) -> Principal {
     Principal::self_authenticating(seed.as_bytes())
 }
 
+/// The synthetic files of tests/fixtures/files-test.manifest.json: blocks of sha256(name, counter), as
+/// scripts/files-manifest makes them. twin.json is small.json under another name.
+pub fn test_content(name: &str, size: usize) -> Vec<u8> {
+    let name = if name == "twin.json" { "small.json" } else { name };
+    let mut out: Vec<u8> = vec![];
+    for counter in 0u64.. {
+        if out.len() >= size {
+            break;
+        }
+        out.extend(Sha256::digest([name.as_bytes(), &counter.to_le_bytes()].concat()));
+    }
+    out.truncate(size);
+    out
+}
+
 /// The registry's own canister id in the tests.
 pub fn canister() -> Principal {
     Principal::from_slice(&[0, 0, 0, 0, 0, 0, 0, 1, 1, 1])

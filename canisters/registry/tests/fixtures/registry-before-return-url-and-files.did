@@ -1,0 +1,58 @@
+// The interface of the registry canister (canisters/README.md, docs/design/protocol.md section 8).
+// Written by hand, one type per line: the app's and the SDK's tests read this file. `cargo test -p ipp_registry`
+// fails if it is not exactly the interface the code exports.
+type InitArgs = record { test_mode : bool; requesters : vec principal };
+type RequestSpec = record { scope : text; mask : nat8; min_age : nat8; expires_at_ns : nat64 };
+type RequestStatus = variant { Open : null; Verifying : null; Verified : null; Superseded : null; Expired : null; Failed : null };
+type RequestInfo = record { request_id : nat64; registry : principal; requester : principal; scope : text; scope_id : blob; mask : nat8; min_age : nat8; expires_at_ns : nat64; created_at_ns : nat64; nonce : blob; query_hash : blob; binding : blob; aa_challenge : blob; status : RequestStatus; attempts : nat32; max_attempts : nat32; environment : text };
+type Proof = record { circuit_id : text; proof : blob; public_inputs : blob };
+type ChipAuth = variant { none_unsupported : null; aa_fresh : null; aa_skipped : null };
+type Verified = record { request_id : nat64; nullifier : blob; nationality : opt text; age_over : opt nat8; expiry_checked : bool; chip_auth : ChipAuth; verified_at_ns : nat64; environment : text };
+type RequestResult = record { request_id : nat64; status : RequestStatus; verified : opt Verified; superseded_by : opt nat64; environment : text };
+type LeafInfo = record { index : nat64; root : blob };
+type TreeInfo = record { size : nat64; root : blob; recent_roots : vec blob };
+type LogEntry = record { seq : nat64; at : nat64; by : principal; kind : text; summary : text; proposal_sha256 : blob };
+type TrustAnchor = record { cert_sha256 : blob; country : text; issuing_states : vec text; source : text; not_after : nat64; added_at_ns : nat64; proposal_id : nat64; der : blob };
+type CscaEntry = record { index : nat64; leaf : blob; country : text; not_after : nat64; fingerprint : blob; public_key : blob };
+type ProposalInfo = record { id : nat64; status : text; sha256 : blob; by : principal; at : nat64; summary : text; applied_at : opt nat64 };
+type Status = record { version : text; environment : text; test_mode : bool; verifier : principal; crypto_impl : text; documents : nat64; trust_anchors : nat64; max_attempts : nat32 };
+type Metric = record { method : text; calls : nat64; last_instructions : nat64; max_instructions : nat64 };
+type Flavour = variant { zk : null; plain : null };
+type VkInfo = record { circuit_id : text; sha256 : blob; flavour : Flavour; log_n : nat64; num_public_inputs : nat64; set_at_ns : nat64 };
+type CreateRequestResult = variant { Ok : nat64; Err : text };
+type SubmitResult = variant { Ok : Verified; Err : text };
+type RegisterResult = variant { Ok : LeafInfo; Err : text };
+type ProposeResult = variant { Ok : nat64; Err : text };
+type ApplyResult = variant { Ok : LogEntry; Err : text };
+type RequesterResult = variant { Ok : LogEntry; Err : text };
+type SetVkResult = variant { Ok : blob; Err : text };
+type UnitResult = variant { Ok : null; Err : text };
+
+service : (InitArgs) -> {
+  "create_request" : (RequestSpec) -> (CreateRequestResult);
+  "request_info" : (nat64) -> (opt RequestInfo) query;
+  "result" : (nat64) -> (opt RequestResult) query;
+  "submit_proof" : (nat64, Proof) -> (SubmitResult);
+  "register_document" : (nat64, vec Proof) -> (RegisterResult);
+  "document_tree" : () -> (TreeInfo) query;
+  "leaves" : (nat64, nat32) -> (vec blob) query;
+  "csca_root" : () -> (blob) query;
+  "csca_leaves" : () -> (vec blob) query;
+  "csca_entries" : (nat64, nat32) -> (vec CscaEntry) query;
+  "trust_anchors" : (nat32, nat32) -> (vec TrustAnchor) query;
+  "propose_update" : (text) -> (ProposeResult);
+  "apply_update" : (nat64) -> (ApplyResult);
+  "proposal" : (nat64) -> (opt ProposalInfo) query;
+  "requesters" : () -> (vec principal) query;
+  "add_requester" : (principal) -> (RequesterResult);
+  "remove_requester" : (principal) -> (RequesterResult);
+  "set_vk" : (text, blob, Flavour) -> (SetVkResult);
+  "remove_vk" : (text) -> (UnitResult);
+  "vkeys" : () -> (vec VkInfo) query;
+  "vk" : (text) -> (opt blob) query;
+  "verify" : (text, blob, blob) -> (UnitResult);
+  "change_log" : (nat64, nat32) -> (vec LogEntry) query;
+  "status" : () -> (Status) query;
+  "metrics" : () -> (vec Metric) query;
+  "__get_candid_interface_tmp_hack" : () -> (text) query;
+}

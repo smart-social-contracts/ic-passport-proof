@@ -5,6 +5,7 @@
 #              test's prover writes circuits/target and Prover.toml files, both ignored by git); the build folder
 #              $IPP_BUILD read-write; the Rust toolchains read-only.
 #   Hidden:    the rest of /home (ssh keys, gh token, identities, ~/.config), /run (ssh/gpg agents, pcscd), /tmp.
+#              IPP_WITH_PCSCD=1 (deploy-hardware-key.sh) shows /run/pcscd only, so dfx can reach a hardware key.
 #   Network:   shared (cargo and pip download pinned, hashed artifacts).
 #   IPP_BUILD=/path/to/build-dir canisters/sandbox.sh <command...>
 # In CI (CI=true) the runner is already a throwaway machine, so this runs the command directly.
@@ -33,6 +34,7 @@ exec bwrap \
   --setenv CARGO_TARGET_DIR "$B/target" --setenv IPP_BUILD "$B" --setenv CI_SANDBOX 1 \
   ${IPP_MEASUREMENTS:+--setenv IPP_MEASUREMENTS "$IPP_MEASUREMENTS"} \
   ${IPP_NO_PROVER:+--setenv IPP_NO_PROVER "$IPP_NO_PROVER"} \
+  ${IPP_FILES_DIR:+--setenv IPP_FILES_DIR "$IPP_FILES_DIR"} \
   ${IPP_LOCAL_PORT:+--setenv IPP_LOCAL_PORT "$IPP_LOCAL_PORT"} \
   ${IPP_LOCAL_BIND:+--setenv IPP_LOCAL_BIND "$IPP_LOCAL_BIND"} \
   ${IPP_LOCAL_FOREVER:+--setenv IPP_LOCAL_FOREVER "$IPP_LOCAL_FOREVER"} \
@@ -48,5 +50,10 @@ exec bwrap \
   ${IPP_CANISTER_ID:+--setenv IPP_CANISTER_ID "$IPP_CANISTER_ID"} \
   ${IPP_CYCLES:+--setenv IPP_CYCLES "$IPP_CYCLES"} \
   ${IPP_EXPECT_CSCA_ROOT:+--setenv IPP_EXPECT_CSCA_ROOT "$IPP_EXPECT_CSCA_ROOT"} \
+  ${IPP_HSM_KEY_ID:+--setenv IPP_HSM_KEY_ID "$IPP_HSM_KEY_ID"} \
+  ${IPP_HSM_LIB:+--setenv IPP_HSM_LIB "$IPP_HSM_LIB"} \
+  ${IPP_CONVERT_ICP:+--setenv IPP_CONVERT_ICP "$IPP_CONVERT_ICP"} \
+  ${DFX_HSM_PIN:+--setenv DFX_HSM_PIN "$DFX_HSM_PIN"} \
+  ${IPP_WITH_PCSCD:+--bind /run/pcscd /run/pcscd} \
   --chdir "$S" \
   "$@"

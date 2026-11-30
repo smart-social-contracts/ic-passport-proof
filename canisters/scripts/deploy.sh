@@ -29,6 +29,25 @@
 #                          final controller and the setup identity (run `setup` once to learn its principal)
 #   IPP_CYCLES             cycles for the canister created on the IC, paid by the setup identity
 #   IPP_EXPECT_CSCA_ROOT   the csca_root (hex) the trust anchors must give, if it is known from elsewhere
+#   IPP_FILES_DIR          optional: a folder with the files the canister serves to the app (the circuits that
+#                          circuits/scripts/build-app-assets writes, bn254_g1.dat and bn254_g2.dat of app/prover-native/
+#                          srs.sh: 98 files, each named by its id). `setup` uploads what the canister still lacks, one
+#                          chunk of 1 MiB per call, and stops if a file is not the one the canister's manifest names.
+#                          It can be run again after an interruption. On the IC the canister pays for it: about 0.37T
+#                          cycles for the ingress of the 169 MiB, so give IPP_CYCLES for that too (and run it in the same
+#                          run as the install: until the chunks are in, copies sent by others are charged to the canister).
+#                          `check` then also wants every file complete
+#
+# HARDWARE-KEY MODE (scripts/deploy-hardware-key.sh): the hardware key is the ONLY identity. It pays, creates the
+# canister as its only controller and makes every change itself; there is no setup identity and no hand-over. Every
+# read-back is an anonymous call, and so is every upload of the files (IPP_FILES_DIR), so the key signs only what
+# changes something that only a controller may change.
+#   IPP_HSM_KEY_ID         the key's PKCS#11 id (a YubiKey's PIV slot 9a is 01, 9c 02, 9d 03, 9e 04): sets the mode.
+#                          `plaintext-stand-in` uses a plain key instead, on a local IC only, to test this mode
+#   IPP_HSM_LIB            the PKCS#11 library (default /usr/lib/x86_64-linux-gnu/libykcs11.so)
+#   DFX_HSM_PIN            the key's PIN, read by dfx (deploy-hardware-key.sh asks for it once)
+#   IPP_CONVERT_ICP        before creating the canister, convert this much of the key's ICP into cycles (once)
+#   IPP_FINAL_CONTROLLER   optional in this mode: if set, it must be the hardware key's principal
 #
 # dfx does the calls (0.31.0: `IPP_WITH_DFX=1 scripts/fetch-tools.sh` fetches it, checksummed). It runs with its own
 # configuration inside IPP_DEPLOY_DIR, so it never reads or writes the identities of the user who runs this script.
@@ -46,7 +65,8 @@ COMMAND="${1:-}"
 NET="${IPP_NETWORK:-}"
 FINAL="${IPP_FINAL_CONTROLLER:-}"
 [ -n "$NET" ] || die "IPP_NETWORK is not set: ic, or the URL of a local IC's gateway"
-[ -n "$FINAL" ] || die "IPP_FINAL_CONTROLLER is not set: the principal that controls the canister in the end"
+HW="${IPP_HSM_KEY_ID:-}"
+[ -n "$FINAL" ] || [ -n "$HW" ] || die "IPP_FINAL_CONTROLLER is not set: the principal that controls the canister in the end"
 [ "$FINAL" != 2vxsx-fae ] || die "IPP_FINAL_CONTROLLER is the anonymous principal: anyone could then control the canister"
 D="${IPP_DEPLOY_DIR:-$B/deploy/$(printf %s "$NET" | tr -c 'A-Za-z0-9.-' _)}"
 WASM="${IPP_WASM:-$B/wasm/ipp_registry.wasm}"
@@ -76,8 +96,15 @@ dfx_q() { dfx "$@" 2>"$D/dfx.err" || { cat "$D/dfx.err" >&2; die "dfx $1 $2 fail
 setup_principal() { dfx_q identity get-principal --identity "$SETUP_NAME"; }
 # call <method> <candid argument file> : an update call by the setup identity; prints the reply as JSON
 call() { dfx_q canister call --network "$NET" --identity "$SETUP_NAME" --update --output json --argument-file "$2" "$CANISTER" "$1"; }
+# anon_call <method> <candid argument file> : the same by the anonymous principal, so that a hardware key need not sign it
+anon_call() { dfx_q canister call --network "$NET" --identity anonymous --update --output json --argument-file "$2" "$CANISTER" "$1"; }
 # read_back <method> : a call without arguments. It is sent as an update, so that the answer is certified.
-read_back() { echo '()' > "$D/args/empty"; call "$1" "$D/args/empty"; }
+read_back() { echo '()' > "$D/args/empty"; anon_call "$1" "$D/args/empty"; }
+# read_files: the canister's `files`, as a QUERY by the anonymous principal: the canister does not let it in as an update
+# (it is read as a query), so the answer is not certified. That does not matter here: the files are checked against
+# their own sha256 before they are sent, the reply to every upload (an update) says that its chunk is no longer
+# missing, and the app checks what it downloads against the hashes it was built with.
+read_files() { echo '()' > "$D/args/empty"; dfx_q canister call --network "$NET" --identity anonymous --query --output json --argument-file "$D/args/empty" "$CANISTER" files; }
 sha256_of() { sha256sum "$1" | cut -d' ' -f1; }
 # The hex of a blob in dfx's JSON output (a list of bytes); nothing for no input.
 hex_of() { jq -r 'map(. as $b | "0123456789abcdef" | .[($b / 16 | floor):($b / 16 | floor) + 1] + .[($b % 16):($b % 16) + 1]) | join("")'; }
@@ -86,7 +113,69 @@ controllers() { dfx_q canister info --network "$NET" "$CANISTER" | sed -n 's/^Co
 module_hash() { dfx_q canister info --network "$NET" "$CANISTER" | sed -n 's/^Module hash: \(0x\)\{0,1\}//p'; }
 sorted() { printf '%s\n' "$@" | sed '/^$/d' | sort | tr '\n' ' ' | sed 's/ $//'; }
 # The change log, which a new deployment fills with far fewer entries than one page holds.
-change_log() { echo '(0 : nat64, 1000 : nat32)' > "$D/args/log"; call change_log "$D/args/log"; }
+change_log() { echo '(0 : nat64, 1000 : nat32)' > "$D/args/log"; anon_call change_log "$D/args/log"; }
+
+# ---- files: what upload_chunk takes --------------------------------------------------------------------------------
+FILES_DIR="${IPP_FILES_DIR:-}"
+CHUNK_BYTES=1048576
+# The LEB128 encoding of a number, as hex.
+leb128() {
+  local n=$1 out="" b
+  while :; do
+    b=$((n & 127)); n=$((n >> 7))
+    if [ "$n" -gt 0 ]; then out="$out$(printf %02x $((b | 128)))"; else out="$out$(printf %02x "$b")"; break; fi
+  done
+  printf %s "$out"
+}
+hex_dump() { od -An -v -tx1 | tr -d ' \n'; }
+# send_chunk <file id> <index>: upload_chunk(file_id, index, chunk) with the chunk read from IPP_FILES_DIR. A chunk is
+# 1 MiB, too much for a command line, so the argument is given to dfx as the Candid message itself, in hex (--type raw):
+# "DIDL", one type (vec nat8), three arguments (text, nat32, that type), then their values.
+send_chunk() {
+  local id=$1 index=$2 chunk="$D/args/chunk.bin"
+  dd if="$FILES_DIR/$id" of="$chunk" bs="$CHUNK_BYTES" skip="$index" count=1 status=none
+  {
+    printf 4449444c016d7b03717900
+    leb128 "${#id}"; printf %s "$id" | hex_dump
+    printf %02x%02x%02x%02x $((index & 255)) $(((index >> 8) & 255)) $(((index >> 16) & 255)) $(((index >> 24) & 255))
+    leb128 "$(stat -L -c %s "$chunk")"; hex_dump < "$chunk"
+  } > "$D/args/chunk.hex"
+  # Anonymously, whoever the setup identity is: upload_chunk is open to anyone and the canister pays for the ingress, so
+  # no key need sign it (a hardware key would otherwise sign all 243).
+  # A chunk the canister has already is turned away at its door, which dfx reports as a failure: that is not one here.
+  # (Four chunks occur in two files, and are stored once: the second file's copy is stored when the first's was.)
+  if ! dfx canister call --network "$NET" --identity anonymous --update --output json --type raw \
+      --argument-file "$D/args/chunk.hex" "$CANISTER" upload_chunk 2>"$D/dfx.err"; then
+    if grep -q "already stored" "$D/dfx.err"; then echo '{"Err":"already stored"}'; else cat "$D/dfx.err" >&2; die "dfx canister call upload_chunk failed"; fi
+  fi
+}
+# upload_files: every chunk the canister does not hold yet, and a stop at the first that it does not take.
+upload_files() {
+  local listed id entry bytes want index reply
+  listed="$(read_files)"
+  # Every file is checked against the canister's manifest before anything is sent.
+  for id in $(jq -r '.[].file_id' <<< "$listed"); do
+    entry="$(jq -c --arg f "$id" '.[] | select(.file_id == $f)' <<< "$listed")"
+    bytes="$(jq -r .bytes <<< "$entry" | tr -d '_"')"
+    want="$(jq -c .sha256 <<< "$entry" | hex_of)"
+    [ -f "$FILES_DIR/$id" ] || die "IPP_FILES_DIR has no file $id"
+    { [ "$(stat -L -c %s "$FILES_DIR/$id")" = "$bytes" ] && [ "$(sha256_of "$FILES_DIR/$id")" = "$want" ]; } \
+      || die "$FILES_DIR/$id is not the file of the canister's manifest ($bytes bytes, sha256 $want)"
+  done
+  for id in $(jq -r '.[].file_id' <<< "$listed"); do
+    local missing
+    # What is missing is read again for each file: a chunk another file shares may have been stored with that file.
+    missing="$(read_files | jq -r --arg f "$id" '.[] | select(.file_id == $f) | .missing[]' | tr -d '_"')"
+    [ -n "$missing" ] || continue
+    step "files: $id, $(wc -w <<< "$missing") chunks to send"
+    for index in $missing; do
+      reply="$(send_chunk "$id" "$index")"
+      # accepted: the chunk is no longer missing. (One that was stored in the meantime is turned away: that is as good.)
+      [ "$(jq --argjson i "$index" 'if .Ok then (.Ok.missing | index($i) == null) else (.Err | test("already stored")) end' <<< "$reply")" = true ] \
+        || die "upload_chunk $id $index was not taken: $reply"
+    done
+  done
+}
 
 FAILED=0
 check() { if [ "$2" = "$3" ]; then echo "  ok   $1: $2"; else echo "  FAIL $1: is '$2', expected '$3'"; FAILED=1; fi; }
@@ -122,28 +211,65 @@ shopt -u nullglob
 if [ ! -f "$D/canister_id" ] && [ "$COMMAND" = check ]; then die "$D has no canister_id: nothing was set up from this folder"; fi
 
 # ---- the setup identity and the canister ----------------------------------------------------------------------------
-if ! dfx identity list 2>/dev/null | grep -qx "$SETUP_NAME"; then
-  [ "$COMMAND" = setup ] || die "the setup identity is gone from $D"
-  dfx_q identity new "$SETUP_NAME" --storage-mode plaintext >/dev/null
+if [ -n "$HW" ]; then
+  SETUP_NAME=ipp-hardware-key
+  if ! dfx identity list 2>/dev/null | grep -qx "$SETUP_NAME"; then
+    if [ "$HW" = plaintext-stand-in ]; then
+      [ "$NET" != ic ] || die "the plaintext stand-in for a hardware key is for tests on a local IC only"
+      dfx_q identity new "$SETUP_NAME" --storage-mode plaintext >/dev/null
+    else
+      dfx_q identity new "$SETUP_NAME" --hsm-pkcs11-lib-path "${IPP_HSM_LIB:-/usr/lib/x86_64-linux-gnu/libykcs11.so}" --hsm-key-id "$HW" >/dev/null
+    fi
+  fi
+  SETUP="$(setup_principal)"
+  [ -z "$FINAL" ] || [ "$FINAL" = "$SETUP" ] || die "IPP_FINAL_CONTROLLER is $FINAL, but the hardware key's principal is $SETUP"
+  FINAL="$SETUP"
+  WANT_CONTROLLERS="$FINAL"
+  echo "signing identity $SETUP: the hardware key, which will be the only controller"
+else
+  if ! dfx identity list 2>/dev/null | grep -qx "$SETUP_NAME"; then
+    [ "$COMMAND" = setup ] || die "the setup identity is gone from $D"
+    dfx_q identity new "$SETUP_NAME" --storage-mode plaintext >/dev/null
+  fi
+  SETUP="$(setup_principal)"
+  [ "$SETUP" != "$FINAL" ] || die "the final controller must not be the setup identity"
+  WANT_CONTROLLERS="$(sorted "$FINAL" "$SETUP")"
 fi
-SETUP="$(setup_principal)"
-[ "$SETUP" != "$FINAL" ] || die "the final controller must not be the setup identity"
 
 if [ -f "$D/canister_id" ]; then
   CANISTER="$(cat "$D/canister_id")"
 elif [ -n "${IPP_CANISTER_ID:-}" ]; then
   CANISTER="$IPP_CANISTER_ID"
 else
-  step "creating the canister, controlled by $FINAL (final) and $SETUP (setup)"
-  dfx_q canister create registry --network "$NET" --identity "$SETUP_NAME" --no-wallet \
-    --controller "$FINAL" --controller "$SETUP" ${IPP_CYCLES:+--with-cycles "$IPP_CYCLES"} >/dev/null
+  if [ -n "$HW" ] && [ -n "${IPP_CONVERT_ICP:-}" ] && [ ! -f "$D/converted" ]; then
+    # Never twice by itself: if a conversion was started and not confirmed (a timeout, an interruption), the ICP may
+    # already be cycles. A person looks at both balances before anything is converted again.
+    [ ! -f "$D/converting" ] || die "a conversion of $(cat "$D/converting") ICP was started and not confirmed. Look first:
+  DFX_CONFIG_ROOT=$D/dfx DFX_CACHE_ROOT=$D/dfx dfx cycles balance --network $NET --identity $SETUP_NAME
+  DFX_CONFIG_ROOT=$D/dfx DFX_CACHE_ROOT=$D/dfx dfx ledger balance --network $NET --identity $SETUP_NAME
+If the cycles arrived: echo $IPP_CONVERT_ICP > $D/converted. If not: rm $D/converting. Then run setup again."
+    step "converting $IPP_CONVERT_ICP ICP of $SETUP into cycles"
+    echo "$IPP_CONVERT_ICP" > "$D/converting"
+    dfx_q cycles convert --amount "$IPP_CONVERT_ICP" --network "$NET" --identity "$SETUP_NAME" >/dev/null
+    echo "$IPP_CONVERT_ICP" > "$D/converted"
+    echo "  cycles of $SETUP now: $(dfx cycles balance --network "$NET" --identity "$SETUP_NAME" 2>/dev/null || echo '?')"
+  fi
+  if [ -n "$HW" ]; then
+    step "creating the canister, controlled by $FINAL (the hardware key) only"
+    dfx_q canister create registry --network "$NET" --identity "$SETUP_NAME" --no-wallet \
+      --controller "$FINAL" ${IPP_CYCLES:+--with-cycles "$IPP_CYCLES"} >/dev/null
+  else
+    step "creating the canister, controlled by $FINAL (final) and $SETUP (setup)"
+    dfx_q canister create registry --network "$NET" --identity "$SETUP_NAME" --no-wallet \
+      --controller "$FINAL" --controller "$SETUP" ${IPP_CYCLES:+--with-cycles "$IPP_CYCLES"} >/dev/null
+  fi
   CANISTER="$(dfx_q canister id registry --network "$NET")"
 fi
 echo "$CANISTER" > "$D/canister_id"
 echo "canister $CANISTER on $NET; deployment folder $D"
 
 if [ "$COMMAND" = setup ]; then
-  [ "$(controllers)" = "$(sorted "$FINAL" "$SETUP")" ] || die "the controllers of $CANISTER are '$(controllers)', not exactly the final controller and the setup identity $SETUP"
+  [ "$(controllers)" = "$WANT_CONTROLLERS" ] || die "the controllers of $CANISTER are '$(controllers)', not '$WANT_CONTROLLERS'"
 
   # ---- the wasm ---------------------------------------------------------------------------------------------------
   INSTALLED="$(module_hash)"
@@ -200,6 +326,9 @@ if [ "$COMMAND" = setup ]; then
     reply="$(call add_requester "$D/args/requester")"
     [ "$(jq -r '.Ok.kind // empty' <<< "$reply")" = requester_add ] || die "add_requester $p: $reply"
   done
+
+  # ---- the files --------------------------------------------------------------------------------------------------
+  if [ -n "$FILES_DIR" ]; then upload_files; fi
 fi
 
 # ---- reading everything back ----------------------------------------------------------------------------------------
@@ -221,10 +350,13 @@ else
   check "trust anchors" "$ANCHORS" "$(cat "${PROPOSALS[@]}" | grep -o '"der_b64"' | wc -l)"
 fi
 check "requesters" "$(sorted $(read_back requesters | jq -r '.[]'))" "$(sorted "${REQUESTERS[@]}")"
+if [ -n "$FILES_DIR" ]; then
+  check "files not complete" "$(read_files | jq '[.[] | select(.complete | not)] | length')" 0
+fi
 LOG_LENGTH="$(change_log | jq 'length')"
 [ "$LOG_LENGTH" -lt 1000 ] || die "the change log has 1000 entries or more: this is not a canister this script has just set up"
 if [ "$COMMAND" = setup ]; then
-  check "controllers" "$(controllers)" "$(sorted "$FINAL" "$SETUP")"
+  check "controllers" "$(controllers)" "$WANT_CONTROLLERS"
   echo "  --   change log: $LOG_LENGTH entries"
 else
   check "controllers" "$(controllers)" "$FINAL"
@@ -238,6 +370,15 @@ fi
 if [ "$COMMAND" = setup ]; then
   # what `check` compares with, after the final controller's command
   printf '%s\n%s\n' "$CSCA_ROOT" "$LOG_LENGTH" > "$D/set_up"
+  if [ -n "$HW" ]; then
+    cat <<EOF
+
+Done: $CANISTER on $NET is set up, and $FINAL (the hardware key) is its only controller.
+Cycles left with the key: $(dfx cycles balance --network "$NET" --identity "$SETUP_NAME" 2>/dev/null || echo "? (no cycles ledger on this network)")
+The folder $D holds no secret (the key stays on the hardware): only the record of this deployment.
+EOF
+    exit 0
+  fi
   cat <<EOF
 
 The canister is set up. The setup identity $SETUP is still a controller.
@@ -249,6 +390,9 @@ Then check and clean up:
 
   IPP_NETWORK=$NET IPP_FINAL_CONTROLLER=$FINAL ... $0 check     (with the same variables as for setup)
 EOF
+elif [ -n "$HW" ]; then
+  echo
+  echo "Checked: $CANISTER on $NET is as set up, and $FINAL (the hardware key) is its only controller."
 else
   cat <<EOF
 

@@ -1,0 +1,46 @@
+{
+ "chunk_bytes": 1048576,
+ "files": [
+  {
+   "id": "large.bin",
+   "content_type": "application/octet-stream",
+   "bytes": 4718592,
+   "sha256": "7bb8da06b97cfc5ba4221a7897fda59843366a01e900a1aecb6af00e0fbf63dd",
+   "chunks": [
+    "a6eb8d10d094dd4695f6381036bf00d2accdc3d27cae19b5ed0db5b20de1fd7c",
+    "cde8c2c7772687012278a02833eb08ab1520447467bc2ae1811098799e3e6be0",
+    "1687435566fef9358f5bfa1ddef4a31321cc0ee6554fa74f5404d43111ef488a",
+    "695ad34eed0be2fdb37da7efd4bf25d10bc2e5a2ae9968b8ae32d1cc31c75e50",
+    "4c3fd2e8245fa16706c8a5b488180a9302b4188e73c5ff345f6ccce3e1421b73"
+   ]
+  },
+  {
+   "id": "small.json",
+   "content_type": "application/json",
+   "bytes": 300,
+   "sha256": "83e585e9623dcae56be628383cd7ba23d2331a3d52946d2d333ae1e40c685eb1",
+   "chunks": [
+    "83e585e9623dcae56be628383cd7ba23d2331a3d52946d2d333ae1e40c685eb1"
+   ]
+  },
+  {
+   "id": "twin.json",
+   "content_type": "application/json",
+   "bytes": 300,
+   "sha256": "83e585e9623dcae56be628383cd7ba23d2331a3d52946d2d333ae1e40c685eb1",
+   "chunks": [
+    "83e585e9623dcae56be628383cd7ba23d2331a3d52946d2d333ae1e40c685eb1"
+   ]
+  },
+  {
+   "id": "two-chunks.bin",
+   "content_type": "application/octet-stream",
+   "bytes": 1060921,
+   "sha256": "9b336ca04811303f690c2122d813ba2f10591ebb5d7696c8c0f31d1ed001b460",
+   "chunks": [
+    "78c28a62ca8647259b6b0f2f3a301aa7b7627160faefd140cef6513f8cb7f8c0",
+    "4eea065ef0829a1eec6a1f02f309294b82d9468a2907e5196d497af7e6e71d2e"
+   ]
+  }
+ ]
+}

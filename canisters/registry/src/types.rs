@@ -19,6 +19,9 @@ pub struct RequestSpec {
     pub mask: u8,
     pub min_age: u8,
     pub expires_at_ns: u64,
+    /// Where the app offers to send the user back after an answer (return_url.rs has the rules). Not part of the
+    /// binding: the proof does not depend on it.
+    pub return_url: Option<String>,
 }
 
 /// `Verifying` is kept for clients written against the two-canister registry; this canister verifies within the
@@ -52,6 +55,7 @@ pub struct RequestInfo {
     pub attempts: u32,
     pub max_attempts: u32,
     pub environment: String,
+    pub return_url: Option<String>,
 }
 
 #[derive(CandidType, Deserialize, Clone, Debug)]
@@ -189,4 +193,60 @@ pub struct VkInfo {
     pub log_n: u64,
     pub num_public_inputs: u64,
     pub set_at_ns: u64,
+}
+
+// ---- files (files.rs) --------------------------------------------------------------------------------------------
+
+/// One file of the manifest and what of it is stored. `missing` lists the chunk indices not stored yet.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct FileStatus {
+    pub file_id: String,
+    pub bytes: u64,
+    pub sha256: ByteBuf,
+    pub chunks: u32,
+    pub missing: Vec<u32>,
+    pub complete: bool,
+}
+
+// The types of the HTTP gateway protocol (docs.internetcomputer.org, "HTTP Gateway Protocol Specification"). The
+// gateway takes the streaming token as an opaque value and hands it back to the callback, so its type is ours.
+
+pub type HeaderField = (String, String);
+
+#[derive(CandidType, Deserialize, Clone, Debug)]
+pub struct HttpRequest {
+    pub method: String,
+    pub url: String,
+    pub headers: Vec<HeaderField>,
+    pub body: ByteBuf,
+    pub certificate_version: Option<u16>,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug)]
+pub struct HttpResponse {
+    pub status_code: u16,
+    pub headers: Vec<HeaderField>,
+    pub body: ByteBuf,
+    pub upgrade: Option<bool>,
+    pub streaming_strategy: Option<StreamingStrategy>,
+}
+
+/// Which chunk of which file the gateway asks for next.
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct StreamingToken {
+    pub file_id: String,
+    pub index: u32,
+}
+
+#[derive(CandidType, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct StreamingCallbackHttpResponse {
+    pub body: ByteBuf,
+    pub token: Option<StreamingToken>,
+}
+
+candid::define_function!(pub CallbackFunc : (StreamingToken) -> (StreamingCallbackHttpResponse) query);
+
+#[derive(CandidType, Deserialize, Clone, Debug)]
+pub enum StreamingStrategy {
+    Callback { callback: CallbackFunc, token: StreamingToken },
 }

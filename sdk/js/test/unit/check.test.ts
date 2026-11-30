@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkResult, isTakeover, MemoryNullifierStore, type ExpectedRequest, type ResultPolicy, type Verdict } from "../../src/check.js";
+import { acceptTakeover, checkResult, isTakeover, MemoryNullifierStore, type CountedIn, type ExpectedRequest, type NullifierStore, type ResultPolicy, type Verdict } from "../../src/check.js";
 import { toHex } from "../../src/bytes.js";
 import { REGISTRY, verified, verifiedResult } from "../helpers.js";
 
@@ -183,4 +183,87 @@ test("a takeover is what the older result says it is: Superseded, by this reques
   assert.equal(isTakeover(undefined, 41n, 42n), false, "no result");
   assert.equal(isTakeover(verifiedResult({ requestId: 41n }, { requestId: 41n }), 41n, 42n), false, "not superseded");
   assert.equal(isTakeover(verifiedResult({ requestId: 41n }, { requestId: 41n, status: "Open", supersededBy: 42n }), 41n, 42n), false, "not Superseded");
+});
+
+test("the in-memory store moves a record only from the request that holds it, and says whether the new one holds it now", async () => {
+  const store = new MemoryNullifierStore();
+  const key = { registry: "r", scope: "s", nullifier: "n" };
+  assert.equal(await store.reassign(key, 1n, 2n), false, "nothing is counted yet");
+  assert.equal(await store.claim(key, 3n), 3n, "the failed move recorded nothing");
+  assert.equal(await store.reassign(key, 1n, 2n), false, "another request holds it");
+  assert.equal(await store.claim(key, 4n), 3n, "and it still does");
+  assert.equal(await store.reassign({ ...key, scope: "other" }, 3n, 2n), false, "a record of another scope is not this one");
+  assert.equal(await store.reassign(key, 3n, 2n), true);
+  assert.equal(await store.claim(key, 5n), 2n, "the passport counts under the new request now");
+  assert.equal(await store.reassign(key, 3n, 2n), true, "a retry of the same move is safe");
+});
+
+test("a takeover: the newer request is already_counted until the store is pointed at it, and the older never counts again", async () => {
+  const store = new MemoryNullifierStore();
+  const older: ExpectedRequest = { ...REQUEST, requestId: 41n, query: { ...REQUEST.query, requireFreshAa: false } };
+  assert.equal((await checkResult(verifiedResult({ requestId: 41n, chipAuth: "aa_skipped" }, { requestId: 41n }), older, { ...PRODUCTION, chipAuth: "any" }, store)).ok, true);
+
+  const newer = verifiedResult();
+  const refused = rejected(await checkResult(newer, REQUEST, PRODUCTION, store));
+  assert.equal(refused.reason, "already_counted");
+  assert.equal(refused.countedBy, 41n);
+
+  const taken = verifiedResult({ requestId: 41n }, { requestId: 41n, status: "Superseded", supersededBy: 42n });
+  assert.equal(await acceptTakeover(refused, taken, REQUEST, store), true);
+  assert.equal((await checkResult(newer, REQUEST, PRODUCTION, store)).ok, true, "the newer request counts now, and again on every poll");
+  assert.equal(rejected(await checkResult(taken, older, PRODUCTION, store)).reason, "superseded", "the older one does not");
+  assert.equal(await acceptTakeover(refused, taken, REQUEST, store), true, "a second poll that saw the same verdict moves nothing twice");
+});
+
+test("a takeover is accepted only when the older request really was taken over by this one", async () => {
+  const store = new MemoryNullifierStore();
+  assert.equal((await checkResult(verifiedResult({ requestId: 41n }, { requestId: 41n }), { ...REQUEST, requestId: 41n }, PRODUCTION, store)).ok, true);
+  const refused = rejected(await checkResult(verifiedResult(), REQUEST, PRODUCTION, store));
+  assert.equal(refused.reason, "already_counted");
+
+  const stillVerified = verifiedResult({ requestId: 41n }, { requestId: 41n });
+  const takenByAnother = verifiedResult({ requestId: 41n }, { requestId: 41n, status: "Superseded", supersededBy: 43n });
+  for (const [what, older] of [["no result", undefined], ["not superseded", stillVerified], ["superseded by another request", takenByAnother]] as const) {
+    assert.equal(await acceptTakeover(refused, older, REQUEST, store), false, what);
+  }
+  assert.equal(rejected(await checkResult(verifiedResult(), REQUEST, PRODUCTION, store)).countedBy, 41n, "nothing moved");
+});
+
+test("acceptTakeover does nothing for a verdict that is not already_counted", async () => {
+  const store = new MemoryNullifierStore();
+  const taken = verifiedResult({ requestId: 41n }, { requestId: 41n, status: "Superseded", supersededBy: 42n });
+  const accepted = await checkResult(verifiedResult(), REQUEST, PRODUCTION, store);
+  assert.equal(await acceptTakeover(accepted, taken, REQUEST, store), false);
+  const notYet = await checkResult(undefined, REQUEST, PRODUCTION, store);
+  assert.equal(await acceptTakeover(notYet, taken, REQUEST, store), false);
+});
+
+test("the registry in the store's key is the canonical text of a canister id: another spelling of it is refused, and counts nothing", async () => {
+  const claimed: CountedIn[] = [];
+  const store = new MemoryNullifierStore();
+  const recording: NullifierStore = {
+    async claim(counted, requestId) {
+      claimed.push(counted);
+      return store.claim(counted, requestId);
+    },
+    reassign: (counted, from, to) => store.reassign(counted, from, to),
+  };
+  assert.equal((await checkResult(verifiedResult(), REQUEST, PRODUCTION, recording)).ok, true);
+  assert.deepEqual(claimed.map((counted) => counted.registry), [REGISTRY]);
+
+  const spellings = {
+    "upper case": REGISTRY.toUpperCase(),
+    "without dashes": REGISTRY.replaceAll("-", ""),
+    "dashes in other places": "ryjl3-tyaaaaaaaa-aaaba-cai",
+    "blanks around it": ` ${REGISTRY} `,
+    "a JSON principal": JSON.stringify({ __principal__: REGISTRY }),
+    "not a canister id": "club",
+    "nothing": "",
+  };
+  for (const [what, registry] of Object.entries(spellings)) {
+    const byHand: ExpectedRequest = { ...REQUEST, requestId: 43n, registry };
+    await assert.rejects(checkResult(verifiedResult({ requestId: 43n }, { requestId: 43n }), byHand, PRODUCTION, recording), Error, what);
+  }
+  assert.equal(claimed.length, 1, "no other spelling reached the store");
+  assert.equal(await store.claim({ registry: REGISTRY, scope: "club", nullifier: toHex(verified().nullifier) }, 99n), 42n, "so the passport is counted once, under the first request");
 });

@@ -60,6 +60,10 @@ nullifier     = Poseidon2(private_nullifier, scope_id)
   ZKPassport's `calculate_private_nullifier`). It needs data only the chip holds. Anyone who has read the chip can
   compute a person's nullifiers. Without a server-side OPRF (R18 forbids one), that is the floor; the threat model
   states it.
+- A request's `return_url` (the address the app may offer to open after an answer, section 8) is **not** in the
+  binding, and no circuit sees it. The proof does not depend on it, so choosing one cannot change what a proof says;
+  and nothing in a proof vouches for it either. It is the requester's claim, which the app shows with its host and
+  opens only after the registry has verified the answer.
 
 ## 4. Query (v1)
 
@@ -150,7 +154,7 @@ from the compiled circuits. That file and `ipp_crypto` are the source of truth f
 ## 8. Registry API (Candid sketch)
 
 ```
-create_request : (RequestSpec { scope : text; mask : nat8; min_age : nat8; expires_at_ns : nat64 }) -> (Result<nat64, text>)
+create_request : (RequestSpec { scope : text; mask : nat8; min_age : nat8; expires_at_ns : nat64; return_url : opt text }) -> (Result<nat64, text>)
 request_info   : (nat64) -> (opt RequestInfo) query          // the app calls it as a replicated call (certified)
 register_document : (nat64, vec Proof) -> (Result<LeafInfo { index : nat64; root : blob }, text>)   // (request id, proofs)
 submit_proof   : (nat64, Proof) -> (Result<Verified, text>)
@@ -163,6 +167,10 @@ change_log     : (nat64, nat32) -> (vec LogEntry) query
 propose_update / apply_update                                   // controllers only
 requesters     : () -> (vec principal) query                    // who may create requests
 add_requester / remove_requester : (principal) -> (Result<LogEntry, text>)   // controllers only
+upload_chunk   : (text, nat32, blob) -> (Result<FileStatus, text>)  // anyone: file id, chunk index, the chunk (files, below)
+prune_chunks   : () -> (Result<LogEntry, text>)                  // controllers only: forget chunks the manifest no longer names
+files          : () -> (vec FileStatus) query                    // which files the canister holds completely
+http_request / http_request_streaming_callback                  // the HTTP gateway's reads of /files/<file id>
 set_vk         : (text, blob, variant { zk; plain }) -> (Result<blob, text>)  // controllers only: circuit_id, key, flavour
 remove_vk      : (text) -> (Result<null, text>)                 // controllers only
 vkeys / vk     : () -> (vec VkInfo) query / (text) -> (opt blob) query
@@ -171,7 +179,8 @@ init argument  : record { test_mode : bool; requesters : vec principal }
 Proof    = record { circuit_id : text; proof : blob; public_inputs : blob }   // public_inputs: 32-byte big-endian words
 RequestInfo = record { requester : principal; scope : text; mask : nat8; min_age : nat8; expires_at_ns : nat64;
                        nonce : blob; scope_id : blob; binding : blob; aa_challenge : blob;
-                       status : variant { Open; Verifying; Verified; Expired; Failed; Closed } }
+                       status : variant { Open; Verifying; Verified; Expired; Failed; Closed };
+                       return_url : opt text }
 CscaEntry = record { index : nat64; leaf : blob; country : text; not_after : nat64; fingerprint : blob; public_key : blob }
 Result<T, E> = variant { Ok : T; Err : E }
 Verified = record { request_id : nat64; nullifier : blob; nationality : opt text; age_over : opt nat8;
@@ -197,6 +206,39 @@ Verified = record { request_id : nat64; nullifier : blob; nationality : opt text
 - There is deliberately no "path for leaf i" call: asking for one would tell the node answering it which leaf the
   phone is about to use. The phone downloads the leaves (32 bytes each, cached incrementally) and computes its own
   path. That is fine to about 10^5 documents (3 MB); beyond that, v2 needs a better scheme.
+
+### The return link
+
+`create_request` takes an optional `return_url`, and `request_info` returns it: where the app offers to send the user
+after they have answered (so that a user who scanned a QR code on a desktop screen, or opened the link in a mobile
+browser, lands back on the service). Both fields are `opt text`, so a client written before the field existed neither
+sends nor needs it, and a request made without one reads as `null`.
+
+- **Not bound.** It is not in the `binding`, so it is not a public input and no circuit knows it (section 3). The app
+  uses it only after the registry's answer to the proof is `Verified` (never when the request is scanned, and never
+  before the user has consented), shows it as a button that says its host, and opens it on the user's tap. Because
+  nothing vouches for it, the host is what the user is shown, not a label the requester chose.
+- **What the registry accepts**, refusing anything else with a reason: `https://` in lower case; at most 512 bytes;
+  printable ASCII only (no spaces, no control characters, a host written in another script as punycode, `xn--...`, so
+  a look-alike letter cannot pass for another one); a host of DNS labels, with an optional port, and not an IP address
+  (a host whose last label is a number is one to a browser: `https://2130706433/` and `https://1.1/` are 127.0.0.1
+  and 1.0.0.1); no user name or
+  password (a name before the `@` is what makes `https://bank.example@evil.example/` look like the bank); no
+  backslash (some readers take it for a slash, and read another host); no fragment (`#...`), which never reaches a
+  server and so cannot say where the service wants the user. The fragment rule is the one choice that could go
+  either way: it can be relaxed later without breaking anyone, whereas a rule that was loose could not be tightened.
+- The check runs in `create_request`, before the request is counted against the requester's rate, so a link that is
+  refused costs the requester nothing. The door (`inspect_message`) does not run it: only listed requesters get that
+  far, and a refusal costs the registry about 7M cycles.
+
+### Circuit files and the SRS
+
+The app ships 48 compiled circuits (109 MiB, with their verification keys) and the 2^20 SRS (64 MiB) in its APK. The registry can hold and serve the
+same files, so that a later app downloads only the circuits a document needs. The files are not part of the protocol's
+security: the app checks the sha256 of every file it downloads against the manifest it was built with, so this
+canister is a place to download from, not a source of trust. The design, the limits and the costs are in
+[canisters/README.md](../../canisters/README.md), "Files"; the interface is `upload_chunk`, `files` and the
+`http_request` pair in registry.did.
 
 ### Who may ask, and what a registration needs
 
@@ -226,9 +268,10 @@ lists. Without this anyone could make requests and registrations until the cycle
 - **`inspect_message`.** The IC charges a canister for every ingress message it accepts, by the byte, whatever the
   method then answers. So an ingress call is let in only if its method would act on it: a controllers' method only
   from a controller; `create_request` only from a listed requester; `submit_proof` and `register_document` only if
-  they pass every check of sections 5 and 6 that needs no verification, and are no larger than the largest proofs; a
-  query sent as a replicated call (the phone reads `request_info` that way) with at most 1 KiB of arguments; no other
-  method name. A call that is turned away costs no cycles, and the caller gets the reason as a reject instead of an
+  they pass every check of sections 5 and 6 that needs no verification, and are no larger than the largest proofs;
+  `upload_chunk` only for a chunk the files manifest names, of its length and sha256, that is not stored yet; a
+  query sent as a replicated call (the phone reads `request_info` that way) with at most 1 KiB of arguments, except
+  the three that read files (`http_request`, its streaming callback and `files`), which are not let in as replicated calls; no other method name. A call that is turned away costs no cycles, and the caller gets the reason as a reject instead of an
   `Err`: a client must treat both as a refusal. It is only an optimisation: the IC does not run it for calls from
   other canisters, and the methods check the same rules.
 

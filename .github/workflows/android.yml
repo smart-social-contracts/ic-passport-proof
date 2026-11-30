@@ -8,10 +8,10 @@ name: android
 
 on:
   pull_request:
-    paths: ['app/**', '.github/workflows/android.yml', 'canisters/registry/registry.did', 'circuits/fixtures/**', 'circuits/bin/**', 'crypto-py/**', 'tools/synthetic-passport/**', 'circuits/scripts/scenario.py', 'circuits/scripts/noir.py']
+    paths: ['app/**', '.github/workflows/android.yml', 'canisters/registry/registry.did', 'canisters/registry/files.manifest.json', 'canisters/scripts/files-manifest', 'circuits/fixtures/**', 'circuits/bin/**', 'crypto-py/**', 'tools/synthetic-passport/**', 'circuits/scripts/scenario.py', 'circuits/scripts/noir.py']
   push:
     branches: [main]
-    paths: ['app/**', '.github/workflows/android.yml', 'canisters/registry/registry.did', 'circuits/fixtures/**', 'circuits/bin/**', 'crypto-py/**', 'tools/synthetic-passport/**', 'circuits/scripts/scenario.py', 'circuits/scripts/noir.py']
+    paths: ['app/**', '.github/workflows/android.yml', 'canisters/registry/registry.did', 'canisters/registry/files.manifest.json', 'canisters/scripts/files-manifest', 'circuits/fixtures/**', 'circuits/bin/**', 'crypto-py/**', 'tools/synthetic-passport/**', 'circuits/scripts/scenario.py', 'circuits/scripts/noir.py']
   workflow_dispatch:
 
 permissions:
@@ -40,6 +40,12 @@ jobs:
         run: circuits/deps.sh fetch
       - name: Build the circuit files
         run: circuits/scripts/build-app-assets "$RUNNER_TEMP/circuit-assets"
+      # The registry canister can serve these files and the SRS (canisters/README.md, "Files") and accepts only the
+      # chunks of its manifest, which scripts/files-manifest writes from them: it must be what they give now.
+      - name: The canister's manifest of files is what these files and the SRS give
+        run: |
+          app/prover-native/srs.sh "$RUNNER_TEMP/srs"
+          canisters/scripts/files-manifest check "$RUNNER_TEMP/circuit-assets" "$RUNNER_TEMP/srs"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: circuit-assets
