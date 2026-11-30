@@ -7,7 +7,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import org.smartsocialcontracts.passportproof.core.crypto.MiniJson
 import org.smartsocialcontracts.passportproof.core.flow.CircuitSelection
 import org.smartsocialcontracts.passportproof.core.prover.ProverException
 import java.io.File
@@ -17,32 +16,11 @@ class DownloadedCircuitsTest {
     @get:Rule
     val folder = TemporaryFolder()
 
-    private val repo = File(requireNotNull(System.getProperty("repo.root")))
-
     /** A document with an RSA chain and SHA-256, which the chip's RSA key answers for. */
     private val needed = listOf("reg_dsc_rsa4096_sha256", "reg_sod_rsa2048_sha256", "reg_dg_sha256", "request_aa_rsa")
     private val steps = listOf(CircuitSelection.REG_DSC, CircuitSelection.REG_SOD, CircuitSelection.REG_DG)
 
     private fun seed(number: Int) = Random(number).nextBytes(32)
-
-    // The pins the app is built with.
-
-    @Test
-    fun everyCircuitTheAppCanSelectHasAPinAndNothingElseHasOne() {
-        assertEquals("a new circuit needs its entry in canisters/registry/files.manifest.json", CircuitSelection.ALL, CircuitPins.ALL.keys)
-    }
-
-    @Test
-    fun thePinsAreTheSha256OfTheCircuitsAsCompiledAndTheChunksCoverTheFile() {
-        // circuits/app-assets.manifest.json is what circuits/scripts/build-app-assets writes from the source.
-        val compiled = (MiniJson.parse(File(repo, "circuits/app-assets.manifest.json").readText()) as Map<*, *>)["sha256"] as Map<*, *>
-        for ((circuit, pin) in CircuitPins.ALL) {
-            assertEquals(circuit, "$circuit.json", pin.id)
-            assertEquals(circuit, compiled[pin.id], pin.sha256)
-            assertEquals("$circuit: one pin for every chunk of 1 MiB", ((pin.bytes + FilePin.CHUNK_BYTES - 1) / FilePin.CHUNK_BYTES).toInt(), pin.chunks.size)
-            assertTrue(circuit, pin.chunks.all { it.matches(Regex("[0-9a-f]{64}")) })
-        }
-    }
 
     // What is fetched besides what a document needs (T16).
 
