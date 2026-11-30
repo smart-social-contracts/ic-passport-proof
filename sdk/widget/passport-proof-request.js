@@ -15,7 +15,7 @@
 //   poll-ms     how often to ask the source, default 3000.
 //   theme       light or dark; by default it follows the page's colour scheme.
 // Event: "status-change", detail {status, previous, message}. Style: CSS custom properties --ppr-bg, --ppr-fg,
-// --ppr-muted, --ppr-line, --ppr-font, --ppr-radius, and the parts card, qr, button, link and status.
+// --ppr-on-fg, --ppr-muted, --ppr-line, --ppr-font, --ppr-radius, and the parts card, qr, button, link and status.
 import { qrSvg } from "./qr.js";
 
 const STATUSES = ["waiting", "verified", "failed", "expired"];
@@ -65,36 +65,43 @@ export function isRequestLink(link) {
   return typeof link === "string" && LINK_PATTERN.test(link);
 }
 
+// The look of the phone app (app/android/src/main/res/values/colors.xml, ui/Ui.kt): whites, blacks and greys with no accent
+// colour, one corner radius (14), type of 16 (body) and 14 (note, link). --ppr-bg is the app's "surface" (a card), --ppr-fg
+// its "ink", --ppr-on-fg "on_ink", --ppr-muted "ink_soft", --ppr-line "line". Its "paper" (the page) and "edge" (the outline
+// of a control) have no part here. As in the app, a problem is said with a frame, a sign and words, not with a colour; and
+// weight 600 stands for the app's medium, which not every system font has.
 const STYLE = `
 :host {
-  --ppr-bg: #fff; --ppr-fg: #0a0a0a; --ppr-muted: #6b6b6b; --ppr-line: #e4e4e4;
-  --ppr-font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif; --ppr-radius: 1.25rem;
+  --ppr-bg: #f3f3f3; --ppr-fg: #111; --ppr-on-fg: #fff; --ppr-muted: #5a5a5a; --ppr-line: #dcdcdc;
+  --ppr-font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif; --ppr-radius: 14px;
   display: block; max-width: 20rem; color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
-  :host(:not([theme="light"])) { --ppr-bg: #0a0a0a; --ppr-fg: #f5f5f5; --ppr-muted: #9b9b9b; --ppr-line: #2b2b2b; color-scheme: dark; }
+  :host(:not([theme="light"])) { --ppr-bg: #1b1b1b; --ppr-fg: #f2f2f2; --ppr-on-fg: #0b0b0b; --ppr-muted: #b0b0b0; --ppr-line: #333; color-scheme: dark; }
 }
-:host([theme="dark"]) { --ppr-bg: #0a0a0a; --ppr-fg: #f5f5f5; --ppr-muted: #9b9b9b; --ppr-line: #2b2b2b; color-scheme: dark; }
+:host([theme="dark"]) { --ppr-bg: #1b1b1b; --ppr-fg: #f2f2f2; --ppr-on-fg: #0b0b0b; --ppr-muted: #b0b0b0; --ppr-line: #333; color-scheme: dark; }
 .card {
-  box-sizing: border-box; display: grid; gap: 1rem; padding: 1.25rem;
-  background: var(--ppr-bg); color: var(--ppr-fg); border: 1px solid var(--ppr-line); border-radius: var(--ppr-radius);
-  font: 400 0.9375rem/1.4 var(--ppr-font);
+  box-sizing: border-box; display: grid; gap: 1rem; padding: 20px;
+  background: var(--ppr-bg); color: var(--ppr-fg); border-radius: var(--ppr-radius);
+  font: 400 1rem/1.45 var(--ppr-font);
 }
-.qr { position: relative; aspect-ratio: 1; background: #fff; border-radius: calc(var(--ppr-radius) - 0.4rem); overflow: hidden; }
+.card[data-status="failed"] { box-shadow: inset 0 0 0 2px var(--ppr-fg); }
+.qr { position: relative; aspect-ratio: 1; background: #fff; border-radius: var(--ppr-radius); overflow: hidden; }
 .code { width: 100%; height: 100%; }
 .code svg { display: block; width: 100%; height: 100%; transition: opacity 0.3s, filter 0.3s; }
 .badge { position: absolute; inset: 0; display: none; place-items: center; }
-.badge span { display: grid; place-items: center; width: 4.5rem; height: 4.5rem; border-radius: 50%; background: #0a0a0a; }
+.badge span { display: grid; place-items: center; width: 4.5rem; height: 4.5rem; border-radius: 50%; background: #111; }
 .badge svg { width: 2.25rem; height: 2.25rem; fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .card:not([data-status="waiting"]) .code svg { opacity: 0.07; filter: blur(3px); }
 .card:not([data-status="waiting"]) .badge { display: grid; }
 .open {
-  display: block; box-sizing: border-box; padding: 0.8rem 1rem; border-radius: 999px; text-align: center; text-decoration: none;
-  font-weight: 600; background: var(--ppr-fg); color: var(--ppr-bg);
+  display: flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: 52px; padding: 12px 20px;
+  border-radius: var(--ppr-radius); text-align: center; text-decoration: none;
+  font-weight: 600; background: var(--ppr-fg); color: var(--ppr-on-fg);
 }
 .open:hover { opacity: 0.88; }
 .open:focus-visible { outline: 2px solid var(--ppr-fg); outline-offset: 3px; }
-.link { display: block; font: 0.75rem/1.4 ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: var(--ppr-muted); word-break: break-all; user-select: all; }
+.link { display: block; font: 0.875rem/1.45 ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: var(--ppr-fg); word-break: break-all; user-select: all; }
 .card:not([data-status="waiting"]) .open, .card:not([data-status="waiting"]) .link { display: none; }
 .status { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0.6rem; padding-top: 1rem; border-top: 1px solid var(--ppr-line); }
 .dot { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--ppr-fg); box-sizing: border-box; }
@@ -102,8 +109,8 @@ const STYLE = `
 .card[data-status="failed"] .dot { background: none; border: 2px solid var(--ppr-fg); }
 .card[data-status="expired"] .dot { background: var(--ppr-muted); }
 .label { font-weight: 600; }
-.countdown { color: var(--ppr-muted); font-variant-numeric: tabular-nums; }
-.note { margin: 0; color: var(--ppr-muted); font-size: 0.8125rem; }
+.countdown { color: var(--ppr-muted); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+.note { margin: 0; color: var(--ppr-muted); font-size: 0.875rem; }
 .note:empty { display: none; }
 @keyframes pulse { 50% { opacity: 0.25; } }
 @media (prefers-reduced-motion: reduce) { .card .dot { animation: none; } .code svg { transition: none; } }

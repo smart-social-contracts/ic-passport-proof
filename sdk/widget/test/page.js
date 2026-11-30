@@ -215,14 +215,27 @@ await test("removed from the page, it stops asking", async () => {
   if (source.calls > calls + 1) throw new Error(`asked ${source.calls - calls} more times`);
 });
 
-await test("the colours follow the theme attribute, and stay black and white", () => {
+await test("the colours follow the theme attribute, and are the greys of the phone app (surface and ink)", () => {
   const colors = (theme) => {
     const el = widget(theme ? { theme } : {});
     const card = getComputedStyle(part(el, ".card"));
-    return `${card.backgroundColor} ${card.color}`;
+    const button = getComputedStyle(part(el, ".open"));
+    return `${card.backgroundColor} ${card.color} ${button.backgroundColor} ${button.color}`;
   };
-  equal(colors("light"), "rgb(255, 255, 255) rgb(10, 10, 10)", "light");
-  equal(colors("dark"), "rgb(10, 10, 10) rgb(245, 245, 245)", "dark");
+  equal(colors("light"), "rgb(243, 243, 243) rgb(17, 17, 17) rgb(17, 17, 17) rgb(255, 255, 255)", "light");
+  equal(colors("dark"), "rgb(27, 27, 27) rgb(242, 242, 242) rgb(242, 242, 242) rgb(11, 11, 11)", "dark");
+});
+
+await test("the card, the QR tile and the button have the one corner radius of the phone app", () => {
+  const el = widget();
+  for (const selector of [".card", ".qr", ".open"]) equal(getComputedStyle(part(el, selector)).borderTopLeftRadius, "14px", selector);
+});
+
+await test("a failed request is said with a frame, as in the phone app, not with a colour", () => {
+  const el = widget({ status: "failed" });
+  const card = getComputedStyle(part(el, ".card"));
+  equal(card.boxShadow, "rgb(17, 17, 17) 0px 0px 0px 2px inset", "framed");
+  equal(getComputedStyle(part(widget(), ".card")).boxShadow, "none", "a waiting request has no frame");
 });
 
 await test("it renders the QR code of the link in black on white, whatever the theme", () => {
