@@ -128,8 +128,9 @@ unprivileged users create namespaces, so they run on the developer's machine.
 - An allowed host receives whatever the sandbox sends it. The sandbox holds no secret; its build folder and the checkout
   do not leave it for a host that is not on the list, but they can for one that is (GitHub, for example).
 - `circuits/sandbox.sh`, `app/tools/sandbox.sh` and `canisters/sandbox.sh` bind the checkout (or `canisters/` and
-  `circuits/`) read-write, so sandboxed code can rewrite a script there that you later run outside the sandbox, such as
-  `canisters/scripts/deploy-hardware-key.sh`. Only this folder and every `sandbox.sh` are mounted read-only on top,
-  because the proxy, its allow-lists and the scripts that start it run on this machine. `sdk/sandbox.sh` protects more
-  of its own scripts.
+  `circuits/`) read-write, so sandboxed code can rewrite a script there that you later run outside the sandbox. Only this
+  folder, every `sandbox.sh` and `canisters/scripts/deploy-hardware-key.sh` (it asks for a PIN, here) are mounted
+  read-only on top, because the proxy, its allow-lists and the scripts that start it run on this machine. The other
+  scripts of those folders run in a sandbox, except the ones you start by hand: read a script before you run it on this
+  machine. `sdk/sandbox.sh` protects more of its own scripts.
 - The scripts still `mkdir -p` the build folder's `home` from this machine, as they did before.

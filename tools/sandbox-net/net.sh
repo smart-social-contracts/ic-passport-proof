@@ -4,9 +4,10 @@
 #   net_start <allow-list> [--reach PORT]... [--publish [BIND:]PORT]...
 #       Starts the proxy on this machine (it ends with the sandbox script's process) and sets two arrays:
 #         NET_BWRAP  arguments for bwrap, to go after --clearenv and after the mounts they lie over: the folder of
-#                    sockets (read-only; only its folder `publish`, for --publish, is writable), this folder and every
-#                    sandbox.sh of the checkout read-only (the proxy, its allow-lists and the scripts that start it run
-#                    on this machine, so sandboxed code must not be able to change them), the proxy variables
+#                    sockets (read-only; only its folder `publish`, for --publish, is writable), this folder, every
+#                    sandbox.sh of the checkout and deploy-hardware-key.sh read-only (the proxy, its allow-lists and the
+#                    scripts that start it run on this machine, so sandboxed code must not be able to change them),
+#                    the proxy variables
 #         NET_INIT   the command that starts the sandbox's side of the network and then runs what follows it
 #       <allow-list> is a file of hosts/ here, without .txt. --reach lets the sandbox connect to a port on this
 #       machine's 127.0.0.1, --publish opens a port on this machine that leads to the sandbox's own 127.0.0.1.
@@ -59,9 +60,10 @@ net_start() {
   for arg in "$@"; do
     if [ "$arg" = --publish ]; then publish=(--bind "$dir/publish" /run/ipp-net/publish); fi
   done
-  # Every sandbox.sh, in the folders where they are: those that bind the checkout read-write must not let sandboxed code
-  # rewrite the next sandbox's script. (Where the checkout is not visible this only shows the scripts.)
-  for script in "$NET_ROOT"/*/sandbox.sh "$NET_ROOT"/*/*/sandbox.sh; do
+  # Every sandbox.sh, in the folders where they are, and the script that asks for a hardware key's PIN on this machine:
+  # the sandboxes that bind the checkout read-write must not let sandboxed code rewrite what runs here later. (Where the
+  # checkout is not visible this only shows these files.)
+  for script in "$NET_ROOT"/*/sandbox.sh "$NET_ROOT"/*/*/sandbox.sh "$NET_ROOT"/canisters/scripts/deploy-hardware-key.sh; do
     if [ -f "$script" ]; then scripts+=(--ro-bind "$script" "$script"); fi
   done
 

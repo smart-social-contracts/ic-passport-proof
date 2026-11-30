@@ -518,6 +518,7 @@ class NetShTest(unittest.TestCase):
         for script in sandbox_scripts():
             self.assertIn(script, mounted, f"{script} is not mounted read-only")
         self.assertIn(HERE, mounted)
+        self.assertIn(os.path.join(REPO, "canisters", "scripts", "deploy-hardware-key.sh"), mounted)  # it asks for a PIN, here
 
     def test_every_sandbox_script_is_among_those_that_net_sh_finds(self):
         for script in sandbox_scripts():
