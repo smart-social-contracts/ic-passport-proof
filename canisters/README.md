@@ -221,7 +221,7 @@ export IPP_BUILD=$HOME/dev/ic-passport-proof-build/canister   # build folder: ca
 canisters/sandbox.sh bash scripts/fetch-tools.sh   # PocketIC 16.1.0, nargo + bb (circuits/TOOLCHAIN), Noir deps; all checksummed
 canisters/sandbox.sh bash scripts/build.sh         # $IPP_BUILD/wasm/ipp_registry.wasm (and the test double)
 canisters/sandbox.sh bash scripts/test.sh          # host tests against the vectors, then PocketIC tests incl. end-to-end
-canisters/sandbox.sh bash scripts/deploy-local.sh  # a local IC with the canister, for the app (below)
+IPP_LOCAL_PORT=<port> canisters/sandbox.sh bash scripts/deploy-local.sh   # a local IC with the canister, for the app (below)
 ```
 
 `sandbox.sh` runs third-party code (cargo, the build, the tests, the prover, dfx) under `bwrap` with the home directory
@@ -231,7 +231,7 @@ toolchain (the end-to-end test then skips its request half).
 
 The sandbox has a network of its own, empty, so that nothing in it reaches this machine's X11 or session bus; it
 downloads through a proxy that tunnels to the hosts of `tools/sandbox-net/hosts/canisters.txt` only (crates, GitHub
-releases, the SRS, the IC's boundary nodes), see [tools/sandbox-net/README.md](../tools/sandbox-net/README.md). A local
+releases, the SRS, and `icp0.io`, the one host that dfx 0.31 uses for `IPP_NETWORK=ic`), see [tools/sandbox-net/README.md](../tools/sandbox-net/README.md). A local
 IC at `IPP_NETWORK=http://127.0.0.1:<port>` is reached at that port, and `IPP_LOCAL_PORT` (which `deploy-local.sh` needs
 in the sandbox) is opened on this machine, on `IPP_LOCAL_BIND`.
 

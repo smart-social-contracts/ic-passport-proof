@@ -8,11 +8,7 @@ index.crates.io
 static.crates.io
 # The SRS of the proving toolchain (app/prover-native/srs.sh).
 crs.aztec.network
-# scripts/deploy.sh to the IC, by dfx: the boundary nodes. (A local IC is not here: IPP_NETWORK=http://127.0.0.1:<port>
-# is reached at that port.)
-icp-api.io
-*.icp-api.io
+# scripts/deploy.sh to the IC (IPP_NETWORK=ic): dfx 0.31 sends everything for `ic` to this one host (a logged run of
+# dfx ping, canister info, canister call --query and ledger balance, anonymous). A local IC is not here:
+# IPP_NETWORK=http://127.0.0.1:<port> is reached at that port.
 icp0.io
-*.icp0.io
-ic0.app
-*.ic0.app

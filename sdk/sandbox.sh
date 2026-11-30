@@ -15,7 +15,7 @@
 #              run packages' code and do not need it. With --net the sandbox still has a network of its own, empty: the
 #              host's abstract unix sockets (X11, dbus) are not in it. What it reaches, it reaches through the
 #              allow-listing proxy of tools/sandbox-net (hosts/sdk.txt: the npm registry) and, for the integration test,
-#              the port of the local IC's gateway in $IPP_LOCAL_JSON, on this machine's 127.0.0.1.
+#              the port IPP_LOCAL_PORT of the local IC's gateway, on this machine's 127.0.0.1.
 # In CI (CI=true) the runner is already a throwaway machine, so this runs the command directly.
 set -euo pipefail
 S="$(cd "$(dirname "$0")" && pwd)"                 # sdk/
@@ -41,10 +41,10 @@ if [ "${IPP_SDK_EDIT_MANIFEST:-}" != "1" ]; then
 fi
 . "$R/tools/sandbox-net/net.sh"
 if [ "$with_net" = 1 ]; then
+  # The port is named by the caller (the one of deploy-local.sh's gateway), not read from IPP_LOCAL_JSON: the canisters
+  # sandbox wrote that file, and code in it could have put any port of this machine there.
   reach=()
-  if [ -n "${IPP_LOCAL_JSON:-}" ]; then
-    reach=(--reach "$(/usr/bin/python3 -I -c 'import json, sys, urllib.parse; print(urllib.parse.urlparse(json.load(open(sys.argv[1]))["gateway"]).port)' "$IPP_LOCAL_JSON")")
-  fi
+  if [ -n "${IPP_LOCAL_PORT:-}" ]; then reach=(--reach "$IPP_LOCAL_PORT"); fi
   net_start sdk "${reach[@]}"
 else
   net_none

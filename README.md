@@ -59,7 +59,7 @@ against in [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md).
 
 - **The canister, end to end with real proofs:** `canisters/sandbox.sh bash canisters/scripts/test.sh` (see
   [canisters/README.md](canisters/README.md)).
-- **A local IC with the canister and synthetic trust anchors:** `canisters/scripts/deploy-local.sh`.
+- **A local IC with the canister and synthetic trust anchors:** `IPP_LOCAL_PORT=<port> canisters/sandbox.sh bash canisters/scripts/deploy-local.sh`.
 - **Rebuild a release and compare it with the published APK:** `build/rebuild.sh <tag> [release.apk]`
   ([docs/REBUILDING.md](docs/REBUILDING.md)). How releases are made and signed is in [docs/RELEASING.md](docs/RELEASING.md).
 - **Run it for your own project** (your own canister, app build and services): [docs/OWN_DEPLOYMENT.md](docs/OWN_DEPLOYMENT.md).

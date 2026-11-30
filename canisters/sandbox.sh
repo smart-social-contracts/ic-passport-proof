@@ -8,7 +8,7 @@
 #              host's network: the sandbox has its own, empty one (no abstract unix sockets of this machine: X11, the
 #              session bus). IPP_WITH_PCSCD=1 (deploy-hardware-key.sh) shows /run/pcscd only, so dfx can reach a hardware key.
 #   Network:   only through the allow-listing proxy of tools/sandbox-net (hosts/canisters.txt: crates, GitHub releases,
-#              pip, the IC's boundary nodes). A local IC at IPP_NETWORK=http://127.0.0.1:<port> is reached at that
+#              the SRS, the IC's boundary nodes). A local IC at IPP_NETWORK=http://127.0.0.1:<port> is reached at that
 #              port; IPP_LOCAL_PORT (deploy-local.sh's gateway, which
 #              binds 127.0.0.1 in here) is opened on this machine, on IPP_LOCAL_BIND.
 #   IPP_BUILD=/path/to/build-dir canisters/sandbox.sh <command...>

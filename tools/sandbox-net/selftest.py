@@ -8,6 +8,7 @@ sandbox). Connects only; no byte is sent to an abstract socket.
   --refused   a host the proxy must refuse
 """
 import argparse
+import os
 import socket
 import sys
 
@@ -40,6 +41,19 @@ def connect_through_proxy(host):
         return s.recv(200).split(b"\r\n")[0].decode(errors="replace")
 
 
+def inherited_descriptors():
+    """The descriptors above 2 that were open when the sandbox started: not the one that lists them."""
+    found = []
+    for name in os.listdir("/proc/self/fd"):
+        try:
+            target = os.readlink(f"/proc/self/fd/{name}")
+        except OSError:
+            continue  # the descriptor of the listing itself, already closed
+        if int(name) > 2 and target != f"/proc/{os.getpid()}/fd":
+            found.append(f"{name} -> {target}")
+    return found
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--abstract", action="append", default=[])
@@ -53,14 +67,22 @@ def main():
         print(f"  {'ok  ' if ok else 'FAIL'} {what}{(': ' + detail) if detail else ''}")
         failed += not ok
 
+    def proxy_status(host):
+        try:
+            return connect_through_proxy(host)
+        except OSError as e:
+            return f"no answer ({e})"
+
     for name in args.abstract:
         check(f"cannot connect to the host's {name}", not connects_to_abstract(name))
     check("has no route out (1.1.1.1:443)", not connects_to(("1.1.1.1", 443)))
+    leaked = inherited_descriptors()
+    check("has no descriptor of the host open", not leaked, ", ".join(leaked))
     if args.allowed:
-        status = connect_through_proxy(args.allowed)
+        status = proxy_status(args.allowed)
         check(f"the proxy tunnels to {args.allowed}", " 200 " in status, status)
         if args.refused:
-            status = connect_through_proxy(args.refused)
+            status = proxy_status(args.refused)
             check(f"the proxy refuses {args.refused}", " 403 " in status, status)
     else:
         check("has no proxy", not connects_to(PROXY))
