@@ -11,7 +11,8 @@
 //!   larger than the largest proofs the method takes;
 //! - `upload_chunk` only for a chunk the manifest names, of its length and sha256, that is not stored yet, and in an
 //!   argument no larger than that chunk and a small envelope: anyone may upload, and a chunk is paid for (about 2.2B
-//!   cycles for 1 MiB of ingress) only if it is one the canister wants;
+//!   cycles for 1 MiB of ingress) only if it is one the canister wants (copies that were accepted before the first one
+//!   ran, and wait in the ingress pool, are still charged: canisters/README.md, "Cost");
 //! - the queries, which anyone may also send as replicated calls for a certified answer (the app does, for
 //!   `request_info`), with arguments of at most 1 KiB;
 //! - not the methods that read the files (`http_request`, its streaming callback, `files`): they answer up to 1 MiB, which

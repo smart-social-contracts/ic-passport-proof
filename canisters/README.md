@@ -382,7 +382,7 @@ counter 1) or of one verification. Cycles are the drop in the canister's balance
 - **Files.** An upload is 95% ingress: the IC charges 2,000 cycles for each byte of an ingress message the canister
   accepts (2.10B for a MiB), plus 1.2M for the message; hashing the chunk and writing it is 93M instructions, about 0.04B
   cycles. The door turns away a wrong, repeated or oversized chunk before it is charged, so only the chunks of the manifest
-  cost anything, and each only once: **all 98 files cost the canister 0.37T cycles (≈ $0.51) to take in, once.** Keeping
+  cost anything, and each only once, with one exception below: **all 98 files cost the canister 0.37T cycles (≈ $0.51) to take in, once.** Keeping
   them costs by the time: the idle burn that `canister_status` reports rose from 4.96B to 9.73B cycles a day when they
   were all in (176 MiB of stable memory, which is allocated in buckets of 8 MiB), 4.8B a day, **1.7T cycles (≈ $2.4) a year.**
   That is PocketIC's price schedule for a 13-node subnet, as every figure here; the IC's own price list is the one to
@@ -391,6 +391,15 @@ counter 1) or of one verification. Cycles are the drop in the canister's balance
   gateway sends the file reads as queries. A replicated `http_request` would cost the canister 69M cycles for a chunk
   of 1 MiB (measured with the door opened for the measurement), ten times what the cheapest replicated call costs, so
   the door does not let it in (above).
+- **Copies of a chunk in the ingress pool.** The door looks at the canister's state when a node accepts a message, and an
+  accepted message waits in the ingress pool, up to its expiry of 5 minutes, until a block includes it; the canister is
+  charged then, and the method refuses what the first copy made stored. Copies of a chunk that were accepted before the first
+  ran are all charged 2.2B. What bounds this is what the subnet can include while they wait: some 1,000 messages of this size
+  in 5 minutes (blocks of about 4 MiB, about one a second: an estimate from the IC's limits, not a measurement), about
+  2.2T cycles (≈ $3) for one chunk. The next chunk can be treated the same, so the worst case for all 243 is about
+  535T cycles (≈ $730), at the rate at which the subnet takes ingress (hours), and none of it for a chunk that is stored.
+  So the files should go in right after the install, by the deployment itself, before anyone can know the canister:
+  `deploy.sh` does, in the same run.
 - The wasm is 3.51 MB (3,513,468 bytes; on main it is 3,335,519, so the files, the HTTP types and the return link add
   178 KB, 38 KB of it the manifest). Two canisters were 6.0 MB and 2.6 MB.
 - Raw numbers: `IPP_MEASUREMENTS`, and the `canister-measurements` artifact of each CI run.
