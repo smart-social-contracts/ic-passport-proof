@@ -288,8 +288,9 @@ canisters/sandbox.sh bash scripts/deploy.sh setup
    6b. **The files**, if `IPP_FILES_DIR` is set: a folder with the 98 files, each named by its id (the circuits that
    `circuits/scripts/build-app-assets` writes, `bn254_g1.dat` and `bn254_g2.dat` of `app/prover-native/srs.sh`). Each is
    checked against the canister's own manifest (size and sha256, from `files`) before anything is sent; then every chunk
-   that is missing goes in as one `upload_chunk` call of 1 MiB, by the setup identity, and the reply must say that
-   the chunk is no longer missing. What the canister already has is skipped, so an interrupted run goes on where it
+   that is missing goes in as one `upload_chunk` call of 1 MiB, **by the anonymous principal** (the method is open to
+   anyone and the canister pays for the ingress, so no key signs an upload, neither the setup identity nor a hardware
+   key), and the reply must say that the chunk is no longer missing. What the canister already has is skipped, so an interrupted run goes on where it
    stopped. The canister pays for the ingress: about 0.37T cycles for everything (give `IPP_CYCLES` for that too), and
    later anyone can upload what is missing, so the files do not have to go in before the hand-over; doing it here only
    means that nobody else has to. `check` then wants every file complete.
@@ -313,7 +314,8 @@ slot 9a is `01`) and the key itself pays, creates and sets up the canister as it
 no hand-over, nothing to delete afterwards. `IPP_CONVERT_ICP` first converts that much of the key's own ICP into
 cycles, once (an interrupted conversion is never repeated by itself). The script asks for the PIN once; the key signs
 every change (about 70 calls for the 48 keys, 5 proposals and the requesters; a YubiKey with a cached touch policy
-wants a touch per 15 seconds), and every read-back is an anonymous call. It runs the sandbox with `/run/pcscd` only.
+wants a touch per 15 seconds), and every read-back is an anonymous call. **The key signs none of the 243 file uploads**
+(`IPP_FILES_DIR`): they are anonymous calls too. It runs the sandbox with `/run/pcscd` only.
 Rehearsed on a local IC with a plain key standing in (`IPP_HSM_KEY_ID=plaintext-stand-in`): 697 real CSCAs, 48 keys,
 one requester, the key the only controller, `check` green.
 

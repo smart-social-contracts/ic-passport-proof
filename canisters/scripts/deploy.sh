@@ -39,7 +39,8 @@
 #
 # HARDWARE-KEY MODE (scripts/deploy-hardware-key.sh): the hardware key is the ONLY identity. It pays, creates the
 # canister as its only controller and makes every change itself; there is no setup identity and no hand-over. Every
-# read-back is an anonymous call, so the key signs only what changes something.
+# read-back is an anonymous call, and so is every upload of the files (IPP_FILES_DIR), so the key signs only what
+# changes something that only a controller may change.
 #   IPP_HSM_KEY_ID         the key's PKCS#11 id (a YubiKey's PIV slot 9a is 01, 9c 02, 9d 03, 9e 04): sets the mode.
 #                          `plaintext-stand-in` uses a plain key instead, on a local IC only, to test this mode
 #   IPP_HSM_LIB            the PKCS#11 library (default /usr/lib/x86_64-linux-gnu/libykcs11.so)
@@ -133,9 +134,11 @@ send_chunk() {
     printf %02x%02x%02x%02x $((index & 255)) $(((index >> 8) & 255)) $(((index >> 16) & 255)) $(((index >> 24) & 255))
     leb128 "$(stat -L -c %s "$chunk")"; hex_dump < "$chunk"
   } > "$D/args/chunk.hex"
+  # Anonymously, whoever the setup identity is: upload_chunk is open to anyone and the canister pays for the ingress, so
+  # no key need sign it (a hardware key would otherwise sign all 243).
   # A chunk the canister has already is turned away at its door, which dfx reports as a failure: that is not one here.
   # (Four chunks occur in two files, and are stored once: the second file's copy is stored when the first's was.)
-  if ! dfx canister call --network "$NET" --identity "$SETUP_NAME" --update --output json --type raw \
+  if ! dfx canister call --network "$NET" --identity anonymous --update --output json --type raw \
       --argument-file "$D/args/chunk.hex" "$CANISTER" upload_chunk 2>"$D/dfx.err"; then
     if grep -q "already stored" "$D/dfx.err"; then echo '{"Err":"already stored"}'; else cat "$D/dfx.err" >&2; die "dfx canister call upload_chunk failed"; fi
   fi
