@@ -19,3 +19,8 @@ export POCKET_IC_BIN="$B/home/bin/pocket-ic"
 export IPP_REGISTRY_WASM="$B/wasm/ipp_registry.wasm"
 export IPP_REGISTRY_MOCK_WASM="$B/wasm/ipp_registry_mock_verifier.wasm"
 cargo test -q --locked -p ipp_registry -p ipp_pocketic_tests "$@" -- --test-threads="${IPP_TEST_THREADS:-4}"
+# The test of the app's real files (pocketic_tests/tests/files.rs) is ignored, because it needs them: a folder with the
+# 98 files (the output of circuits/scripts/build-app-assets, and the two SRS files). With IPP_FILES_DIR set it runs.
+if [ -n "${IPP_FILES_DIR:-}" ]; then
+  cargo test -q --locked -p ipp_pocketic_tests --test files -- --ignored --test-threads=1
+fi

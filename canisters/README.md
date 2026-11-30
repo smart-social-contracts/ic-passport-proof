@@ -222,7 +222,8 @@ identifier over).
 `scripts/test.sh` checks), so that the tests upload and serve whole files, one of them larger than a response; the real
 wasm carries the app's. With `IPP_FILES_DIR` set to a folder with the app's 98 files (the output of
 `circuits/scripts/build-app-assets` and the two files of `app/prover-native/srs.sh`), one more test uploads all of them
-to the real canister and reads each back as the gateway does. Without it that test does nothing.
+to the real canister and reads each back as the gateway does. Without it that test is ignored, and `scripts/test.sh`
+runs it, with `--ignored`, when the variable is set.
 
 ### A local IC for the app: `scripts/deploy-local.sh`
 

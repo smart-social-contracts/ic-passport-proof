@@ -172,13 +172,12 @@ fn the_real_canister_names_the_apps_98_files_and_turns_a_wrong_chunk_away_for_no
 
 /// With `IPP_FILES_DIR` set to a folder with the app's 98 files (the circuits that build-app-assets writes, and the
 /// two SRS files of srs.sh), uploads all of them to the real canister and reads them back through the gateway's
-/// protocol. Skipped without it: the files take a build of every circuit.
+/// protocol. Ignored without the folder, so that a run without it does not report it as passed: the files take a build
+/// of every circuit. `scripts/test.sh` runs it with `--ignored` when `IPP_FILES_DIR` is set.
 #[test]
+#[ignore = "needs IPP_FILES_DIR, the folder with the app's 98 files"]
 fn the_apps_files_go_in_and_come_out_byte_identical() {
-    let Ok(dir) = std::env::var("IPP_FILES_DIR") else {
-        println!("IPP_FILES_DIR is not set: the real files are not uploaded");
-        return;
-    };
+    let dir = std::env::var("IPP_FILES_DIR").expect("IPP_FILES_DIR: the folder with the app's 98 files");
     let r = Reg::new(false);
     let listed = r.files();
     // what the canister's memory costs a day, with nothing in it and with the files (canister_status says)
