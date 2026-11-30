@@ -332,7 +332,9 @@ is made, the chip that goes on to the proof is the one without DG2 (`ChipData.wi
   - every marker segment after SIZ is on an **allow-list** (`markers_acceptable`: SOT, SOD, EOC, COD, COC, QCD, QCC, RGN, COM,
     TLM, PLM, PLT, PPM, PPT, CRG; POC, CAP, CPF, CBD, MCT, MCC, MCO and every marker it does not know are refused, because
     OpenJPEG skips an unknown marker by looking for the next one it knows, not by the length the file gives, so a segment the
-    walk skipped could hold a COD that OpenJPEG then reads). The main header's COD and COC may ask for at most 16 quality
+    walk skipped could hold a COD that OpenJPEG then reads; an EOC before the first tile-part and an SOD outside one are
+    refused for the same reason: OpenJPEG has no handler for them in the main header and skips them like unknown markers).
+    The main header's COD and COC may ask for at most 16 quality
     layers, 10 wavelet levels and precincts of at least 16 samples, no HT code-blocks, and the tile-part headers may carry no COD
     or COC at all. That came from the fuzzer: a kilobyte asking for 63491 layers and 28 levels kept the decoder busy for more
     than twenty seconds (kept as a regression, `fuzz/regressions`);

@@ -12,7 +12,8 @@
  *     number of quality layers, wavelet levels and precincts, and no progression order changes, because a file of a thousand
  *     bytes can ask for 63491 layers and 28 levels and keep a decoder busy for twenty seconds (a finding of the fuzzer). A
  *     marker that is not on the list is refused, because OpenJPEG skips an unknown marker by looking for the next one it
- *     knows, not by the length the file gives, so a segment this walk skipped could hold what OpenJPEG then reads;
+ *     knows, not by the length the file gives, so a segment this walk skipped could hold what OpenJPEG then reads (an EOC or
+ *     an SOD before the first tile-part is such a marker too: OpenJPEG has no handler for either in the main header);
  *   - a palette: a JP2 file with a palette box (pclr, cmap) is refused, and OpenJPEG is told to ignore the palette, the
  *     component mapping and the channel definitions (OPJ_DPARAMETERS_IGNORE_PCLR_CMAP_CDEF_FLAG), because it applies a
  *     palette while it decodes, after everything above, and turns one component into up to 255;
@@ -267,17 +268,24 @@ static int coding_style_acceptable(const uint8_t *parameters, size_t length, int
  * COD and COC may not ask for more than MAX_LAYERS layers, MAX_DECOMPOSITION_LEVELS levels or precincts smaller than 16
  * samples, and the headers of the tile-parts may carry no COD or COC at all (so the limits hold for every tile). The
  * segments are walked by their own lengths, and each tile-part by the Psot of its SOT, as OpenJPEG does: a malformed length
- * ends the walk and the picture. Whatever follows the EOC is not read by OpenJPEG either.
+ * ends the walk and the picture. Whatever follows the EOC is not read by OpenJPEG either, but only an EOC after a tile-part
+ * is an EOC: OpenJPEG has no handler for an EOC or an SOD in the main header, treats it like an unknown marker and skips to
+ * the next marker it knows, which could be a COD this walk never read. So an EOC before any SOT, and an SOD outside a
+ * tile-part, are refused.
  */
 static int markers_acceptable(const uint8_t *cs, size_t length) {
     size_t position = 4 + (size_t)be16(cs + 4); /* SOC, then SIZ with its two marker bytes and its Lsiz bytes */
     size_t tile_part_end = 0;
-    int in_tile_part = 0;
+    int in_tile_part = 0, seen_sot = 0;
     while (position + 2 <= length) {
         if (cs[position] != 0xFF) return 0;
         unsigned marker = cs[position + 1];
-        if (marker == 0xD9) return 1; /* EOC */
-        if (marker == 0x93) {         /* SOD: what follows is the tile-part's data, to its end */
+        if (marker == 0xD9) {
+            if (!seen_sot) return 0; /* an EOC in the main header: OpenJPEG skips it and reads on */
+            return 1;
+        }
+        if (marker == 0x93) { /* SOD: what follows is the tile-part's data, to its end */
+            if (!in_tile_part) return 0; /* an SOD with no SOT before it: the same */
             if (tile_part_end == 0) return 1; /* Psot 0: to the end of the codestream */
             if (tile_part_end < position + 2 || tile_part_end > length) return 0;
             position = tile_part_end;
@@ -295,6 +303,7 @@ static int markers_acceptable(const uint8_t *cs, size_t length) {
             if (psot != 0 && psot < 14) return 0;
             tile_part_end = psot == 0 ? 0 : position + (size_t)psot;
             in_tile_part = 1;
+            seen_sot = 1;
         } else if (marker == 0x52) { /* COD: Scod (1), progression (1), layers (2), colour transform (1), then SPcod */
             if (in_tile_part || body_length < 5 + 5) return 0;
             if (be16(body + 2) < 1 || be16(body + 2) > MAX_LAYERS) return 0;

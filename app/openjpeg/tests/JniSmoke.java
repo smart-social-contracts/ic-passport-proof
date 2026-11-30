@@ -99,8 +99,16 @@ public class JniSmoke {
         };
         // A palette is applied while OpenJPEG decodes, after the size checks: this grey 1400 x 1400 picture would become 255 channels (1.9 GB).
         byte[] palette = Files.readAllBytes(new File(regressions, "palette-255-channels.jp2").toPath());
+        // OpenJPEG has no handler for an EOC or an SOD in the main header: it skips the marker like an unknown one and reads the COD behind it
+        // (4 components of 1400 x 1400 with precincts of 2 x 2 samples: 4 GB). A walk that took that EOC or SOD for the end never saw the COD.
+        byte[] eocFirst = Files.readAllBytes(new File(regressions, "eoc-before-cod.j2k").toPath());
+        byte[] sodFirst = Files.readAllBytes(new File(regressions, "sod-before-cod.j2k").toPath());
         long before = peakKb();
         check(decode(palette, 144, 192) == null, "a JP2 file with a palette");
+        for (byte[] hidden : new byte[][] {eocFirst, sodFirst}) {
+            check(decode(hidden, 144, 192) == null, "a COD behind an EOC or an SOD of the main header");
+            check(decode(jp2(hidden), 144, 192) == null, "a COD behind an EOC or an SOD of the main header, in a JP2 file");
+        }
         for (int i = 0; i < crafted.length; i++) {
             check(decode(crafted[i], 144, 192) == null, "crafted codestream " + i);
             check(decode(jp2(crafted[i]), 144, 192) == null, "crafted codestream " + i + " in a JP2 file");
