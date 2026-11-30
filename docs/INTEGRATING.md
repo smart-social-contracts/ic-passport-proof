@@ -64,7 +64,7 @@ in; for any other network pass `rootKey` from your own records, never from the n
 
 ```ts
 import { readFileSync } from "node:fs";
-import { RegistryClient, checkResult, identityFromPem, isTakeover, qrSvg } from "ic-passport-proof-requester";
+import { RegistryClient, acceptTakeover, checkResult, identityFromPem, qrSvg } from "ic-passport-proof-requester";
 
 const client = new RegistryClient({
   registry: process.env.IPP_REGISTRY!, // the registry canister id
@@ -92,9 +92,11 @@ app.get("/passport/status", async (req, res) => {
 ```
 
 A script that can wait calls `client.waitForResult(request.requestId, { timeoutMs, pollMs, signal })` instead: it asks
-until the request is answered, expired or failed. Tell your database nothing until `checkResult` says `ok`. If you keep
-no record of your requests, `client.expectedRequest(requestId)` gives the registry's own record of one of yours (its
-registry, scope and query) in the form `checkResult` takes; it is `undefined` for anyone else's.
+until the request is answered, expired or failed. Tell your database nothing until `checkResult` says `ok`. Always keep
+the record of which user each request was made for (`saveOpenRequest` above). `client.expectedRequest(requestId)` does
+not replace it: for a request you already know is this user's, it rebuilds the registry, scope and query from the
+registry's certified `request_info`, in the form `checkResult` takes. It is `undefined` for another requester's request,
+but a request id from the browser is still some request of yours, and it proves nothing about this user.
 
 `checkResult` needs a place to remember which passports you already counted, your own:
 
@@ -106,25 +108,41 @@ class SqlNullifierStore implements NullifierStore {
     const row = await db.get("SELECT request_id FROM counted WHERE registry = ? AND scope = ? AND nullifier = ?", registry, scope, nullifier);
     return BigInt(row.request_id);
   }
+  // Only for a takeover (below): points the row at the newer request, if the older one still holds it.
+  async reassign({ registry, scope, nullifier }: CountedIn, from: bigint, to: bigint): Promise<boolean> {
+    await db.run("UPDATE counted SET request_id = ? WHERE registry = ? AND scope = ? AND nullifier = ? AND request_id = ?", String(to), registry, scope, nullifier, String(from));
+    const row = await db.get("SELECT request_id FROM counted WHERE registry = ? AND scope = ? AND nullifier = ?", registry, scope, nullifier);
+    return row !== undefined && BigInt(row.request_id) === to; // also true if it was moved already: a retry is safe
+  }
 }
 ```
 
 `MemoryNullifierStore` does it in memory, for tests. The request ids are 63-bit numbers: store them as text or `BIGINT`,
-not as a JavaScript number.
+not as a JavaScript number. `checkResult` takes the registry from the request you give it and throws if it is not a canister
+id in its canonical text (as `createRequest` returns it): a request you built by hand, with the registry in capitals or
+without its dashes, would otherwise be a second key for the same registry, and one passport could be counted twice.
 
 **A takeover.** If you counted a passport under a request without fresh Active Authentication, and the holder later
 proves it again with `aa_fresh` in the same scope, the registry takes the identifier over: the older request becomes
 `Superseded`, and `checkResult` answers `already_counted` for the newer one, with `countedBy` the older. To count the
-passport once, under the newer request, **check what the registry says before you move your record**:
+passport once, under the newer request, **check what the registry says before you move your record**, and move two
+records, not one: your account record, and the row of your `NullifierStore`. `acceptTakeover` does the check and the
+second; if you leave the store alone, the newer request keeps answering `already_counted`.
 
 ```ts
-if (!verdict.ok && verdict.reason === "already_counted") {
+// Only for the same user: if your records say that the older request was made for another user, it is another account's
+// passport and this is a second account for it: leave the verdict as it is.
+if (!verdict.ok && verdict.reason === "already_counted" && (await db.isRequestOf(req.session.userId, verdict.countedBy!))) {
   const older = await client.result(verdict.countedBy!); // certified, like every call
-  if (isTakeover(older, verdict.countedBy!, request.requestId)) {
-    // the older request is Superseded, by this one: move your record from the older request to this one
+  if (await acceptTakeover(verdict, older, request, nullifierStore)) {
+    // The older request is Superseded, by this one, and the store counts the passport under this one now.
+    // Move your own record of the user from the older request to this one (an upsert: it may run again), then ask checkResult again.
   }
 }
 ```
+
+`acceptTakeover` returns `false`, and changes nothing, unless `older` says `Superseded` by this request (`isTakeover`, which
+you can also call alone).
 
 **A browser app with its own identity.** `generateIdentity()` makes a key in the page; keep it with
 `identity.toJSON()` (`Ed25519KeyIdentity.fromJSON` reads it back) in storage you trust. That key is then in the page
@@ -195,8 +213,8 @@ nothing else: treat it as personal data.
 ## The widget
 
 [`sdk/widget`](../sdk/widget) is a web component without dependencies. It shows the QR code, the link as a button for
-phones, the time left, and the status (waiting, verified, failed, expired), in black, white and gray, light and dark.
-It works without the SDK: give it the link and somewhere to ask for the status.
+phones, the time left, and the status (waiting, verified, failed, expired), in the black, white and gray of the phone
+app, light and dark. It works without the SDK: give it the link and somewhere to ask for the status.
 
 ```html
 <script type="module" src="/passport-proof-request.js"></script> <!-- and qr.js next to it -->
