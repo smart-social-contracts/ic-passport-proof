@@ -193,9 +193,12 @@ and a measurement.
   Validate this in phase 0, and choose the circuits accordingly.
 - **R9 No face match or biometrics** in this version. DG2 is read only for a document whose "Show photo" switch the
   user turned on (maintainer's decision, 29 Nov 2026; before it the app never read DG2): at "Add a passport" if the
-  user asked for it there, or at the next chip read of that document, which the screen says. It is checked against the
-  SOD like the other data groups, decoded in memory (JPEG by the system, JPEG 2000 by OpenJPEG built from source, R12),
-  made small, kept only in the sealed record on the phone and never sent. The app compares no face with anything.
+  user asked for it there, or at the next chip read of that document, which the screen says. The question to the chip is
+  decided by the document the user *chose* (or is adding), not by the one held to the phone: if the user chose document A
+  but holds another passport, that chip is asked for DG2 too. It is checked against the SOD like the other data groups;
+  it is decoded in memory (JPEG by the system, JPEG 2000 by OpenJPEG built from source, R12) and kept only if the chip is
+  a remembered document with its own switch on and no photo yet, and then only as a small picture in the sealed record on
+  the phone, never sent; otherwise it is dropped unused. The app compares no face with anything.
 
 ### Reproducible builds and supply chain (must)
 

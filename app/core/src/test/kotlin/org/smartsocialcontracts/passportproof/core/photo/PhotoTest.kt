@@ -187,6 +187,49 @@ class PhotoTest {
         chip.com, chip.sod, chip.dg1, chip.dg15, chip.access, chip.activeAuth, chip.dg14, photo,
     )
 
+    // The one way to the decoder.
+
+    private class CountingMaker(private val result: ByteArray?) : PhotoMaker {
+        var calls = 0
+        override fun thumbnail(dg2: ByteArray): ByteArray? { calls++; return result }
+    }
+
+    @Test
+    fun theDecoderIsHandedAFileOnlyAfterItWasCheckedAgainstTheSod() {
+        val made = byteArrayOf(1, 2, 3)
+        val maker = CountingMaker(made)
+        val photos = FacePhotos(maker)
+        for (name in documents.keys) assertArrayEquals(name, made, photos.thumbnail(chipWithPhoto(name)))
+        assertEquals(documents.size, maker.calls)
+
+        maker.calls = 0
+        val chip = chipWithPhoto("rsa_aa_jpeg")
+        val dg2 = (chip.photo as PhotoOutcome.Read).dg2
+        val flipped = dg2.copyOf().also { it[it.size / 2] = (it[it.size / 2].toInt() xor 1).toByte() }
+        assertNull("a bit flipped", photos.thumbnail(rebuilt(chip, PhotoOutcome.Read(flipped))))
+        assertNull("a DG2 of another document", photos.thumbnail(rebuilt(chip, PhotoOutcome.Read(ToolPassport.withPhoto("rsa_aa_jp2").dg2))))
+        assertNull("none asked for", photos.thumbnail(rebuilt(chip, PhotoOutcome.NotAsked)))
+        assertNull("the chip refused", photos.thumbnail(rebuilt(chip, PhotoOutcome.Failed("refused"))))
+        assertEquals("the decoder was never started", 0, maker.calls)
+    }
+
+    @Test
+    fun aPictureThatCannotBeDecodedGivesNone() {
+        assertNull(FacePhotos(CountingMaker(null)).thumbnail(chipWithPhoto("rsa_aa_jp2")))
+    }
+
+    @Test
+    fun theChipThatGoesOnToTheProofHasNoPhoto() {
+        val chip = chipWithPhoto("rsa_aa_jp2")
+        assertTrue(chip.photo is PhotoOutcome.Read)
+        val clean = chip.withoutPhoto()
+        assertEquals(PhotoOutcome.NotAsked, clean.photo)
+        assertArrayEquals(chip.sod, clean.sod)
+        assertArrayEquals(chip.dg1, clean.dg1)
+        assertArrayEquals(chip.dg15, clean.dg15)
+        assertEquals(emptyList<ChipProblem>(), ChipChecks.problems(clean))
+    }
+
     // Where it must not go.
 
     @Test

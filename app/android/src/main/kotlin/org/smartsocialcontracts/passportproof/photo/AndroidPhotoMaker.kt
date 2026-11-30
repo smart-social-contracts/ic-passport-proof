@@ -18,18 +18,20 @@ import java.io.ByteArrayOutputStream
 class AndroidPhotoMaker : PhotoMaker {
     override fun thumbnail(dg2: ByteArray): ByteArray? {
         val face = FaceImage.of(dg2) ?: return null
-        val picture = try {
-            when (face.format) {
+        return try {
+            val picture = when (face.format) {
                 FaceImageFormat.JPEG -> decodeJpeg(face.bytes)
                 FaceImageFormat.JPEG2000 -> decodeJpeg2000(face.bytes)
+            } ?: return null
+            try {
+                encode(picture)
+            } finally {
+                picture.recycle()
             }
         } catch (e: RuntimeException) {
             null // a picture the decoder cannot read is no picture
-        } ?: return null
-        return try {
-            encode(picture)
-        } finally {
-            picture.recycle()
+        } catch (e: OutOfMemoryError) {
+            null // nor is one the phone has no room to decode; the app goes on
         }
     }
 

@@ -2,9 +2,12 @@
  * Decodes the JPEG 2000 face picture of a passport (DG2) to pixels, in memory, with OpenJPEG.
  *
  * What goes in is untrusted: the chip's bytes match the hash in its security object, but nothing on the phone checks
- * who signed that object. So the size of the input and of the picture are limited here, before anything is allocated
- * for them, and every failure ends in the same way: the function returns null. The library is given no file, no
- * network and no logging: it reads from the array it is handed, and no message handler is set, so it prints nothing.
+ * who signed that object. So what the file promises is read and limited before OpenJPEG is given the file: the SIZ
+ * marker segment that opens every codestream (the picture's size, its number of components, its tiles) is parsed here
+ * first, because OpenJPEG allocates for the tiles and the components while it reads that header. Whatever it then reads
+ * is checked again, for every component. Every failure ends in the same way: the function returns null. The library is
+ * given no file, no network and no logging: it reads from the array it is handed, and no message handler is set, so it
+ * prints nothing. HTJ2K (the high throughput code-blocks) is left out: ht_stub.c refuses it.
  *
  * The picture is decoded at the smallest scale that still has at least the wanted size (a JPEG 2000 codestream can
  * be decoded at half, a quarter, ... of its size by leaving out its finest levels), which is also what keeps the
@@ -17,10 +20,12 @@
 
 #include "openjpeg.h"
 
-/* No face picture on a chip comes near these; they keep a crafted file from asking for gigabytes. */
+/* No face picture on a chip comes near these (they are 0.2 to 0.5 megapixels, grey or colour, in one tile or a few). */
 #define MAX_INPUT_BYTES (1 << 20)
-#define MAX_SIDE 8192
-#define MAX_PIXELS 8000000
+#define MAX_SIDE 4096
+#define MAX_PIXELS 2000000
+#define MAX_COMPONENTS 4
+#define MAX_TILES 1024
 #define MAX_WANTED_SIDE 4096
 #define STREAM_BUFFER 65536
 
@@ -136,9 +141,87 @@ static jint *to_argb(const opj_image_t *image, uint32_t *out_width, uint32_t *ou
     return pixels;
 }
 
+static uint32_t be16(const uint8_t *p) { return ((uint32_t)p[0] << 8) | p[1]; }
+
+static uint64_t be32(const uint8_t *p) { return ((uint64_t)p[0] << 24) | ((uint64_t)p[1] << 16) | ((uint64_t)p[2] << 8) | p[3]; }
+
+/*
+ * Where the codestream is: at the start of a bare one, inside the first "jp2c" box of a JP2 file (the boxes are walked
+ * the way OpenJPEG walks them: each says its own length, 0 meaning "to the end", 1 meaning a 64 bit length follows).
+ */
+static int codestream_of(const uint8_t *bytes, size_t size, const uint8_t **start, size_t *length) {
+    if (size >= sizeof J2K_SIGNATURE && memcmp(bytes, J2K_SIGNATURE, sizeof J2K_SIGNATURE) == 0) {
+        *start = bytes;
+        *length = size;
+        return 1;
+    }
+    size_t position = 0;
+    for (int boxes = 0; boxes < 64 && position + 8 <= size; boxes++) {
+        uint64_t box = be32(bytes + position);
+        size_t header = 8;
+        if (box == 1) {
+            if (position + 16 > size) return 0;
+            box = (be32(bytes + position + 8) << 32) | be32(bytes + position + 12);
+            header = 16;
+        } else if (box == 0) {
+            box = size - position;
+        }
+        if (box < header || box > size - position) return 0;
+        if (memcmp(bytes + position + 4, "jp2c", 4) == 0) {
+            *start = bytes + position + header;
+            *length = (size_t)box - header;
+            return *length >= sizeof J2K_SIGNATURE && memcmp(*start, J2K_SIGNATURE, sizeof J2K_SIGNATURE) == 0;
+        }
+        position += (size_t)box;
+    }
+    return 0;
+}
+
+/*
+ * The SIZ marker segment of a codestream (ISO/IEC 15444-1 A.5.1): SOC, SIZ, Lsiz, Rsiz, Xsiz, Ysiz, XOsiz, YOsiz, XTsiz,
+ * YTsiz, XTOsiz, YTOsiz, Csiz, and for each component Ssiz, XRsiz, YRsiz. Accepted only for a picture of at most
+ * MAX_PIXELS, MAX_COMPONENTS components and MAX_TILES tiles; the other components cannot be larger than the picture
+ * (they are at most as large as its grid), so this bounds everything OpenJPEG allocates while it reads the header.
+ */
+static int siz_acceptable(const uint8_t *cs, size_t length) {
+    if (length < 42) return 0;
+    uint32_t components = be16(cs + 40);
+    if (components < 1 || components > MAX_COMPONENTS) return 0;
+    if (be16(cs + 4) != 38 + 3 * components || length < 4 + (size_t)be16(cs + 4)) return 0;
+    uint64_t x1 = be32(cs + 8), y1 = be32(cs + 12), x0 = be32(cs + 16), y0 = be32(cs + 20);
+    uint64_t tile_width = be32(cs + 24), tile_height = be32(cs + 28), tile_x0 = be32(cs + 32), tile_y0 = be32(cs + 36);
+    if (x1 <= x0 || y1 <= y0) return 0;
+    uint64_t width = x1 - x0, height = y1 - y0;
+    if (width > MAX_SIDE || height > MAX_SIDE || width * height > MAX_PIXELS) return 0;
+    /* The tile grid starts at or before the picture and its first tile reaches into it. */
+    if (tile_width == 0 || tile_height == 0 || tile_x0 > x0 || tile_y0 > y0 || tile_x0 + tile_width <= x0 || tile_y0 + tile_height <= y0) return 0;
+    uint64_t tiles_across = (x1 - tile_x0 + tile_width - 1) / tile_width;
+    uint64_t tiles_down = (y1 - tile_y0 + tile_height - 1) / tile_height;
+    if (tiles_across > MAX_TILES || tiles_down > MAX_TILES || tiles_across * tiles_down > MAX_TILES) return 0;
+    for (uint32_t i = 0; i < components; i++) {
+        const uint8_t *c = cs + 42 + 3 * i;
+        if ((uint32_t)(c[0] & 0x7F) + 1 > 16 || c[1] == 0 || c[2] == 0) return 0;
+    }
+    return 1;
+}
+
+/* What OpenJPEG read, checked for every component, not only the first: their sizes and the sum of them. */
+static int header_acceptable(const opj_image_t *image) {
+    if (image->numcomps < 1 || image->numcomps > MAX_COMPONENTS || image->comps == NULL) return 0;
+    uint64_t samples = 0;
+    for (uint32_t i = 0; i < image->numcomps; i++) {
+        const opj_image_comp_t *c = &image->comps[i];
+        if (c->w == 0 || c->h == 0 || c->w > MAX_SIDE || c->h > MAX_SIDE || (uint64_t)c->w * c->h > MAX_PIXELS) return 0;
+        samples += (uint64_t)c->w * c->h;
+    }
+    return samples <= (uint64_t)MAX_COMPONENTS * MAX_PIXELS;
+}
+
 /* Decodes [bytes] at the scale [wanted_width] x [wanted_height] allows. Null in every case that is not a picture. */
 static jint *decode(const uint8_t *bytes, size_t size, int wanted_width, int wanted_height, uint32_t *width, uint32_t *height) {
     OPJ_CODEC_FORMAT format;
+    const uint8_t *codestream;
+    size_t codestream_length;
     if (size >= sizeof JP2_SIGNATURE && memcmp(bytes, JP2_SIGNATURE, sizeof JP2_SIGNATURE) == 0) {
         format = OPJ_CODEC_JP2;
     } else if (size >= sizeof J2K_SIGNATURE && memcmp(bytes, J2K_SIGNATURE, sizeof J2K_SIGNATURE) == 0) {
@@ -146,6 +229,8 @@ static jint *decode(const uint8_t *bytes, size_t size, int wanted_width, int wan
     } else {
         return NULL;
     }
+    /* Before OpenJPEG sees a byte: what the picture promises must be small. */
+    if (!codestream_of(bytes, size, &codestream, &codestream_length) || !siz_acceptable(codestream, codestream_length)) return NULL;
 
     Source source = {bytes, size, 0};
     opj_stream_t *stream = opj_stream_create(STREAM_BUFFER, OPJ_TRUE);
@@ -166,17 +251,16 @@ static jint *decode(const uint8_t *bytes, size_t size, int wanted_width, int wan
     if (!opj_setup_decoder(codec, &parameters)) goto done;
     if (!opj_read_header(stream, codec, &image) || image == NULL) goto done;
 
-    /* The size the header promises, checked before the decoder allocates for it. */
-    if (image->numcomps < 1 || image->numcomps > 4) goto done;
+    /* The tiles' size and what the header says of every component, before the decoder allocates for the pixels. */
+    if (!header_acceptable(image)) goto done;
     full_width = image->comps[0].w;
     full_height = image->comps[0].h;
-    if (full_width == 0 || full_height == 0 || full_width > MAX_SIDE || full_height > MAX_SIDE ||
-        (uint64_t)full_width * full_height > MAX_PIXELS) {
-        goto done;
-    }
     /* A level that the codestream does not have is refused by the library: try fewer. */
     skip = levels_to_skip(full_width, full_height, wanted_width, wanted_height);
     while (skip > 0 && !opj_set_decoded_resolution_factor(codec, (OPJ_UINT32)skip)) skip--;
+    /* A refused factor is kept all the same: a codestream with one resolution level (no decomposition) refuses 1, and with
+     * 1 still set the decoder looks for the resolution before the first and reads outside its table. Set 0 again. */
+    if (skip == 0 && !opj_set_decoded_resolution_factor(codec, 0)) goto done;
 
     if (!opj_decode(codec, stream, image) || !opj_end_decompress(codec, stream)) goto done;
     pixels = to_argb(image, width, height);

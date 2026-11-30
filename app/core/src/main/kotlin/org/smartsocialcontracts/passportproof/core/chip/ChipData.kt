@@ -48,4 +48,7 @@ class ChipData(
     /** Null unless the document has DG15 and the SOD lists DG14: a chip with an ECDSA key names the hash of its signatures there. */
     val dg14: ByteArray? = null,
     val photo: PhotoOutcome = PhotoOutcome.NotAsked,
-)
+) {
+    /** The same read without its photo: the proof does not need DG2, so it is let go as soon as it has been used (R1, R9). */
+    fun withoutPhoto() = ChipData(com, sod, dg1, dg15, access, activeAuth, dg14)
+}

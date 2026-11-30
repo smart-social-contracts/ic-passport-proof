@@ -1,5 +1,6 @@
 import java.awt.image.BufferedImage;
 import java.io.File;
+import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.Random;
@@ -17,7 +18,11 @@ public class JniSmoke {
     public static void main(String[] args) throws Exception {
         faces = new File(args[0]);
         reference = ImageIO.read(new File(faces, "face.png"));
+        // First, while the process is still small: what a file promises is refused before OpenJPEG allocates for it.
+        refusesPicturesThatPromiseTooMuchBeforeAllocatingForThem();
         losslessPictureComesBackExactly();
+        aPictureWithOneResolutionLevelIsDecodedWholeAndDoesNotCrash();
+        aCodestreamThatSaysItIsHighThroughputIsRefused();
         halvedPictureIsTheSizeTheRuleSays();
         lossyCodestreamIsClose();
         greyPictureHasEqualChannels();
@@ -25,6 +30,107 @@ public class JniSmoke {
         refusesWhatIsNotAPicture();
         survivesDamagedPictures();
         System.out.println("JniSmoke: ok");
+    }
+
+    /** The peak resident memory of this process so far, in kB (Linux). */
+    private static long peakKb() throws Exception {
+        for (String line : Files.readAllLines(new File("/proc/self/status").toPath())) {
+            if (line.startsWith("VmHWM:")) return Long.parseLong(line.replaceAll("[^0-9]", ""));
+        }
+        throw new AssertionError("no VmHWM in /proc/self/status");
+    }
+
+    /**
+     * The start of a codestream, SOC and SIZ with the given picture and components ({Ssiz, XRsiz, YRsiz} each), and a few
+     * bytes after it that are not a codestream's: enough for OpenJPEG to allocate for what SIZ says, and nothing to decode.
+     */
+    private static byte[] codestream(long x1, long y1, long x0, long y0, long tileWidth, long tileHeight, long tileX0, long tileY0, int[][] components, int lsiz) {
+        ByteBuffer out = ByteBuffer.allocate(4 + 38 + 3 * components.length + 64);
+        out.put(new byte[] {(byte) 0xFF, 0x4F, (byte) 0xFF, 0x51});
+        out.putShort((short) lsiz).putShort((short) 0);
+        for (long value : new long[] {x1, y1, x0, y0, tileWidth, tileHeight, tileX0, tileY0}) out.putInt((int) value);
+        out.putShort((short) components.length);
+        for (int[] component : components) out.put((byte) component[0]).put((byte) component[1]).put((byte) component[2]);
+        return out.array();
+    }
+
+    private static byte[] codestream(long width, long height, long tileWidth, long tileHeight, int[][] components) {
+        return codestream(width, height, 0, 0, tileWidth, tileHeight, 0, 0, components, 38 + 3 * components.length);
+    }
+
+    /** A JP2 file around a codestream: the signature, a file type box and the codestream box. */
+    private static byte[] jp2(byte[] codestream) {
+        ByteBuffer out = ByteBuffer.allocate(12 + 20 + 8 + codestream.length);
+        out.put(new byte[] {0, 0, 0, 12, 'j', 'P', ' ', ' ', 0x0D, 0x0A, (byte) 0x87, 0x0A});
+        out.putInt(20).put(new byte[] {'f', 't', 'y', 'p', 'j', 'p', '2', ' '}).putInt(0).put(new byte[] {'j', 'p', '2', ' '});
+        out.putInt(8 + codestream.length).put(new byte[] {'j', 'p', '2', 'c'}).put(codestream);
+        return out.array();
+    }
+
+    private static int[][] components(int count, int subsampling) {
+        int[][] components = new int[count][];
+        for (int i = 0; i < count; i++) components[i] = new int[] {7, i == 0 ? subsampling : 1, i == 0 ? subsampling : 1};
+        return components;
+    }
+
+    /**
+     * What a crafted file can ask OpenJPEG to allocate while it reads the header: 65535 one-pixel tiles with four
+     * components (about 830 MB), 64 components (about 5 GB), a first component subsampled four times so that it looks small
+     * beside full-size colour (8000 x 8000 for the others). All are refused from the SIZ marker alone, and the memory of the
+     * process does not grow by what they ask for.
+     */
+    private static void refusesPicturesThatPromiseTooMuchBeforeAllocatingForThem() throws Exception {
+        byte[][] crafted = {
+            codestream(255, 257, 1, 1, components(4, 1)),
+            codestream(100, 100, 100, 100, components(64, 1)),
+            codestream(8000, 8000, 8000, 8000, components(3, 4)),
+            codestream(2000, 2000, 2000, 2000, components(5, 1)),
+            codestream(100, 100, 0, 100, components(3, 1)),
+            codestream(100, 100, 100, 100, components(0, 1)),
+            codestream(100, 100, 0, 0, 100, 100, 0, 0, components(3, 1), 38 + 3 * 3 + 1),
+            codestream(100, 100, 50, 50, 100, 100, 60, 0, components(3, 1), 38 + 3 * 3),
+            codestream(100, 100, 100, 100, new int[][] {{7, 0, 1}}),
+            codestream(100, 100, 100, 100, new int[][] {{20, 1, 1}}),
+            codestream(1 << 31, 1 << 31, 1 << 31, 1 << 31, components(3, 1)),
+        };
+        long before = peakKb();
+        for (int i = 0; i < crafted.length; i++) {
+            check(decode(crafted[i], 144, 192) == null, "crafted codestream " + i);
+            check(decode(jp2(crafted[i]), 144, 192) == null, "crafted codestream " + i + " in a JP2 file");
+        }
+        long grown = peakKb() - before;
+        check(grown < 100 * 1024, "the crafted files made the process grow by " + grown / 1024 + " MB");
+        // A codestream box that lies about its own length, and boxes that go nowhere, are refused too.
+        byte[] lying = jp2(codestream(100, 100, 100, 100, components(3, 1)));
+        lying[12 + 20 + 3] = (byte) 200;
+        check(decode(lying, 144, 192) == null, "a box longer than the file");
+        check(decode(Arrays.copyOf(jp2(codestream(100, 100, 100, 100, components(3, 1))), 40), 144, 192) == null, "a JP2 file with no codestream");
+    }
+
+    /** One resolution level, none to leave out: OpenJPEG keeps a refused reduction and read outside its table (a crash). */
+    private static void aPictureWithOneResolutionLevelIsDecodedWholeAndDoesNotCrash() throws Exception {
+        int[] out = decode(file("face-onelevel.jp2"), 144, 192);
+        check(out != null && out[0] == 413 && out[1] == 531, "one level: whole size");
+        for (int y = 0; y < 531; y += 3) {
+            for (int x = 0; x < 413; x += 3) {
+                check(out[2 + y * 413 + x] == (reference.getRGB(x, y) | 0xFF000000), "one level, pixel " + x + "," + y);
+            }
+        }
+        // And a second one on the same library after it: nothing is left behind.
+        check(decode(file("face.jp2"), 144, 192)[0] == 207, "a picture after it");
+    }
+
+    /** The code-block style byte of the first COD marker with the HT bit (0x40) set: the blocks are HTJ2K, which this build does not decode. */
+    private static void aCodestreamThatSaysItIsHighThroughputIsRefused() throws Exception {
+        byte[] picture = file("face.j2k");
+        int cod = -1;
+        for (int i = 0; i + 14 < picture.length && cod < 0; i++) {
+            if (picture[i] == (byte) 0xFF && picture[i + 1] == 0x52) cod = i;
+        }
+        check(cod > 0, "a COD marker");
+        picture[cod + 12] |= 0x40;
+        check(decode(picture, 144, 192) == null, "an HTJ2K codestream");
+        check(decode(file("face.j2k"), 144, 192) != null, "the same picture without the bit");
     }
 
     private static byte[] file(String name) throws Exception {
@@ -166,7 +272,7 @@ public class JniSmoke {
     /** Cut short and with bytes flipped, a picture may decode to something or to nothing, but must never crash. */
     private static void survivesDamagedPictures() throws Exception {
         Random random = new Random(7);
-        for (String name : new String[] {"face.jp2", "face.j2k", "face-grey.jp2"}) {
+        for (String name : new String[] {"face.jp2", "face.j2k", "face-grey.jp2", "face-onelevel.jp2"}) {
             byte[] original = file(name);
             for (int round = 0; round < 150; round++) {
                 byte[] damaged = Arrays.copyOf(original, round % 3 == 0 ? 200 + random.nextInt(original.length - 200) : original.length);

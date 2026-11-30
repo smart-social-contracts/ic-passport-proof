@@ -12,8 +12,8 @@ object Thumbnail {
     const val MAX_HEIGHT = 192
     const val JPEG_QUALITY = 80
 
-    /** No picture of a passport comes near this; a header that promises more is not read. */
-    const val MAX_PIXELS = 8_000_000
+    /** The pictures on chips are 0.2 to 0.5 megapixels; a header that promises more than this is not read. */
+    const val MAX_PIXELS = 2_000_000
 
     /** The size of a [width] x [height] picture fitted into the box, keeping its shape and never enlarging it. */
     fun fit(width: Int, height: Int): Pair<Int, Int> {

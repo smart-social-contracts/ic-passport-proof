@@ -41,6 +41,7 @@ import org.smartsocialcontracts.passportproof.core.ic.CertificateVerifier
 import org.smartsocialcontracts.passportproof.core.ic.IcAgent
 import org.smartsocialcontracts.passportproof.core.ic.IcHttpTransport
 import org.smartsocialcontracts.passportproof.core.ic.IcRejectedException
+import org.smartsocialcontracts.passportproof.core.photo.FacePhotos
 import org.smartsocialcontracts.passportproof.core.mrz.FrameCrop
 import org.smartsocialcontracts.passportproof.core.mrz.MrzException
 import org.smartsocialcontracts.passportproof.core.mrz.MrzKey
@@ -116,7 +117,8 @@ class MainActivity : Activity() {
     private var scanning = false
     private val settings by lazy { Settings(this) }
     private val history by lazy { HistoryStore(this) }
-    private val documents by lazy { Documents(DocumentFiles(this), FirstVersionOpening(this), photos = AndroidPhotoMaker()) }
+    private val documents by lazy { Documents(DocumentFiles(this), FirstVersionOpening(this)) }
+    private val facePhotos by lazy { FacePhotos(AndroidPhotoMaker()) }
     private val auth by lazy { DeviceAuth(this) }
 
     /** The remembered documents while they are open: from the user's confirming the screen lock until the home screen. */
@@ -616,19 +618,42 @@ class MainActivity : Activity() {
         when {
             !target.isFor(chip) -> showMrz(info = null, problem = getString(R.string.photo_other_document, nameOf(target)))
             chip.photo !is PhotoOutcome.Read -> showDocuments(getString(R.string.photo_not_read))
-            else -> change({ saved -> getString(R.string.documents_photo_not_shown).takeIf { saved.photo == null } }) { documents.seen(target, chip) }
+            else -> withThumbnail(chip) { thumbnail ->
+                change({ saved -> getString(R.string.documents_photo_not_shown).takeIf { saved.photo == null } }) { documents.seen(target, chip, thumbnail) }
+            }
+        }
+    }
+
+    /**
+     * Makes the small picture of the photo [chip] holds, off the main thread (decoding a picture takes a moment on a slow
+     * phone), and calls [then] on the main thread with it: null if the chip has no photo, it does not match the SOD, or it
+     * cannot be decoded. This is the only way a photo reaches the decoder (`FacePhotos` checks its hash first).
+     */
+    private fun withThumbnail(chip: ChipData, then: (ByteArray?) -> Unit) {
+        if (chip.photo !is PhotoOutcome.Read) return then(null)
+        worker.execute {
+            val thumbnail = try {
+                facePhotos.thumbnail(chip)
+            } catch (e: Exception) {
+                null
+            }
+            runOnUiThread { if (!isDestroyed) then(thumbnail) }
         }
     }
 
     /** Keeps the passport. Writing to the list needs the screen lock confirmed a moment ago, so it is asked for now. */
     private fun add(chip: ChipData, wanted: Remember) {
+        if (wanted.showPhoto) withThumbnail(chip) { thumbnail -> add(chip, wanted, thumbnail) } else add(chip, wanted, thumbnail = null)
+    }
+
+    private fun add(chip: ChipData, wanted: Remember, thumbnail: ByteArray?) {
         unlockDocuments(
             onOpen = {
                 try {
                     val known = unlocked.orEmpty().any { it.isFor(chip) }
                     var remark: String? = null
                     if (!known) {
-                        val added = documents.remember(DocumentOpening.from(chip), wanted.nickname, wanted.showName, wanted.showPhoto, chip)
+                        val added = documents.remember(DocumentOpening.from(chip), wanted.nickname, wanted.showName, wanted.showPhoto, thumbnail)
                         unlocked = unlocked.orEmpty() + added
                         // The photo was read but is not a picture this app can decode: it was not kept, and the switch stays on.
                         if (added.photoPending && chip.photo is PhotoOutcome.Read) remark = getString(R.string.documents_photo_not_shown)
@@ -674,11 +699,20 @@ class MainActivity : Activity() {
      * is forgotten again ([runFlow]).
      */
     private fun begin(info: RequestInfo, chip: ChipData, remember: Remember?) {
+        // The chip may have been asked for its photo because the user chose a document that wants one, and then be another
+        // document. The photo is decoded only for a remembered document that is this chip, has its switch on and has no photo.
+        val wanted = unlocked.orEmpty().firstOrNull { it.isFor(chip) }?.photoPending == true
+        if (wanted) withThumbnail(chip) { thumbnail -> begin(info, chip, remember, thumbnail) } else begin(info, chip, remember, thumbnail = null)
+    }
+
+    private fun begin(info: RequestInfo, chip: ChipData, remember: Remember?, thumbnail: ByteArray?) {
+        // The proof does not need DG2: from here on only the chip without it is passed on.
+        val clean = chip.withoutPhoto()
         var added: RememberedDocument? = null
         val opening = try {
             val known = unlocked.orEmpty().firstOrNull { it.isFor(chip) }
             if (known != null) {
-                documents.seen(known, chip).opening(chip)
+                documents.seen(known, chip, thumbnail).opening(chip)
             } else {
                 DocumentOpening.from(chip).also { if (remember != null) added = documents.remember(it, remember.nickname, remember.showName) }
             }
@@ -687,9 +721,9 @@ class MainActivity : Activity() {
             unlocked = null
             return start(info, chip, remember)
         } catch (e: Exception) {
-            return showFailure(info, chip, e, maybeSent = false)
+            return showFailure(info, clean, e, maybeSent = false)
         }
-        runFlow(info, chip, opening, added)
+        runFlow(info, clean, opening, added)
     }
 
     private fun runFlow(info: RequestInfo, chip: ChipData, opening: DocumentOpening, added: RememberedDocument?) {

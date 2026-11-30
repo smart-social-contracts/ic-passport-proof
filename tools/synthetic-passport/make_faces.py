@@ -12,6 +12,8 @@ gives for a passport photo, so that a decoder meets the size a real chip has.
     face.jp2        JPEG 2000 in the JP2 file format, lossless (5/3 wavelet), so a decoder must give back face.png exactly
     face.j2k        JPEG 2000 codestream, lossy (9/7 wavelet, 40:1), as many passports have
     face-grey.jp2   the same face in grey, one component
+    face-onelevel.jp2  lossless again, with one resolution level (no wavelet decomposition): a decoder that leaves levels out cannot
+                    leave any out of this one, which once crashed OpenJPEG
     face-thumbnail.jpg  the picture as the app keeps it in My documents (144 x 185, JPEG quality 80), for the pictures of its screens
 """
 import pathlib
@@ -52,6 +54,7 @@ def main(directory):
     face.save(out / "face.jp2", irreversible=False, num_resolutions=6)
     face.save(out / "face.j2k", irreversible=True, quality_mode="rates", quality_layers=[40], num_resolutions=6)
     face.convert("L").save(out / "face-grey.jp2", irreversible=False, num_resolutions=6)
+    face.save(out / "face-onelevel.jp2", irreversible=False, num_resolutions=1)
     face.resize((144, 185), Image.LANCZOS).save(out / "face-thumbnail.jpg", quality=80)
 
 

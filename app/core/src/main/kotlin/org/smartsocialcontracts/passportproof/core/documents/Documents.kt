@@ -1,9 +1,7 @@
 package org.smartsocialcontracts.passportproof.core.documents
 
 import org.smartsocialcontracts.passportproof.core.chip.ChipData
-import org.smartsocialcontracts.passportproof.core.chip.PhotoOutcome
 import org.smartsocialcontracts.passportproof.core.flow.DocumentOpening
-import org.smartsocialcontracts.passportproof.core.photo.PhotoMaker
 import java.security.SecureRandom
 import java.util.Locale
 
@@ -45,8 +43,6 @@ class Documents(
     private val firstVersion: FirstVersionDocument,
     private val clock: () -> Long = System::currentTimeMillis,
     private val random: SecureRandom = SecureRandom(),
-    /** Makes the small picture that is kept from the chip's DG2 (R9). Without one, no photo is ever kept. */
-    private val photos: PhotoMaker = PhotoMaker { null },
 ) {
     /**
      * How many documents are kept, counting records that can no longer be opened and the one a first version of the app
@@ -91,10 +87,10 @@ class Documents(
 
     /**
      * Remembers the document behind [opening] under [nickname]. The holder's name is kept only if [showName] is on. The
-     * photo is kept only if [showPhoto] is on and [chip], the read this document came from, holds it.
+     * photo, the small picture `FacePhotos` made from the chip's DG2, is kept only if [showPhoto] is on.
      */
-    fun remember(opening: DocumentOpening, nickname: String, showName: Boolean, showPhoto: Boolean = false, chip: ChipData? = null): RememberedDocument =
-        RememberedDocument.of(newId(), opening, nickname, showName, showPhoto, if (showPhoto) chip?.let(::photoOf) else null).also(::save)
+    fun remember(opening: DocumentOpening, nickname: String, showName: Boolean, showPhoto: Boolean = false, photo: ByteArray? = null): RememberedDocument =
+        RememberedDocument.of(newId(), opening, nickname, showName, showPhoto, photo).also(::save)
 
     fun rename(document: RememberedDocument, nickname: String): RememberedDocument = document.copy(nickname = nickname).also(::save)
 
@@ -109,17 +105,18 @@ class Documents(
     fun showPhoto(document: RememberedDocument, show: Boolean): RememberedDocument =
         document.copy(showPhoto = show, photo = document.photo.takeIf { show }).also(::save)
 
-    /** The document was just read: the moment to fill in a name or a photo the user asked to see. */
-    fun seen(document: RememberedDocument, chip: ChipData): RememberedDocument {
+    /**
+     * The document was just read: the moment to fill in a name or a photo the user asked to see. [photo] is the small
+     * picture made from the DG2 of this read, if it was asked for; it is kept only if this is the document, its switch is
+     * on and it has none yet.
+     */
+    fun seen(document: RememberedDocument, chip: ChipData, photo: ByteArray? = null): RememberedDocument {
         if (!document.isFor(chip)) return document
         var seen = document
         if (seen.showName && seen.name == null) seen = seen.copy(name = DocumentFacts.of(chip.dg1).name)
-        if (seen.photoPending) photoOf(chip)?.let { seen = seen.copy(photo = it) }
+        if (seen.photoPending && photo != null) seen = seen.copy(photo = photo)
         return if (seen === document) document else seen.also(::save)
     }
-
-    /** The small picture of the photo [chip] gave, or null if it gave none or none that can be decoded. */
-    private fun photoOf(chip: ChipData): ByteArray? = (chip.photo as? PhotoOutcome.Read)?.let { photos.thumbnail(it.dg2) }
 
     fun delete(document: RememberedDocument) = storage.delete(document.id)
 

@@ -289,43 +289,65 @@ JPEG or JPEG 2000 file (a JP2 file, or a bare codestream). `FaceImage.of` (core,
 biometric data block by its file signature and names its format; a DG2 with no picture, or another format, gives none.
 `AndroidPhotoMaker` then makes the small picture: a JPEG is decoded by the framework (`BitmapFactory`, at the largest
 power-of-two reduction that keeps the result at least as large as the kept size, after checking its header says JPEG and not
-too many pixels); a JPEG 2000 picture is decoded by **OpenJPEG 2.5.4 (BSD-2-Clause), built from source with the pinned NDK**,
-exactly as Tesseract is:
+more than 2 million pixels); a JPEG 2000 picture is decoded by **OpenJPEG 2.5.4 (BSD-2-Clause), built from source with the
+pinned NDK**, exactly as Tesseract is. A file reaches a decoder by one way only, `FacePhotos` (core): it hands the file to
+the decoder only if it hashes to what the SOD lists for DG2, so the check does not depend on who called. The decoding runs
+on the worker thread, not the main one, and an `OutOfMemoryError` ends in "no picture", not in a crash. As soon as the picture
+is made, the chip that goes on to the proof is the one without DG2 (`ChipData.withoutPhoto`).
 
 - `tools/fetch-openjpeg.sh` fetches OpenJPEG's repository at the commit of the tag v2.5.4 (`6c4a29b0...`, only the library's
   directories) and fails unless the commit is that one **and** the sha256 over every file of the checkout is the one in the
   script (`0956952667...`, the same kind of tree hash as `prover-native/sources.lock`). `tools/build.sh` runs it. It is not a
   release tarball: GitHub makes those archives on request and does not promise their bytes.
 - The `:openjpeg` module builds `libippjp2.so` from one CMake file (`openjpeg/src/main/cpp/CMakeLists.txt`): the decoder's
-  sources, listed there, with the two configuration headers written out and no threads, and `jpeg2000.c`, about 200 lines of
-  JNI. The same file builds for this machine in `openjpeg/test-host.sh`. The flags are those of `:tesseract`: release,
+  sources, listed there, with the two configuration headers written out and no threads, and `jpeg2000.c`, about 300 lines of
+  JNI. HTJ2K, the high throughput code-blocks, is **left out**: `ht_dec.c` is not compiled and `ht_stub.c` (ours, one function)
+  answers that such a code-block cannot be decoded; no passport's picture uses them. The same file builds for this machine in
+  `openjpeg/test-host.sh` and `openjpeg/fuzz.sh`. The flags are those of `:tesseract`: release,
   16 KB pages, no build id, build paths and the date mapped away (the two-build job of CI covers it), and the library
   exports its one JNI function and nothing else.
-- `jpeg2000.c` limits what it is given before anything is allocated for it (1 MiB of input, 8192 pixels a side, 8 million
-  pixels), decodes only from the array it is handed, sets no message handler, and returns null for anything it does not
-  accept; the picture is decoded at the smallest scale that still has the kept size (a JPEG 2000 codestream can leave its finest
-  levels out), which also keeps the memory small. Grey and colour pictures of 1 to 16 bits, signed or not, with sRGB or
-  sYCC (and chroma at a lower resolution) are handled; CMYK and e-YCC are refused.
+- `jpeg2000.c` reads what the file promises **before OpenJPEG is given it**, because OpenJPEG allocates for the tiles and the
+  components while it reads the header: the input is at most 1 MiB, and the SIZ marker segment (found at the start of a bare
+  codestream, or in the first `jp2c` box of a JP2 file) must say 1 to 4 components of at most 16 bits, a picture of at most
+  4096 pixels a side and 2 million pixels, a sane tile grid, and at most 1024 tiles. The other components cannot be larger than
+  the picture's grid, so that bounds them all. After the header, the size of **every** component, and the sum, is checked
+  again. It decodes only from the array it is handed, sets no message handler, and returns null for anything it does not
+  accept; the picture is decoded at the smallest scale that still has the kept size (a JPEG 2000 codestream can leave its
+  finest levels out), which also keeps the memory small; a codestream with no level to leave out is decoded whole (OpenJPEG
+  keeps a reduction it has refused, and the decoder then reads outside its table: a crash found in review, tested now).
+  Grey and colour pictures of 1 to 16 bits, signed or not, with sRGB or sYCC (and chroma at a lower resolution) are handled;
+  CMYK and e-YCC are refused.
 - `tools/native-allowlist.txt` lists `libippjp2.so`. `tools/check-apk.sh` fails unless the APK has it, unless it exports
-  exactly `Java_org_smartsocialcontracts_passportproof_jp2_Jpeg2000_decode`, unless the app's code names that class, and if
-  it imports anything that opens a file or a connection, runs a program or logs (`socket`, `connect`, `open`, `fopen`,
-  `dlopen`, `system`, `__android_log_*`, ...). `build/sbom.py` lists OpenJPEG (commit and tree hash), `NOTICE` and the
-  in-app licences name it.
+  exactly `Java_org_smartsocialcontracts_passportproof_jp2_Jpeg2000_decode`, unless the app's code names that class, and unless
+  it imports **exactly** the functions of `tools/libippjp2-imports.txt` from the system (memory, strings, numbers and the
+  loader's own: 20 names; nothing that opens a file or a socket, logs or runs a program). It is an allow-list because a list
+  of forbidden names does not see what the NDK makes of `open()` (`__open_2`), `write()` (`__write_chk`) and the rest. It is a
+  tripwire and not a proof: code can make a system call without importing anything. What it stops is the decoder growing a
+  use of the C library's files, sockets, logging or processes while nobody reads the list. `build/sbom.py` lists OpenJPEG
+  (commit and tree hash), `NOTICE` and the in-app licences name it.
 
 The JNI function's loading and behaviour are checked without a phone by `openjpeg/test-host.sh <work-dir>`, which CI runs:
 it builds the library for the CI machine from the same files and calls it from a JVM (`openjpeg/tests/JniSmoke.java`) on the
 made-up faces of `tools/synthetic-passport/faces`: a lossless JP2 comes back pixel for pixel, the sizes it chooses are those
 `Thumbnail.sampleSize` gives, a lossy codestream and a grey picture and a picture marked sYCC are right, and what is not a
-picture, what is too large (a header that says 100000 pixels), and 450 damaged variants (cut short, bits flipped) end in
-null or in a picture of the size it says, never in a crash. **Not run on a phone**: the library on arm64, BitmapFactory's
-decoding of a real passport JPEG, and every real chip's DG2.
+picture, what promises too much (65535 tiles of four components, 64 components, a first component subsampled beside
+full-size colour, a header that says 100000 pixels: refused from the SIZ marker, and the memory of the process does not grow
+by what they ask for), a codestream that says its blocks are HTJ2K, a JP2 box that lies about its length, a picture with one
+resolution level, and 600 damaged variants (cut short, bits flipped; a fixed, seeded set) end in null or in a picture of the
+size it says, never in a crash. That damaged set is a regression test and **not a fuzzing campaign**: it missed the
+one-level crash found in review. `openjpeg/fuzz.sh <work-dir> [seconds]` is the real thing: a libFuzzer build of the
+same sources and `decode()` with AddressSanitizer and UBSan, started from the made-up faces and the markers of
+`fuzz/jpeg2000.dict`; run through `tools/sandbox.sh`, not in CI. **Not run on a phone**: the library on arm64,
+BitmapFactory's decoding of a real passport JPEG, and every real chip's DG2.
 
 Tested on the JVM (`PhotoTest`, `DocumentPhotoTest`, `NfcChipReaderTest`): finding the picture in the DG2 of the four
 synthetic photo documents (`tools/synthetic-passport/documents-photo`: JPEG, JP2, J2K, grey; the pictures are a drawn
 cartoon, never a person) and not in the placeholder DG2 of the others, in a DG2 of another format, or in damaged files;
-the size rule; the DG2 hash check (a flipped bit is `PHOTO_MISMATCH`); the record's round trip, the switch off deleting the
-picture, deleting one and all, and a record of version 1; the chip being asked for DG2 only when told to, on every retry;
-and that none of the picture is in the technical details or in the inputs of the proofs.
+the size rule; the DG2 hash check (a flipped bit is `PHOTO_MISMATCH`, and `FacePhotos` starts no decoder for a file that does not
+match, is another document's, was not asked for or was refused by the chip); the record's round trip, the switch off deleting
+the picture, deleting one and all, and a record of version 1; the chip being asked for DG2 only when told to, on every retry;
+the chip that goes on to the proof having no photo; and that none of the picture is in the technical details or in the inputs
+of the proofs.
 
 ## Test documents
 
@@ -399,8 +421,11 @@ up, sealed with AES-256-GCM keys that live in the Android Keystore (`store/Keyst
     from My documents for a request (the details screen says "Its photo will be read too"), or with the button "Read the
     photo now" on its card, which reads the chip for that document alone and keeps nothing else. A document read in a
     request without being chosen is **not** asked for its photo: the app does not know which document it is before
-    reading, and My documents is locked. The card says when the photo is still to be read. If the chip will not give the
-    photo, the document is added or the proof goes on without it and the screen says so.
+    reading, and My documents is locked. The question to the chip is decided by the chosen document, not by the one that is
+    held to the phone: if the user chose document A (photo pending) but holds another passport, that chip is asked for DG2
+    too. The file is checked against its SOD, but it is **decoded and kept only if the chip is a remembered document that
+    has its own switch on and no photo yet**; otherwise it is dropped unused. The card says when the photo is still to be
+    read. If the chip will not give the photo, the document is added or the proof goes on without it and the screen says so.
   - *What is kept.* Not DG2 and not the picture the chip holds, but a new JPEG of at most 144 x 192 pixels (quality 80,
     about 3 KB): the list shows it 54 dp wide and the document's own screen (tap the photo) twice that, which is what
     this size fills sharply; anything larger would keep more of a face than the app can show. It is made by decoding,

@@ -30,6 +30,27 @@ enum class ChipProblem {
  * proof, not here: the phone holds no trust anchors (docs/design/protocol.md section 2).
  */
 object ChipChecks {
+    /**
+     * True if the photo [chip] holds is the file whose hash the SOD lists for DG2; false if it holds none. The picture decoder
+     * is handed a photo only after this (`FacePhotos`), whoever asks and whatever was checked before.
+     */
+    fun photoMatchesSod(chip: ChipData): Boolean {
+        val photo = chip.photo as? PhotoOutcome.Read ?: return false
+        val sod = try {
+            SODFile(ByteArrayInputStream(chip.sod))
+        } catch (e: IOException) {
+            return false
+        } catch (e: RuntimeException) {
+            return false
+        }
+        val digest = try {
+            MessageDigest.getInstance(sod.digestAlgorithm)
+        } catch (e: java.security.NoSuchAlgorithmException) {
+            return false
+        }
+        return sod.dataGroupHashes[2]?.contentEquals(digest.digest(photo.dg2)) == true
+    }
+
     /** An empty list means the data hangs together. */
     fun problems(data: ChipData): List<ChipProblem> {
         val sod = try {

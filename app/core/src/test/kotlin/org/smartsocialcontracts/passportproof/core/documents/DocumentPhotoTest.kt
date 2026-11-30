@@ -15,23 +15,20 @@ import org.smartsocialcontracts.passportproof.core.flow.DocumentOpening
 import org.smartsocialcontracts.passportproof.core.flow.MemoryDocumentStorage
 import org.smartsocialcontracts.passportproof.core.flow.MemoryFirstVersion
 import org.smartsocialcontracts.passportproof.core.ic.toHex
-import org.smartsocialcontracts.passportproof.core.photo.PhotoMaker
 import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
 
 /**
  * "Show photo" (R9, the maintainer's decision of 29 Nov 2026): off by default; turned on, the small picture made from
  * the chip's DG2 is kept in the same sealed record as the name, and turning it off, deleting the document or deleting
- * everything removes it. The picture decoder is replaced by one that returns a marker, so that what is stored can be
- * looked for in the record.
+ * everything removes it. The small picture is a marker here (making it is `FacePhotos`' job, tested in PhotoTest), so
+ * that what is stored can be looked for in the record.
  */
 class DocumentPhotoTest {
     private val thumbnail = "A-SMALL-JPEG-OF-A-MADE-UP-FACE".toByteArray()
-    private var decodes = 0
-    private var decoder: (ByteArray) -> ByteArray? = { thumbnail }
     private val storage = MemoryDocumentStorage()
     private var now = 1_000L
-    private val documents = Documents(storage, MemoryFirstVersion(), clock = { now++ }, photos = PhotoMaker { dg2 -> decodes++; decoder(dg2) })
+    private val documents = Documents(storage, MemoryFirstVersion(), clock = { now++ })
 
     private fun read(name: String, withPhoto: Boolean): ChipData = ToolPassport.withPhoto(name).let { ReplayChipReader(it).read(it.key, null, withPhoto) {} }
 
@@ -43,16 +40,16 @@ class DocumentPhotoTest {
 
     @Test
     fun theSwitchIsOffByDefaultAndNothingOfThePhotoIsKept() {
-        val document = documents.remember(DocumentOpening.from(withPhoto), "Mine", showName = false, chip = withPhoto)
+        // Even handed a picture, a document whose switch is off keeps none.
+        val document = documents.remember(DocumentOpening.from(withPhoto), "Mine", showName = false, photo = thumbnail)
         assertFalse(document.showPhoto)
         assertNull(document.photo)
-        assertEquals("the decoder was not even asked", 0, decodes)
         assertFalse(record().contains(String(thumbnail)))
     }
 
     @Test
     fun turnedOnAtAddingTheSmallPictureIsKeptAndComesBack() {
-        val document = documents.remember(DocumentOpening.from(withPhoto), "Mine", showName = false, showPhoto = true, chip = withPhoto)
+        val document = documents.remember(DocumentOpening.from(withPhoto), "Mine", showName = false, showPhoto = true, photo = thumbnail)
         assertTrue(document.showPhoto)
         assertArrayEquals(thumbnail, document.photo)
         val stored = Documents(storage, MemoryFirstVersion()).all().single()
@@ -62,7 +59,7 @@ class DocumentPhotoTest {
 
     @Test
     fun theRecordHoldsTheSmallPictureAndNothingOfTheDg2() {
-        documents.remember(DocumentOpening.from(withPhoto), "Mine", showName = false, showPhoto = true, chip = withPhoto)
+        documents.remember(DocumentOpening.from(withPhoto), "Mine", showName = false, showPhoto = true, photo = thumbnail)
         val record = storage.records.values.single()
         val dg2 = (withPhoto.photo as PhotoOutcome.Read).dg2
         assertTrue(record.toHex().contains(thumbnail.toHex()))
@@ -74,7 +71,7 @@ class DocumentPhotoTest {
 
     @Test
     fun turningThePhotoOffDeletesItAtOnce() {
-        var document = documents.remember(DocumentOpening.from(withPhoto), "Mine", showName = false, showPhoto = true, chip = withPhoto)
+        var document = documents.remember(DocumentOpening.from(withPhoto), "Mine", showName = false, showPhoto = true, photo = thumbnail)
         assertTrue(record().contains(String(thumbnail)))
         document = documents.showPhoto(document, false)
         assertNull(document.photo)
@@ -93,26 +90,25 @@ class DocumentPhotoTest {
         assertFalse(record().contains(String(thumbnail)))
 
         assertNull("a read that was not asked for the photo gives none", documents.seen(document, withoutPhoto).photo)
-        assertTrue("another document does not fill it in", documents.seen(document, another).photoPending)
-        assertEquals("and was not decoded", 0, decodes)
+        assertTrue("another document does not take the picture", documents.seen(document, another, thumbnail).photoPending)
+        assertEquals(0, documents.all().count { it.photo != null })
 
-        document = documents.seen(document, withPhoto)
+        document = documents.seen(document, withPhoto, thumbnail)
         assertArrayEquals(thumbnail, document.photo)
         assertFalse(document.photoPending)
         assertArrayEquals(thumbnail, documents.all().single().photo)
 
-        documents.seen(document, withPhoto)
-        assertEquals("a document that has its photo is not decoded again", 1, decodes)
+        val other = "ANOTHER-PICTURE".toByteArray()
+        assertArrayEquals("a document that has its photo keeps it", thumbnail, documents.seen(document, withPhoto, other).photo)
     }
 
     @Test
     fun aPhotoThatCannotBeDecodedIsNotKeptAndTheWishStays() {
-        decoder = { null }
-        val document = documents.remember(DocumentOpening.from(withPhoto), "Mine", showName = false, showPhoto = true, chip = withPhoto)
+        val document = documents.remember(DocumentOpening.from(withPhoto), "Mine", showName = false, showPhoto = true, photo = null)
         assertTrue(document.showPhoto)
         assertNull(document.photo)
         assertTrue(document.photoPending)
-        val seen = documents.seen(document, withPhoto)
+        val seen = documents.seen(document, withPhoto, photo = null)
         assertNull(seen.photo)
         assertTrue(seen.photoPending)
     }
@@ -127,8 +123,8 @@ class DocumentPhotoTest {
 
     @Test
     fun deletingTheDocumentOrEverythingDeletesThePhotoWithIt() {
-        val first = documents.remember(DocumentOpening.from(withPhoto), "One", showName = false, showPhoto = true, chip = withPhoto)
-        documents.remember(DocumentOpening.from(another), "Two", showName = false, showPhoto = true, chip = another)
+        val first = documents.remember(DocumentOpening.from(withPhoto), "One", showName = false, showPhoto = true, photo = thumbnail)
+        documents.remember(DocumentOpening.from(another), "Two", showName = false, showPhoto = true, photo = thumbnail)
         assertEquals(2, storage.records.size)
         assertTrue(storage.records.values.all { String(it, Charsets.ISO_8859_1).contains(String(thumbnail)) })
 
@@ -143,7 +139,7 @@ class DocumentPhotoTest {
 
     @Test
     fun noRecordHoldsAPictureWhoseSwitchIsOff() {
-        val document = documents.remember(DocumentOpening.from(withPhoto), "Mine", showName = false, showPhoto = true, chip = withPhoto)
+        val document = documents.remember(DocumentOpening.from(withPhoto), "Mine", showName = false, showPhoto = true, photo = thumbnail)
         assertThrows(IllegalArgumentException::class.java) {
             RememberedDocument(
                 document.id, "Mine", document.country, document.expiry, document.numberTail, showName = false, name = null,
@@ -212,7 +208,7 @@ class DocumentPhotoTest {
 
     @Test
     fun aTruncatedOrPaddedRecordIsRefused() {
-        val made = documents.remember(DocumentOpening.from(withPhoto), "Mine", showName = false, showPhoto = true, chip = withPhoto)
+        val made = documents.remember(DocumentOpening.from(withPhoto), "Mine", showName = false, showPhoto = true, photo = thumbnail)
         val bytes = storage.records.getValue(made.id)
         assertThrows(IllegalArgumentException::class.java) { RememberedDocument.decode("x", bytes.copyOf(bytes.size - 1)) }
         assertThrows(IllegalArgumentException::class.java) { RememberedDocument.decode("x", bytes + byteArrayOf(0)) }

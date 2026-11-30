@@ -52,10 +52,19 @@ class PhotoPolicyTest {
         val code = sources().filter { it.extension != "c" }
         val allowed = setOf(
             "RememberedDocument.kt", "Documents.kt", "ChipData.kt", "ChipChecks.kt", "ChipReader.kt", "NfcChipReader.kt", "JmrtdChipReader.kt",
-            "FaceImage.kt", "Thumbnail.kt", "PhotoMaker.kt", "AndroidPhotoMaker.kt", "Ui.kt", "KeptScreens.kt", "PassportScreens.kt", "MainActivity.kt", "NfcScan.kt",
+            "FaceImage.kt", "FacePhotos.kt", "Thumbnail.kt", "PhotoMaker.kt", "AndroidPhotoMaker.kt", "Ui.kt", "KeptScreens.kt", "PassportScreens.kt", "MainActivity.kt", "NfcScan.kt",
         )
         val found = code.filter { mentions.containsMatchIn(it.readText()) }.map { it.name }.toSet()
         assertEquals("a file that mentions the photo is not on the list of places that may", emptySet<String>(), found - allowed)
+    }
+
+    /** The decoder is reached by one way, which checks the file's hash first: FacePhotos. Whoever else wants it fails here. */
+    @Test
+    fun aFileReachesADecoderOnlyThroughFacePhotos() {
+        fun callers(pattern: Regex) = sources().filter { it.extension == "kt" && pattern.containsMatchIn(it.readText()) }.map { it.name }.sorted()
+        assertEquals("the PhotoMaker is called by FacePhotos only", listOf("FacePhotos.kt"), callers(Regex("""maker\.thumbnail\(""")))
+        assertEquals("the JPEG 2000 library is called by AndroidPhotoMaker only", listOf("AndroidPhotoMaker.kt"), callers(Regex("""Jpeg2000\.decode\(""")))
+        assertEquals("the PhotoMaker is made in the activity, for FacePhotos", listOf("MainActivity.kt"), callers(Regex("""AndroidPhotoMaker\(\)""")))
     }
 
     @Test
