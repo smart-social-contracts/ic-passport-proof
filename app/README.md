@@ -358,7 +358,12 @@ same sources and `decode()` with AddressSanitizer and UBSan, started from 30 sma
 `fuzz/make_seeds.py`: the made-up face at 48 x 64 pixels with tiles, layers, every progression order, precincts, the
 two transforms, grey, one level; the last two bytes of an input choose the wanted size) and the markers of
 `fuzz/jpeg2000.dict`; run through `tools/sandbox.sh`, not in CI. With the one-level fix taken out it finds the review's
-crash (`tcd.c:1605` in `opj_tcd_decode_tile`) within minutes. **Not run on a phone**: the library on arm64,
+crash (`tcd.c:1605` in `opj_tcd_decode_tile`) within minutes. What it found on the fixed code, and what came of it: a
+kilobyte that asks for 63491 layers and 28 levels and keeps the decoder busy for more than twenty seconds (fixed, see above,
+kept as a regression), and a zero offset added to a null pointer in the inverse wavelet of an empty band, twice (`dwt.c`;
+undefined in C, no instruction in any compiler, no memory error: UBSan's `pointer-overflow` check is left out of the fuzz
+build, with the reason in the script). The last run, of the final code: **2,284,345 inputs in 40 minutes, no finding**
+(AddressSanitizer and UBSan, 30 seeds; one machine, one run: not a proof). **Not run on a phone**: the library on arm64,
 BitmapFactory's decoding of a real passport JPEG, and every real chip's DG2.
 
 Tested on the JVM (`PhotoTest`, `DocumentPhotoTest`, `NfcChipReaderTest`): finding the picture in the DG2 of the four
