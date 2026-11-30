@@ -34,6 +34,9 @@ canisters/sandbox.sh bash scripts/build.sh                                      
 
 Deploy `ipp_registry.wasm`, never `ipp_registry_mock_verifier.wasm` (the test double; it cannot start outside test mode,
 and `deploy.sh` refuses it). Note the wasm's sha256: `deploy.sh` checks that the canister runs exactly that module.
+The build is reproducible, so your users can check it too: tag the commit you deploy from and tell them the tag;
+`canisters/scripts/verify-module.sh <canister id> <tag>` rebuilds it and compares with the module hash the IC reports
+(no identity, no cycles: [canisters/README.md, "Check the deployed canister"](../canisters/README.md#check-the-deployed-canister)).
 
 ## 2. Prepare what goes into it
 

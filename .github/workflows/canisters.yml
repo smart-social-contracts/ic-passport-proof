@@ -1,6 +1,8 @@
 # Build and test the registry canister (canisters/README.md): host tests against the vectors of crypto-py, PocketIC
 # tests, and the end-to-end test with real proofs. Everything runs on a local PocketIC; nothing is deployed. Tools are
 # pinned and checksummed in canisters/scripts/fetch-tools.sh; Rust builds use --locked.
+# The wasm is also built twice, on two runner images from two paths, and the two must be identical: that is what lets
+# anyone rebuild a deployed canister and compare its module hash (canisters/README.md, "Check the deployed canister").
 name: canisters
 
 on:
@@ -76,3 +78,77 @@ jobs:
           name: canister-measurements
           path: ${{ runner.temp }}/ipp-build/measurements.jsonl
           if-no-files-found: ignore
+
+  # The same commit, built twice: on two runner images, from two different paths with another build folder and cargo
+  # home, with a different locale, time zone, umask and number of CPUs. Both wasm files (the canister and the test
+  # double) must be byte for byte equal. Each job reports its hashes, the last job compares them. Nothing is uploaded.
+  # No cache, so that every build starts from a cargo home of its own.
+  wasm-a:
+    name: wasm, ubuntu-24.04
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      registry: ${{ steps.hash.outputs.registry }}
+      mock: ${{ steps.hash.outputs.mock }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: src-a
+      - name: Rust toolchain (canisters/rust-toolchain.toml)
+        working-directory: src-a/canisters
+        run: rustup toolchain install && rustup show active-toolchain
+      - name: Build
+        run: IPP_BUILD="$RUNNER_TEMP/ipp-build" src-a/canisters/scripts/build.sh
+      - id: hash
+        run: |
+          echo "registry=$(sha256sum "$RUNNER_TEMP/ipp-build/wasm/ipp_registry.wasm" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          echo "mock=$(sha256sum "$RUNNER_TEMP/ipp-build/wasm/ipp_registry_mock_verifier.wasm" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+  wasm-b:
+    name: wasm, ubuntu-22.04
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    outputs:
+      registry: ${{ steps.hash.outputs.registry }}
+      mock: ${{ steps.hash.outputs.mock }}
+    env:
+      TZ: Pacific/Kiritimati
+      LANG: tr_TR.UTF-8
+      CARGO_HOME: ${{ github.workspace }}/another/cargo/home
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: a/much/longer/and/different/checkout/path
+      - name: Rust toolchain (canisters/rust-toolchain.toml)
+        working-directory: a/much/longer/and/different/checkout/path/canisters
+        run: rustup toolchain install && rustup show active-toolchain
+      - name: Build, on one CPU, with another umask
+        run: |
+          umask 077
+          IPP_BUILD="$HOME/somewhere/else/build" taskset -c 0 a/much/longer/and/different/checkout/path/canisters/scripts/build.sh
+      - id: hash
+        run: |
+          echo "registry=$(sha256sum "$HOME/somewhere/else/build/wasm/ipp_registry.wasm" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          echo "mock=$(sha256sum "$HOME/somewhere/else/build/wasm/ipp_registry_mock_verifier.wasm" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+  wasm-identical:
+    name: the two wasm builds are identical
+    needs: [wasm-a, wasm-b]
+    runs-on: ubuntu-24.04
+    env:
+      A_REGISTRY: ${{ needs.wasm-a.outputs.registry }}
+      B_REGISTRY: ${{ needs.wasm-b.outputs.registry }}
+      A_MOCK: ${{ needs.wasm-a.outputs.mock }}
+      B_MOCK: ${{ needs.wasm-b.outputs.mock }}
+    steps:
+      - name: Compare the hashes
+        run: |
+          {
+            echo "ipp_registry.wasm, ubuntu-24.04: $A_REGISTRY"
+            echo "ipp_registry.wasm, ubuntu-22.04: $B_REGISTRY"
+            echo "ipp_registry_mock_verifier.wasm, ubuntu-24.04: $A_MOCK"
+            echo "ipp_registry_mock_verifier.wasm, ubuntu-22.04: $B_MOCK"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          [ -n "$A_REGISTRY" ] && [ "$A_REGISTRY" = "$B_REGISTRY" ] && [ -n "$A_MOCK" ] && [ "$A_MOCK" = "$B_MOCK" ]
