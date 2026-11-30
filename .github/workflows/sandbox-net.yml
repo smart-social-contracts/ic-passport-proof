@@ -1,0 +1,40 @@
+# The network of the bubblewrap sandboxes (tools/sandbox-net/README.md): the unit tests of the allow-listing proxy and of
+# the allow-lists, and shellcheck on the sandbox scripts. The sandboxes themselves are not run here: the runners are
+# throwaway machines, and bwrap needs namespaces that they may not give. tools/sandbox-net/check.sh tries a sandbox on
+# a developer's machine.
+name: sandbox-net
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - "tools/sandbox-net/**"
+      - "**/sandbox.sh"
+      - "tools/csca-update/sources.json"
+      - ".github/workflows/sandbox-net.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sandbox-net-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: shellcheck
+        run: |
+          shellcheck --severity=warning -x tools/sandbox-net/net.sh tools/sandbox-net/check.sh \
+            canisters/sandbox.sh circuits/sandbox.sh sdk/sandbox.sh tools/csca-update/sandbox.sh \
+            app/tools/sandbox.sh app/prover-native/sandbox.sh
+
+      - name: The proxy refuses what is not on the allow-list; every sandbox has a list; csca-update's sources are on its list
+        run: python3 -m unittest discover -s tools/sandbox-net -v

@@ -229,6 +229,12 @@ hidden; in CI ([.github/workflows/canisters.yml](../.github/workflows/canisters.
 `IPP_MEASUREMENTS=file.jsonl` to collect the measured instructions and cycles, `IPP_NO_PROVER=1` to skip the proving
 toolchain (the end-to-end test then skips its request half).
 
+The sandbox has a network of its own, empty, so that nothing in it reaches this machine's X11 or session bus; it
+downloads through a proxy that tunnels to the hosts of `tools/sandbox-net/hosts/canisters.txt` only (crates, GitHub
+releases, the SRS, the IC's boundary nodes), see [tools/sandbox-net/README.md](../tools/sandbox-net/README.md). A local
+IC at `IPP_NETWORK=http://127.0.0.1:<port>` is reached at that port, and `IPP_LOCAL_PORT` (which `deploy-local.sh` needs
+in the sandbox) is opened on this machine, on `IPP_LOCAL_BIND`.
+
 **End to end** (`pocketic_tests/tests/e2e.rs`): the canister as it is deployed, with the circuits' keys, the
 synthetic passports of `circuits/fixtures` (profiles `rsa_aa` and `ecdsa_noaa`), in test mode. It applies the shared
 CSCA proposal and checks the root, registers both documents, each for a request of the listed requester (a tampered
@@ -259,7 +265,7 @@ Starts PocketIC 16.1.0 in live mode (it follows the real clock and has an HTTP g
 
 (`verifier` is in the file too, for tools written for two canisters: it is the registry's id.) The app talks to the
 `gateway` URL (an Android emulator reaches it as `10.0.2.2:<port>`) and must use that `root_key` instead of the
-mainnet one. `IPP_LOCAL_PORT` fixes the port, `IPP_LOCAL_BIND=0.0.0.0` lets a phone on the LAN in. The controller is a
+mainnet one. `IPP_LOCAL_PORT` fixes the port (in the sandbox it is required), `IPP_LOCAL_BIND=0.0.0.0` lets a phone on the LAN in. The controller is a
 throwaway Ed25519 key made in `$IPP_BUILD/deploy-local/identity.pem`; no user identity is used. The local IC lives as
 long as the script (Ctrl-C ends it; `IPP_LOCAL_FOREVER=1` keeps it running without a terminal). Everything on it is
 test data: results say `environment = "test"`.

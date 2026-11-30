@@ -101,7 +101,10 @@ refused it (section 2). Traps worth knowing:
   - the home directory, `/run` (ssh and gpg agents, pcscd) and `/tmp` hidden;
   - only the build folder writable;
   - the toolchains read-only;
-  - a cleared environment.
+  - a cleared environment;
+  - a network of its own, empty (not the host's: its X11 and session-bus sockets are abstract unix sockets, which a
+    shared network namespace hands to the build), and the downloads through a proxy that tunnels to a short list of
+    hosts only (`tools/sandbox-net/README.md`).
   Do the same: a build pulls in roughly a thousand packages.
 
 ## 4. Why this is hard (plan for it from day one)

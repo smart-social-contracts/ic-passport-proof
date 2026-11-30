@@ -62,7 +62,9 @@ is aligned for 16 KiB pages. The NDK's linker strips it (`strip = true` in `Carg
 the app's build says so.
 
 On the maintainers' laptop the NDK and Rust are already there, and third-party code is built inside
-[`sandbox.sh`](sandbox.sh) (BRIEF.md section 3), which sets the same variables:
+[`sandbox.sh`](sandbox.sh) (BRIEF.md section 3), which sets the same variables. It has a network of its own, empty, and
+reaches only the hosts of `tools/sandbox-net/hosts/prover-native.txt` through a proxy
+([how, and how to add a host](../../tools/sandbox-net/README.md)):
 
 ```
 app/prover-native/sandbox.sh bash -c 'app/prover-native/fetch-sources.sh $B/sources && app/prover-native/build.sh $B/out/jniLibs'

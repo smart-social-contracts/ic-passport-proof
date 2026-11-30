@@ -80,6 +80,7 @@ machine. `B` is a build directory outside the repository (default `~/dev/ic-pass
 ```
 circuits/sandbox.sh bash -c 'circuits/install-toolchain.sh $B/home/bin'   # nargo and bb, sha256 checked
 circuits/sandbox.sh circuits/deps.sh fetch                                # Noir dependencies at pinned commits
+circuits/sandbox.sh bash -c 'app/prover-native/srs.sh $HOME/.bb-crs'      # the pinned SRS where bb looks for it, once (see below)
 circuits/sandbox.sh circuits/check-toolchain.sh                           # prove, then verify with the verifier crate
 circuits/sandbox.sh bash -c 'cd circuits && nargo test --workspace'       # Noir tests of the libraries
 circuits/sandbox.sh circuits/scripts/check-diagnostics                    # compile every circuit into circuits/target; no new compiler report
@@ -111,6 +112,12 @@ another machine and compares, so the hashes there are the ones a rebuild must gi
 as `fixtures/vk/`, the ones the registry canister must hold.
 
 The Python scripts need `pytest` only (`crypto-py/requirements-dev.txt`).
+
+The sandbox has a network of its own, empty, and downloads only through a proxy that tunnels to the hosts of
+`tools/sandbox-net/hosts/circuits.txt` (GitHub, crates, the SRS host): see
+[tools/sandbox-net/README.md](../tools/sandbox-net/README.md) for how it works and how to add a host. bb fetches its SRS
+over plain http with a client that ignores proxies, so in the sandbox it must find the pinned one (sha256 checked) in
+`~/.bb-crs` first: that is the `srs.sh` line above, once per build folder.
 
 CI ([`circuits.yml`](../.github/workflows/circuits.yml)) runs the same scripts without the sandbox.
 

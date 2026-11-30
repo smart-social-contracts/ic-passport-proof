@@ -15,7 +15,10 @@ npm and every package it installs run in the sandbox (`sandbox.sh`): home, SSH k
 checkout's `sdk/` and the build folder `$IPP_SDK_BUILD` (default `~/dev/ic-passport-proof-build/sdk`) writable, and even
 in `sdk/` not the sandbox script, `package.json`, `package-lock.json`, `.npmrc` and `scripts/`, which later run outside it.
 **No network** unless you pass `--net`, which only the install and the integration test need; build and test run the
-packages' code and get a loopback at most. To update a dependency: `IPP_SDK_EDIT_MANIFEST=1 ../sandbox.sh --net npm install
+packages' code and get a loopback at most. With `--net` the sandbox still has a network of its own, empty (not the
+machine's, which would give it X11 and the session bus): it reaches the npm registry through a proxy that refuses every
+other host, and the integration test's local IC at the port of its gateway
+([tools/sandbox-net/README.md](../tools/sandbox-net/README.md)). To update a dependency: `IPP_SDK_EDIT_MANIFEST=1 ../sandbox.sh --net npm install
 --ignore-scripts --save-exact <package>@<version>`, and nothing else in that sandbox.
 
 ```

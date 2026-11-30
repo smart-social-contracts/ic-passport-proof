@@ -35,6 +35,9 @@ fi
 if [ "${IPP_NO_PROVER:-}" != "1" ] && [ -f "$S/../circuits/TOOLCHAIN" ]; then
   bash "$S/../circuits/install-toolchain.sh" "$B/home/bin"
   bash "$S/../circuits/deps.sh" fetch
+  # bb downloads the SRS it proves with over plain http, with a client that cannot use the proxy of canisters/sandbox.sh
+  # (CI_SANDBOX is set by it): put the pinned, checked one where bb looks.
+  if [ "${CI_SANDBOX:-}" = 1 ]; then bash "$S/../app/prover-native/srs.sh" "$HOME/.bb-crs"; fi
 fi
 
 # dfx, for scripts/deploy.sh

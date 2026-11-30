@@ -1,0 +1,8 @@
+# app/prover-native/sandbox.sh. Format and how to add a host: ../README.md
+# fetch-sources.sh: the C++ sources at the commits of sources.lock. Cargo.lock's git dependencies, if any, are here too.
+github.com
+# Cargo: the sparse index and the crate files.
+index.crates.io
+static.crates.io
+# srs.sh: the SRS of the proving toolchain.
+crs.aztec.network
