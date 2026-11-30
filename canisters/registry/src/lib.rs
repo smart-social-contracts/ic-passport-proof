@@ -77,6 +77,7 @@ fn refuse_the_test_double_in_production(test_mode: bool) {
 #[ic_cdk::init]
 fn init(args: InitArgs) {
     refuse_the_test_double_in_production(args.test_mode);
+    files::embedded(); // read the files manifest now: an install of a build whose manifest is bad fails here, not later
     if let Err(reason) = change(|s| rules::install(s, &ctx(), &args)) {
         ic_cdk::trap(&reason);
     }
@@ -85,6 +86,7 @@ fn init(args: InitArgs) {
 #[ic_cdk::post_upgrade]
 fn post_upgrade() {
     refuse_the_test_double_in_production(read(State::test_mode));
+    files::embedded(); // and an upgrade to such a build fails here, with the old code and state kept
     change(|s| rules::upgraded(s, &ctx()));
 }
 

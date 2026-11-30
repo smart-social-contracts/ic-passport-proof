@@ -33,9 +33,10 @@
 #                          circuits/scripts/build-app-assets writes, bn254_g1.dat and bn254_g2.dat of app/prover-native/
 #                          srs.sh: 98 files, each named by its id). `setup` uploads what the canister still lacks, one
 #                          chunk of 1 MiB per call, and stops if a file is not the one the canister's manifest names.
-#                          It can be run again after an interruption. On the IC the canister pays for it: about 0.4T
-#                          cycles for the ingress of the 174 MiB, so give IPP_CYCLES for that too. `check` then also
-#                          wants every file complete
+#                          It can be run again after an interruption. On the IC the canister pays for it: about 0.37T
+#                          cycles for the ingress of the 169 MiB, so give IPP_CYCLES for that too (and run it in the same
+#                          run as the install: until the chunks are in, copies sent by others are charged to the canister).
+#                          `check` then also wants every file complete
 #
 # HARDWARE-KEY MODE (scripts/deploy-hardware-key.sh): the hardware key is the ONLY identity. It pays, creates the
 # canister as its only controller and makes every change itself; there is no setup identity and no hand-over. Every

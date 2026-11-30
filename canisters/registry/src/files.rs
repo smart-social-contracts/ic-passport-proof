@@ -512,7 +512,13 @@ mod tests {
         // the space is used again: the same chunks go back in, and nothing is allocated beyond what was
         upload_all(&mut s, "large.bin");
         assert_eq!(s.config.get().file_bytes, Some(used));
-        assert_eq!(read_chunk(&s, embedded().file("large.bin").unwrap(), 4).unwrap(), test_content("large.bin", large_bytes)[4 * CHUNK_BYTES..]);
+        // and what had moved was not written over by them
+        for file in &embedded().files {
+            let content = test_content(&file.id, file.bytes as usize);
+            for (index, chunk) in content.chunks(CHUNK_BYTES).enumerate() {
+                assert_eq!(read_chunk(&s, file, index as u32).unwrap(), chunk, "{} chunk {index} after the new uploads", file.id);
+            }
+        }
         // and with the manifest that names everything there is nothing left to remove
         assert_eq!(prune(&mut s, embedded()), Pruned { removed: (0, 0), kept: (8, used) });
     }

@@ -54,8 +54,10 @@ test("the methods the SDK calls are declared in registry.did with the types the 
   }
 });
 
-// Produced by an independent Candid encoder (a second implementation, written for this test; it also reproduces the
-// bytes of the registry's first interface, without `return_url`, that the Python requester's encoder gave).
+// The expected bytes were worked out outside this library: the field hashes sorted, the type table, the values, from the
+// Candid specification, by a small second encoder that is not kept in the repository. It first reproduced, for the
+// registry's first interface (no `return_url`), the very bytes that this test held before and that the Python
+// requester's own encoder had given, and the cases below add the optional field.
 test("a create_request argument encodes to the bytes the reference encoder gives", () => {
   const spec = { scope: "club-membership", mask: 11, min_age: 18, expires_at_ns: 1_700_000_000_000_000_000n, return_url: [] };
   assert.equal(

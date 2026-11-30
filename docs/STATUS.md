@@ -39,8 +39,9 @@ more phones and documents, and what needs the maintainer (signing, mainnet, the 
     the manifest's. The app answers only the registry ids committed in its source, so another project can run its own copy.
   - **A return link:** a request may carry an `https://` address (`return_url`) that the app can offer to open after a
     verified answer. It is not bound to the proof, and the app shows its host.
-  - **Tests:** 71 host tests, which hold the Rust code to the values of crypto-py, of the circuits and of the
-    Python registry it replaces, and 29 PocketIC tests, including **end to end with real proofs**.
+  - **Tests:** 88 host tests, which hold the Rust code to the values of crypto-py, of the circuits and of the
+    Python registry it replaces, and 38 PocketIC tests, including **end to end with real proofs** (a 39th, which
+    uploads the app's 98 real files, runs when `IPP_FILES_DIR` is set).
   - **Costs:** a registration is about 0.75B cycles (~$0.0010), a request about 0.23B (~$0.0003). As two canisters
     they were 1.0–1.15B and 0.3B.
 - **Trust anchors:** `tools/csca-update` builds proposals from four free official master lists (DE, NL, IT, SE),
