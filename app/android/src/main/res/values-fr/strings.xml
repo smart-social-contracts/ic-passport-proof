@@ -63,7 +63,7 @@
 
     <!-- The details that open the chip -->
     <string name="mrz_title">Votre passeport</string>
-    <string name="mrz_lead">Ces informations ouvrent la puce. Elles restent sur ce téléphone et ne sont pas conservées. Si vous mémorisez le document, un code formé à partir d\'elles est conservé.</string>
+    <string name="mrz_lead">Ces informations ouvrent la puce. Elles restent sur ce téléphone et ne sont pas conservées. Si vous mémorisez le document, un code formé à partir d\'elles est conservé ; les informations elles-mêmes seulement si vous le laissez répondre sans la puce.</string>
     <string name="mrz_camera">Les lire avec l\'appareil photo</string>
     <string name="mrz_number">Numéro de document</string>
     <string name="mrz_birth">Date de naissance</string>
@@ -162,7 +162,7 @@
     <string name="prove_chip_no_answer">La puce a une clé, mais elle n\'a pas répondu au contrôle.</string>
     <string name="prove_local">La preuve est créée sur ce téléphone. La première fois, les fichiers nécessaires sont téléchargés et le passeport est inscrit au registre, ce qui prend plus de temps.</string>
     <string name="prove_remember">Mémoriser ce document</string>
-    <string name="prove_remember_note">L\'inscription est sautée la prochaine fois, et le document apparaît dans Mes documents. Conservés seulement sur ce téléphone, chiffrés derrière votre verrouillage d\'écran : un surnom, le pays, la date d\'expiration et les trois derniers caractères du numéro, et un code qui ouvre la puce, sauf si vous le désactivez. Pas votre nom, sauf si vous l\'activez.</string>
+    <string name="prove_remember_note">L\'inscription est sautée la prochaine fois, et le document apparaît dans Mes documents. Conservés seulement sur ce téléphone, chiffrés derrière votre verrouillage d\'écran : un surnom, le pays, la date d\'expiration et les trois derniers caractères du numéro, et un code qui ouvre la puce, sauf si vous le désactivez. Pas votre nom, votre numéro complet ni votre date de naissance, sauf si vous activez « Afficher le nom » (le nom) ou « Répondre sans la puce » (les trois).</string>
     <string name="prove_no_lock">Définissez un verrouillage d\'écran sur ce téléphone pour mémoriser des documents.</string>
     <string name="prove_known">Voici « %s » de Mes documents. L\'inscription est sautée s\'il est toujours inscrit.</string>
     <string name="prove_not_chosen">Ce n\'est pas « %s », le document que vous avez choisi. C\'est le document lu qui est utilisé.</string>
@@ -284,7 +284,7 @@
     <string name="documents_add">Ajouter un passeport</string>
     <string name="add_save">Ajouter à Mes documents</string>
     <string name="add_later">Il sera inscrit la première fois que vous répondrez à une demande avec lui. Rien n\'est envoyé maintenant.</string>
-    <string name="add_kept">Conservés seulement sur ce téléphone, chiffrés derrière votre verrouillage d\'écran : un surnom, le pays, la date d\'expiration et les trois derniers caractères du numéro, et un code qui ouvre la puce, sauf si vous le désactivez. Pas votre nom, sauf si vous l\'activez.</string>
+    <string name="add_kept">Conservés seulement sur ce téléphone, chiffrés derrière votre verrouillage d\'écran : un surnom, le pays, la date d\'expiration et les trois derniers caractères du numéro, et un code qui ouvre la puce, sauf si vous le désactivez. Pas votre nom, votre numéro complet ni votre date de naissance, sauf si vous activez « Afficher le nom » (le nom) ou « Répondre sans la puce » (les trois).</string>
     <string name="add_already">Ce passeport est déjà dans Mes documents : « %s ».</string>
     <string name="documents_which">Quel document ?</string>
     <string name="document_unnamed">Document</string>

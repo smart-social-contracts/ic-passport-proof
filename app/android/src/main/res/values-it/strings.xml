@@ -63,7 +63,7 @@
 
     <!-- The details that open the chip -->
     <string name="mrz_title">Il tuo passaporto</string>
-    <string name="mrz_lead">Questi dati aprono il chip. Restano su questo telefono e non vengono salvati. Se ricordi il documento, viene salvato un codice ricavato da essi.</string>
+    <string name="mrz_lead">Questi dati aprono il chip. Restano su questo telefono e non vengono salvati. Se ricordi il documento, viene salvato un codice ricavato da essi; i dati stessi solo se gli permetti di rispondere senza il chip.</string>
     <string name="mrz_camera">Leggili con la fotocamera</string>
     <string name="mrz_number">Numero di documento</string>
     <string name="mrz_birth">Data di nascita</string>
@@ -162,7 +162,7 @@
     <string name="prove_chip_no_answer">Il chip ha una chiave, ma non ha risposto alla verifica.</string>
     <string name="prove_local">La prova viene creata su questo telefono. La prima volta vengono scaricati i file necessari e il passaporto viene registrato, e ci vuole più tempo.</string>
     <string name="prove_remember">Ricorda questo documento</string>
-    <string name="prove_remember_note">La prossima volta la registrazione viene saltata e il documento compare nei miei documenti. Restano solo su questo telefono, cifrati dietro il blocco schermo: un soprannome, il paese, la data di scadenza e gli ultimi tre caratteri del numero, e un codice che apre il chip, a meno che tu non lo disattivi. Non il tuo nome, a meno che tu non lo attivi.</string>
+    <string name="prove_remember_note">La prossima volta la registrazione viene saltata e il documento compare nei miei documenti. Restano solo su questo telefono, cifrati dietro il blocco schermo: un soprannome, il paese, la data di scadenza e gli ultimi tre caratteri del numero, e un codice che apre il chip, a meno che tu non lo disattivi. Non il tuo nome, il numero completo o la data di nascita, a meno che tu non attivi «Mostra il nome» (il nome) o «Rispondi senza il chip» (tutti e tre).</string>
     <string name="prove_no_lock">Imposta un blocco schermo su questo telefono per ricordare i documenti.</string>
     <string name="prove_known">Questo è «%s», dai miei documenti. Se è ancora registrato, la registrazione viene saltata.</string>
     <string name="prove_not_chosen">Questo non è «%s», il documento che hai scelto. Viene usato il documento che è stato letto.</string>
@@ -284,7 +284,7 @@
     <string name="documents_add">Aggiungi un passaporto</string>
     <string name="add_save">Aggiungi ai miei documenti</string>
     <string name="add_later">Verrà registrato la prima volta che rispondi a una richiesta con questo passaporto. Ora non viene inviato nulla.</string>
-    <string name="add_kept">Restano solo su questo telefono, cifrati dietro il blocco schermo: un soprannome, il paese, la data di scadenza e gli ultimi tre caratteri del numero, e un codice che apre il chip, a meno che tu non lo disattivi. Non il tuo nome, a meno che tu non lo attivi.</string>
+    <string name="add_kept">Restano solo su questo telefono, cifrati dietro il blocco schermo: un soprannome, il paese, la data di scadenza e gli ultimi tre caratteri del numero, e un codice che apre il chip, a meno che tu non lo disattivi. Non il tuo nome, il numero completo o la data di nascita, a meno che tu non attivi «Mostra il nome» (il nome) o «Rispondi senza il chip» (tutti e tre).</string>
     <string name="add_already">Questo passaporto è già nei miei documenti: «%s».</string>
     <string name="documents_which">Quale documento?</string>
     <string name="document_unnamed">Documento</string>

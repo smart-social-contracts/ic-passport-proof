@@ -162,7 +162,10 @@ and a measurement.
     the expiry date and the last three characters of the document number.
   - What is personal is opt-in on top of that: the holder's name is stored and shown only while the user has "Show
     name" on for that document, and turning it off deletes it. DG1 itself, the full document number and the date of
-    birth are not stored, with one exception that the user has to turn on (answering without the chip, below).
+    birth are not stored. **One exception, which the user has to turn on per document, changes both sentences**
+    (answering without the chip, below): while that switch is on, DG1 is stored, and in it the name, the full number
+    and the date of birth, whatever "Show name" says. Turning "Show name" off then deletes the name that is shown, not
+    the one inside DG1, which goes only when "Answer without the chip" is turned off or the document is deleted.
   - *The key that opens the chip (maintainer's decision, 29 Nov 2026):* so that a remembered document is read again
     without the camera and without typing, the app also stores, for each document, the **derived access key**: the
     SHA-1 over the document number, the date of birth and the expiry date with their check digits (ICAO Doc 9303
@@ -170,7 +173,9 @@ and a measurement.
     number and the dates cannot be read back from it, but it opens that chip for whoever holds it, so it is kept
     like the rest: sealed with the same Keystore key behind the screen lock, never shown, copied or sent, and deleted
     at once when the user turns off the per-document switch "Remember how to open the chip" (on by default for a
-    document the user remembers) or deletes the document.
+    document the user remembers) or deletes the document. That is said of the key. A document whose "Answer without
+    the chip" switch is on (below) keeps the number and the dates themselves, in DG1, whether the key is kept or not:
+    turning the key's switch off deletes the key, and they go only with the other switch.
   - *The photo (maintainer's decision, 29 Nov 2026, the "middle path"):* off by default. For a document whose "Show
     photo" switch the user turned on, a small picture made from DG2 (see R9) is stored in the same sealed record, shown
     in My documents only (the list and the document's own screen), and deleted at once when the switch is turned off,

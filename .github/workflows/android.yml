@@ -8,10 +8,10 @@ name: android
 
 on:
   pull_request:
-    paths: ['app/**', '.github/workflows/android.yml', 'canisters/registry/registry.did', 'canisters/registry/src/return_url.rs', 'canisters/registry/files.manifest.json', 'canisters/scripts/files-manifest', 'circuits/fixtures/**', 'circuits/bin/**', 'crypto-py/**', 'tools/synthetic-passport/**', 'circuits/scripts/scenario.py', 'circuits/scripts/noir.py']
+    paths: ['app/**', '.github/workflows/android.yml', 'canisters/registry/registry.did', 'canisters/registry/src/return_url.rs', 'canisters/registry/files.manifest.json', 'circuits/app-assets.manifest.json', 'canisters/scripts/files-manifest', 'circuits/fixtures/**', 'circuits/bin/**', 'crypto-py/**', 'tools/synthetic-passport/**', 'circuits/scripts/scenario.py', 'circuits/scripts/noir.py']
   push:
     branches: [main]
-    paths: ['app/**', '.github/workflows/android.yml', 'canisters/registry/registry.did', 'canisters/registry/src/return_url.rs', 'canisters/registry/files.manifest.json', 'canisters/scripts/files-manifest', 'circuits/fixtures/**', 'circuits/bin/**', 'crypto-py/**', 'tools/synthetic-passport/**', 'circuits/scripts/scenario.py', 'circuits/scripts/noir.py']
+    paths: ['app/**', '.github/workflows/android.yml', 'canisters/registry/registry.did', 'canisters/registry/src/return_url.rs', 'canisters/registry/files.manifest.json', 'circuits/app-assets.manifest.json', 'canisters/scripts/files-manifest', 'circuits/fixtures/**', 'circuits/bin/**', 'crypto-py/**', 'tools/synthetic-passport/**', 'circuits/scripts/scenario.py', 'circuits/scripts/noir.py']
   workflow_dispatch:
 
 permissions:

@@ -288,7 +288,9 @@ build writes them into the code from `canisters/registry/files.manifest.json` (`
 registry canister is built with, so the app accepts exactly the files that canister takes in; `CircuitPinsTest` holds
 them to `circuits/app-assets.manifest.json`, the sha256 of the circuits as `circuits/scripts/build-app-assets` compiles
 them from source, and CI and the release build check that the manifest is what the compiled circuits give
-(`canisters/scripts/files-manifest check`). `tools/check-apk.sh` fails on an APK that has a circuit in it.
+(`canisters/scripts/files-manifest check`); the release build also looks for the sha256 of every circuit it compiled in
+the APK's code. `tools/check-apk.sh` fails on an APK that has a circuit in it, under `assets/circuits/` or as an asset
+of any other name.
 
 - *From where.* From the registry of the request, which the app has checked against its own list (`RegistryPolicy`), and
   from nowhere a link or a reply names. `RegistryClient.fileChunk` sends the query the HTTP gateway would send, to the
@@ -338,7 +340,7 @@ them from source, and CI and the release build check that the manifest is what t
 process, so fetching it on demand would save nobody a byte: it would only move 64 MiB from the installation to the first
 proof (about a minute more at 10 Mbit/s, on top of a registration that takes about as long, while a request is waiting),
 and make the first proof of every user depend on a download with no fallback. Without the circuits the release APK is
-103.9 MiB (a debug build 105.9 MiB, where it was 182.2 MiB with them); without the SRS as well it would be 39.9 MiB, at
+103.9 MiB (a clean debug build 105.7 MiB, where it was 182.2 MiB with them); without the SRS as well it would be 39.9 MiB, at
 that price. What shipping it costs: every update of the app carries the same 64 MiB again. The table of what the APK is
 made of is in docs/RELEASING.md.
 
@@ -512,7 +514,8 @@ up, sealed with AES-256-GCM keys that live in the Android Keystore (`store/Keyst
   screen before the proof the user can switch on "Remember this document". A remembered document skips registration
   the next time it is read, and it is listed under "My documents" with a nickname the user chose, the issuing country,
   the expiry date and the last three characters of the document number. The holder's name is kept only while the user
-  has "Show name" on for that document; turning it off deletes the stored name. What is stored per document is the
+  has "Show name" on for that document; turning it off deletes the stored name (for a document with "Answer without the
+  chip" on, below, the name also stands in the kept DG1, and goes from there only when that switch is turned off). What is stored per document is the
   leaf salt and the private nullifier (what links the phone to the registration), a SHA-256 over that salt, DG1 and DG15
   by which the chip is recognised, and those few facts; **not DG1**, so the name, the full number and the date of
   birth are not on the phone unless the name was asked for (or the user turned on "Answer without the chip" for that
@@ -523,7 +526,9 @@ up, sealed with AES-256-GCM keys that live in the Android Keystore (`store/Keyst
 - **How to open the chip** (the maintainer's decision of 29 Nov 2026, after he chose a remembered passport in a request
   and was asked for its details again). Each document also keeps its `ChipAccessKey`, the derived key described under
   "Reading the chip", in the same sealed record: SHA-1 over the number and the dates (20 bytes), and the CAN of an ID
-  card if one was typed. It is not the number, the dates or DG1, and they cannot be worked out from it, but it opens
+  card if one was typed. It is not the number, the dates or DG1, and they cannot be worked out from it (a document
+  with "Answer without the chip" on keeps them all the same, in DG1, until that switch is off: turning the key's switch
+  off deletes the key, not them), but it opens
   that chip for whoever holds it, so it is sealed like the rest and shown nowhere: not in the list, not in "Copy
   technical details" (`TechnicalDetailsTest` forbids its hex), not in the history, not sent. Each document has a
   switch **"Remember how to open the chip"**, on by default (also in the forms "Remember this document" and "Add a
@@ -720,7 +725,8 @@ They run with the unit tests and in `tools/check-apk.sh`, and fail the build on:
   The three hosts are allowed exactly: no host below them, so not a canister's own names either (`<canister
   id>.icp0.io`, `<canister id>.raw.icp0.io`), which would put a canister id into DNS and the TLS server name. The network
   security configuration lists the same three without their subdomains;
-- a compiled circuit in the APK (`assets/circuits/`): the app downloads them;
+- a compiled circuit in the APK: anything under `assets/circuits/`, and any asset, whatever its name, whose sha256 is
+  that of a circuit (`circuits/app-assets.manifest.json`). The app downloads them;
 - any permission besides NFC, INTERNET and CAMERA, and any service, receiver or provider in the manifest;
 - a dependency from Google services, Firebase, ML Kit, Play, analytics, crash reporting or install referrer, or any
   AndroidX library;

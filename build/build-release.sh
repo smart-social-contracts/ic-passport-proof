@@ -79,11 +79,20 @@ build_circuits() (
 )
 
 # The APK pins every circuit by the sha256 of the file and of each of its 1 MiB chunks. The build takes those pins from
-# canisters/registry/files.manifest.json (app/core/build.gradle.kts). That manifest must be exactly what the circuits
-# compiled above and the SRS give: then the files this APK will accept are the ones this source compiles to.
+# canisters/registry/files.manifest.json (app/core/build.gradle.kts). Two things are checked: that manifest is exactly
+# what the circuits compiled above and the SRS give, and the sha256 of every circuit compiled above stands in the APK's
+# code. Then the files this APK will accept are the ones this source compiles to.
 check_circuit_pins() {
+  local apk="$1" circuit pin
   "$SRC/canisters/scripts/files-manifest" check "$WORK/circuits" "$SRC/app/android/src/main/assets/srs" \
     || fail "canisters/registry/files.manifest.json, which the APK's circuit pins come from, is not what the circuits compiled from this source give"
+  unzip -p "$apk" 'classes*.dex' > "$WORK/classes.dex" || fail "unzip could not read the code of $apk"
+  for circuit in "$WORK"/circuits/*.json; do
+    # build-app-assets writes its own manifest next to the circuits
+    [ "$(basename "$circuit")" != manifest.json ] || continue
+    pin="$(sha256sum < "$circuit" | cut -d' ' -f1)"
+    grep -aqF "$pin" "$WORK/classes.dex" || fail "the APK's code does not pin $(basename "$circuit") as it was compiled here (sha256 $pin)"
+  done
 }
 
 # The SRS goes into the APK's assets: app/tools/build.sh fetches it with srs.sh, which fails unless both files have
@@ -137,7 +146,7 @@ main() {
   gradle_build_with_retry assembleRelease
   local built="$SRC/app/android/build/outputs/apk/release/android-release-unsigned.apk"
   log "The circuit pins in the APK are those of the circuits compiled above"
-  check_circuit_pins
+  check_circuit_pins "$built"
 
   log "Checks on the APK"
   check_apk "$built"
