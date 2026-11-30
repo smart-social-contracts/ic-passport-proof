@@ -215,7 +215,7 @@ done
 CSCA_ROOT="$(read_back csca_root | hex_of)"
 check "csca_root" "$CSCA_ROOT" "${IPP_EXPECT_CSCA_ROOT:-$CSCA_ROOT}"
 ANCHORS="$(read_back status | jq -r .trust_anchors)"
-if cat "${PROPOSALS[@]}" | grep -q '"cert_sha256"'; then
+if grep -q '"cert_sha256"' "${PROPOSALS[@]}"; then  # not `cat | grep -q`: under pipefail a cut-off cat reads as no match
   echo "  --   trust anchors: $ANCHORS (the proposals also remove certificates, so the number is not checked)"
 else
   check "trust anchors" "$ANCHORS" "$(cat "${PROPOSALS[@]}" | grep -o '"der_b64"' | wc -l)"

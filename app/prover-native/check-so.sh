@@ -26,7 +26,9 @@ needed=$(sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p' <<<"$dynamic" | sort | tr '\n' '
 # Gradle is told not to strip it, so it must come stripped: no symbol table, no debug sections.
 "$llvm/llvm-readelf" --section-headers "$SO" | grep -E '\.symtab|\.debug_' && fail "it is not stripped"
 # R10: no build id, which would differ between two builds.
-"$llvm/llvm-readelf" --notes "$SO" | grep -q 'Build ID' && fail "it has a build id"
+# Read the notes first: `readelf | grep -q` under pipefail reads as "no match" if readelf is cut off when grep stops.
+notes="$("$llvm/llvm-readelf" --notes "$SO")"
+grep -q 'Build ID' <<< "$notes" && fail "it has a build id"
 # Android 15 devices with 16 KiB pages load only libraries aligned for them.
 "$llvm/llvm-readelf" --program-headers "$SO" | awk '$1 == "LOAD" && $NF != "0x4000" { bad = 1 } END { exit bad }' \
   || fail "a LOAD segment is not 16 KiB aligned"
