@@ -10,7 +10,9 @@
 //! - no user name or password, which would put a different name before the real host;
 //! - no backslash, which some readers take for a slash, and no fragment (`#...`), which never reaches a server and
 //!   so cannot name where the service wants the user (the rule can be relaxed later, not tightened);
-//! - a host of DNS labels (letters, digits and hyphens, dot-separated) and an optional port.
+//! - a host of DNS labels (letters, digits and hyphens, dot-separated) and an optional port, **not an IP address**: a
+//!   browser reads a host whose last label is a number as an IPv4 address (`https://2130706433/`, `https://0x7f.1/` and
+//!   `https://1.1/` open 127.0.0.1 and 1.0.0.1), so such a host is refused, however it is written.
 use crate::types::ApiResult;
 
 pub const MAX_BYTES: usize = 512;
@@ -61,6 +63,10 @@ fn check_host(host: &str) -> ApiResult<()> {
             "the host of return_url, {host:?}, must be a DNS name: labels of letters, digits and hyphens, separated by dots"
         ));
     }
+    let last = host.rsplit('.').next().unwrap_or_default();
+    if last.bytes().all(|b| b.is_ascii_digit()) || last[..2.min(last.len())].eq_ignore_ascii_case("0x") {
+        return Err(format!("the host of return_url, {host:?}, must be a name, not an IP address (a browser reads a host whose last label is a number as one)"));
+    }
     Ok(())
 }
 
@@ -84,7 +90,7 @@ mod tests {
             "https://app.example.co.uk:8443/path/to/page",
             "https://xn--bcher-kva.example/",
             "https://a-b.example.com?x=1",
-            "https://203.0.113.7/ok",
+            "https://1.example.com/ok",
             "https://localhost/ok",
             "https://example.com/path@not-the-host",
         ] {
@@ -117,6 +123,14 @@ mod tests {
             ("https://b\u{fc}cher.example/", "printable ASCII"),
             ("https://\u{430}pple.example/", "printable ASCII"),
             ("https://[::1]/", "must be a DNS name"),
+            ("https://127.0.0.1/", "not an IP address"),
+            ("https://203.0.113.7:8443/", "not an IP address"),
+            ("https://2130706433/", "not an IP address"),
+            ("https://0x7f.1/", "not an IP address"),
+            ("https://0X7F000001/", "not an IP address"),
+            ("https://1.1/", "not an IP address"),
+            ("https://example.123/", "not an IP address"),
+            ("https://example.0xyz/", "not an IP address"),
             ("https://example..com/", "must be a DNS name"),
             ("https://example.com./", "must be a DNS name"),
             ("https://.example.com/", "must be a DNS name"),

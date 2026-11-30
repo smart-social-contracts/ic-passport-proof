@@ -62,6 +62,7 @@ fn a_link_that_could_mislead_is_refused_with_the_reason() {
         ("https://service.example\\@evil.example/", "backslash"),
         ("https://xn--caf-dma.example/\u{e9}", "printable ASCII"),
         ("https:///done", "has no host"),
+        ("https://2130706433/done", "not an IP address"),
         (long.as_str(), "at most 512"),
     ] {
         let e = create_with(&r, Some(url)).unwrap_err();

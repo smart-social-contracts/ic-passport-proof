@@ -45,7 +45,7 @@ diagnosis `request_info` and `status`.
    - optionally, a **return link** (`returnUrl`): where the app offers to send the holder after your request has been
      answered, so that someone who scanned the QR code on a screen, or opened the link from your mobile page, lands
      back on your service. It must be an `https://` link of at most 512 bytes in printable ASCII (a host in
-     other scripts as punycode), with a host name, and **without a user name, a backslash or a `#fragment`**; the
+     other scripts as punycode), with a host name (not an IP address), and **without a user name, a backslash or a `#fragment`**; the
      registry refuses anything else with the reason. The app shows its host on a button and opens it only after your
      answer has been verified, and only when the holder taps. **It proves nothing**: it is not part of what the proof
      binds, anyone can open a link, so arriving on it says nothing about the holder. Always ask the registry for the

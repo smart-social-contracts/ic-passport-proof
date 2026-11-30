@@ -219,7 +219,9 @@ sends nor needs it, and a request made without one reads as `null`.
   nothing vouches for it, the host is what the user is shown, not a label the requester chose.
 - **What the registry accepts**, refusing anything else with a reason: `https://` in lower case; at most 512 bytes;
   printable ASCII only (no spaces, no control characters, a host written in another script as punycode, `xn--...`, so
-  a look-alike letter cannot pass for another one); a host of DNS labels, with an optional port; no user name or
+  a look-alike letter cannot pass for another one); a host of DNS labels, with an optional port, and not an IP address
+  (a host whose last label is a number is one to a browser: `https://2130706433/` and `https://1.1/` are 127.0.0.1
+  and 1.0.0.1); no user name or
   password (a name before the `@` is what makes `https://bank.example@evil.example/` look like the bank); no
   backslash (some readers take it for a slash, and read another host); no fragment (`#...`), which never reaches a
   server and so cannot say where the service wants the user. The fragment rule is the one choice that could go

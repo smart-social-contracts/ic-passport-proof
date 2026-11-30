@@ -78,7 +78,7 @@ writing `requesters = vec {}`). Controllers change the list; every change is an 
   (then `min_age` is 1–150, otherwise 0), 4 not expired, 8 require `aa_fresh`. The expiry is at most 24 hours ahead.
   At most 120 requests per requester per minute. `return_url` is optional (`opt text`; clients written before it
   neither send nor need it): where the app may offer to send the user after a verified answer. The registry accepts
-  an `https://` link of at most 512 bytes, in printable ASCII, with a DNS host name and an optional port, without a
+  an `https://` link of at most 512 bytes, in printable ASCII, with a DNS host name (not an IP address) and an optional port, without a
   user name, a backslash or a fragment, and refuses any other with the reason (`return_url.rs`). It is not part of the
   binding: no proof depends on it, and nothing vouches for it, so the app shows its host
   ([protocol.md](../docs/design/protocol.md), "The return link").
