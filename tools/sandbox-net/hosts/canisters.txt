@@ -1,0 +1,14 @@
+# canisters/sandbox.sh. Format and how to add a host: ../README.md
+# Release downloads of scripts/fetch-tools.sh (PocketIC, dfx, nargo, bb) and the git dependencies of the Noir code and
+# of Cargo.lock. GitHub serves a release asset from release-assets.githubusercontent.com.
+github.com
+release-assets.githubusercontent.com
+# Cargo: the sparse index and the crate files.
+index.crates.io
+static.crates.io
+# The SRS of the proving toolchain (app/prover-native/srs.sh).
+crs.aztec.network
+# scripts/deploy.sh to the IC (IPP_NETWORK=ic): dfx 0.31 sends everything for `ic` to this one host (a logged run of
+# dfx ping, canister info, canister call --query and ledger balance, anonymous). A local IC is not here:
+# IPP_NETWORK=http://127.0.0.1:<port> is reached at that port.
+icp0.io

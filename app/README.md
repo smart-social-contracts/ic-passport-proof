@@ -33,7 +33,9 @@ tools/check-apk.sh android/build/outputs/apk/release/android-release-unsigned.ap
 ```
 
 Third-party build code (Gradle, AGP, plugins) should run in a sandbox: `tools/sandbox.sh tools/build.sh ...` runs it in
-`bwrap` with the home directory, `/run` and `/tmp` hidden and only the build folder writable.
+`bwrap` with the home directory, `/run` and `/tmp` hidden and only the build folder writable. It has no network of its
+own either: Gradle reaches Maven Central, Google's Maven, GitHub and Aztec's CRS through a proxy that refuses every other
+host (`tools/sandbox-net/hosts/app.txt`, [how it works and how to add a host](../tools/sandbox-net/README.md)).
 
 After a dependency change, regenerate the checksums, read the diff, and commit it:
 

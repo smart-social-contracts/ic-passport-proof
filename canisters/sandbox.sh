@@ -4,9 +4,13 @@
 #   Visible:   system dirs read-only; the repository read-only, except canisters/ and circuits/ (the end-to-end
 #              test's prover writes circuits/target and Prover.toml files, both ignored by git); the build folder
 #              $IPP_BUILD read-write; the Rust toolchains read-only.
-#   Hidden:    the rest of /home (ssh keys, gh token, identities, ~/.config), /run (ssh/gpg agents, pcscd), /tmp.
-#              IPP_WITH_PCSCD=1 (deploy-hardware-key.sh) shows /run/pcscd only, so dfx can reach a hardware key.
-#   Network:   shared (cargo and pip download pinned, hashed artifacts).
+#   Hidden:    the rest of /home (ssh keys, gh token, identities, ~/.config), /run (ssh/gpg agents, pcscd), /tmp, and the
+#              host's network: the sandbox has its own, empty one (no abstract unix sockets of this machine: X11, the
+#              session bus). IPP_WITH_PCSCD=1 (deploy-hardware-key.sh) shows /run/pcscd only, so dfx can reach a hardware key.
+#   Network:   only through the allow-listing proxy of tools/sandbox-net (hosts/canisters.txt: crates, GitHub releases,
+#              the SRS, the IC's boundary nodes). A local IC at IPP_NETWORK=http://127.0.0.1:<port> is reached at that
+#              port; IPP_LOCAL_PORT (deploy-local.sh's gateway, which
+#              binds 127.0.0.1 in here) is opened on this machine, on IPP_LOCAL_BIND.
 #   IPP_BUILD=/path/to/build-dir canisters/sandbox.sh <command...>
 # In CI (CI=true) the runner is already a throwaway machine, so this runs the command directly.
 set -euo pipefail
@@ -18,16 +22,22 @@ if [ "${CI:-}" = "true" ] || [ "${IPP_NO_SANDBOX:-}" = "1" ]; then
 fi
 U="${SANDBOX_USER_HOME:-$HOME}"
 mkdir -p "$B/home"
+net=()
+if [[ "${IPP_NETWORK:-}" =~ ^http://(127\.0\.0\.1|localhost):([0-9]+)/?$ ]]; then net+=(--reach "${BASH_REMATCH[2]}"); fi
+if [ -n "${IPP_LOCAL_PORT:-}" ]; then net+=(--publish "${IPP_LOCAL_BIND:-127.0.0.1}:$IPP_LOCAL_PORT"); fi
+. "$R/tools/sandbox-net/net.sh"
+net_start canisters "${net[@]}"
 exec bwrap \
   --ro-bind /usr /usr --ro-bind /etc /etc \
   --symlink usr/bin /bin --symlink usr/sbin /sbin --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
   --proc /proc --dev /dev --ro-bind /sys /sys \
-  --tmpfs /tmp --tmpfs /var/tmp --tmpfs /run --ro-bind /run/systemd/resolve /run/systemd/resolve \
+  --tmpfs /tmp --tmpfs /var/tmp --tmpfs /run \
   --tmpfs /home \
   --bind "$B" "$B" --ro-bind "$R" "$R" --bind "$S" "$S" --bind "$R/circuits" "$R/circuits" \
   --ro-bind "$U/.rustup" "$U/.rustup" --ro-bind "$U/.cargo/bin" "$U/.cargo/bin" \
-  --unshare-all --share-net --hostname ipp-build --die-with-parent --new-session \
+  --unshare-all --hostname ipp-build --die-with-parent --new-session \
   --clearenv \
+  "${NET_BWRAP[@]}" \
   --setenv HOME "$B/home" --setenv USER builder --setenv LANG C.UTF-8 --setenv TERM dumb \
   --setenv PATH "$B/home/bin:$U/.cargo/bin:/usr/bin:/bin" \
   --setenv RUSTUP_HOME "$U/.rustup" --setenv CARGO_HOME "$B/home/.cargo" \
@@ -36,7 +46,7 @@ exec bwrap \
   ${IPP_NO_PROVER:+--setenv IPP_NO_PROVER "$IPP_NO_PROVER"} \
   ${IPP_FILES_DIR:+--setenv IPP_FILES_DIR "$IPP_FILES_DIR"} \
   ${IPP_LOCAL_PORT:+--setenv IPP_LOCAL_PORT "$IPP_LOCAL_PORT"} \
-  ${IPP_LOCAL_BIND:+--setenv IPP_LOCAL_BIND "$IPP_LOCAL_BIND"} \
+  --setenv IPP_LOCAL_BIND 127.0.0.1 \
   ${IPP_LOCAL_FOREVER:+--setenv IPP_LOCAL_FOREVER "$IPP_LOCAL_FOREVER"} \
   ${IPP_CSCA_PROPOSAL:+--setenv IPP_CSCA_PROPOSAL "$IPP_CSCA_PROPOSAL"} \
   ${IPP_VK_DIR:+--setenv IPP_VK_DIR "$IPP_VK_DIR"} \
@@ -56,4 +66,4 @@ exec bwrap \
   ${DFX_HSM_PIN:+--setenv DFX_HSM_PIN "$DFX_HSM_PIN"} \
   ${IPP_WITH_PCSCD:+--bind /run/pcscd /run/pcscd} \
   --chdir "$S" \
-  "$@"
+  "${NET_INIT[@]}" "$@"

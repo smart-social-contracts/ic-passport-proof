@@ -29,7 +29,9 @@ whose `notAfter` is earlier is expired). Without it the latest signing date amon
 current set and `--created-at` give byte-identical output.
 
 On the maintainer's laptop run everything through `sandbox.sh` (bubblewrap: no access to keys, tokens or the home
-folder; build folder in `$CSCA_BUILD`):
+folder; build folder in `$CSCA_BUILD`; a network of its own, empty, that reaches only PyPI and the four publishers of
+`sources.json` through a proxy, see [../sandbox-net/README.md](../sandbox-net/README.md). A new source needs its host in
+`../sandbox-net/hosts/csca-update.txt`; a test checks that):
 
 ```
 tools/csca-update/sandbox.sh python3 -m venv "$CSCA_BUILD/venv"

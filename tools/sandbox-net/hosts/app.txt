@@ -1,0 +1,9 @@
+# app/tools/sandbox.sh. Format and how to add a host: ../README.md
+# Gradle: Maven Central and Google's Maven (app/settings.gradle.kts allows no other repository).
+repo.maven.apache.org
+dl.google.com
+# tools/build.sh: the SRS of the proving toolchain (prover-native/srs.sh), and the sources and data that
+# fetch-tesseract.sh and fetch-openjpeg.sh take at pinned commits.
+crs.aztec.network
+github.com
+raw.githubusercontent.com

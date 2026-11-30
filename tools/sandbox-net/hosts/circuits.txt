@@ -1,0 +1,12 @@
+# circuits/sandbox.sh. Format and how to add a host: ../README.md
+# Release downloads of install-toolchain.sh (nargo, bb) and the git dependencies of deps.lock (deps.sh fetch).
+github.com
+release-assets.githubusercontent.com
+# Cargo (verifier-check): the sparse index and the crate files.
+index.crates.io
+static.crates.io
+# The SRS (app/prover-native/srs.sh into ~/.bb-crs: bb's own download is plain http and cannot use a proxy).
+crs.aztec.network
+# pip install --require-hashes -r crypto-py/requirements-dev.txt, into the venv of the build folder.
+pypi.org
+files.pythonhosted.org

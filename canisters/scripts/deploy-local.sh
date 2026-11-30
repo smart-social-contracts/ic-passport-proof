@@ -12,15 +12,17 @@
 # and the instance's root key, then keeps running until Ctrl-C.
 #
 # No user identity is used: the controller is a throwaway Ed25519 key made here, in $IPP_BUILD/deploy-local.
-# Options: IPP_LOCAL_PORT (gateway port, default: any free one), IPP_LOCAL_BIND (default 127.0.0.1; an Android
-# emulator reaches the host's 127.0.0.1 as 10.0.2.2, a phone on the LAN needs e.g. 0.0.0.0), IPP_LOCAL_FOREVER=1
-# (keep running when stdin closes).
-# Locally run it through canisters/sandbox.sh; the gateway port is reachable from outside the sandbox.
+# Options: IPP_LOCAL_PORT (gateway port, default: any free one; required in the sandbox), IPP_LOCAL_BIND (default
+# 127.0.0.1; an Android emulator reaches the host's 127.0.0.1 as 10.0.2.2, a phone on the LAN needs e.g. 0.0.0.0),
+# IPP_LOCAL_FOREVER=1 (keep running when stdin closes).
+# Locally run it through canisters/sandbox.sh. The sandbox has a network of its own, so it opens the gateway port on this
+# machine (on IPP_LOCAL_BIND) for IPP_LOCAL_PORT only, and that port must be known before it starts.
 # For a network (or a local IC that is already running) see scripts/deploy.sh.
 set -euo pipefail
 S="$(cd "$(dirname "$0")/.." && pwd)"
 R="$(cd "$S/.." && pwd)"
 B="${IPP_BUILD:-$HOME/dev/ic-passport-proof-build/canister}"
+[ "${CI_SANDBOX:-}" != 1 ] || [ -n "${IPP_LOCAL_PORT:-}" ] || { echo "deploy-local.sh: in the sandbox, set IPP_LOCAL_PORT" >&2; exit 1; }
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$B/target}"
 D="$B/deploy-local"
 mkdir -p "$D"

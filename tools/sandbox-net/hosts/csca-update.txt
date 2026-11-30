@@ -1,0 +1,9 @@
+# tools/csca-update/sandbox.sh. Format and how to add a host: ../README.md
+# pip install --require-hashes: the index and the files.
+pypi.org
+files.pythonhosted.org
+# The master lists: the url of each source in ../../csca-update/sources.json (test_sandbox_net.py checks that).
+www.bsi.bund.de
+csca-ita.interno.gov.it
+www.npkd.nl
+http://cert.polisen.se

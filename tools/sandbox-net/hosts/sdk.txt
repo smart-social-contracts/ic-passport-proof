@@ -1,0 +1,4 @@
+# sdk/sandbox.sh --net. Format and how to add a host: ../README.md
+# npm ci: the registry. (The local IC of the integration test is not here: it is reached at the port of the gateway
+# in $IPP_LOCAL_JSON.)
+registry.npmjs.org
