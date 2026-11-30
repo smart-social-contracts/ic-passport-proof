@@ -27,7 +27,7 @@ class RetryPolicy(
 }
 
 /** One try at reading the chip on an open connection. Tests replace it; the app uses [JmrtdChipReader]. */
-typealias ReadAttempt = (card: CardService, key: ChipAccessKey, aaChallenge: ByteArray?, blockSize: Int, onEvent: (ChipEvent) -> Unit) -> ChipData
+typealias ReadAttempt = (card: CardService, key: ChipAccessKey, aaChallenge: ByteArray?, withPhoto: Boolean, blockSize: Int, onEvent: (ChipEvent) -> Unit) -> ChipData
 
 /** Reads the chip over a [CardConnector], retrying the whole session on failures that holding still can fix. */
 class NfcChipReader(
@@ -36,13 +36,13 @@ class NfcChipReader(
     private val sleep: (Long) -> Unit = { Thread.sleep(it) },
     private val attempt: ReadAttempt = JmrtdChipReader::readOnce,
 ) : ChipReader {
-    override fun read(key: ChipAccessKey, aaChallenge: ByteArray?, onEvent: (ChipEvent) -> Unit): ChipData {
+    override fun read(key: ChipAccessKey, aaChallenge: ByteArray?, withPhoto: Boolean, onEvent: (ChipEvent) -> Unit): ChipData {
         var number = 1
         while (true) {
             try {
                 val card = connector.connect(policy.timeoutMs(number))
                 try {
-                    return attempt(card, key, aaChallenge, policy.blockSize(number), onEvent)
+                    return attempt(card, key, aaChallenge, withPhoto, policy.blockSize(number), onEvent)
                 } finally {
                     closeQuietly(card)
                 }

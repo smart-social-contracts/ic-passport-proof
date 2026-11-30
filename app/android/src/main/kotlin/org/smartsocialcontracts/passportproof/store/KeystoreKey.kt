@@ -3,9 +3,9 @@ package org.smartsocialcontracts.passportproof.store
 import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
-import android.security.keystore.StrongBoxUnavailableException
 import java.security.GeneralSecurityException
 import java.security.KeyStore
+import java.security.ProviderException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -51,8 +51,10 @@ class KeystoreKey(private val alias: String, private val behindScreenLock: Boole
         if (behindScreenLock && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             try {
                 return generate(inStrongBox = true)
-            } catch (e: StrongBoxUnavailableException) {
-                // Most phones have no StrongBox: the key then lives in the Keystore's usual hardware.
+            } catch (e: ProviderException) {
+                // Most phones have no StrongBox: the key then lives in the Keystore's usual hardware. Phones say so in
+                // different ways: StrongBoxUnavailableException is one kind of ProviderException, and a StrongBox that is
+                // there but cannot make this key fails with another, so every one of them falls back.
             }
         }
         return generate(inStrongBox = false)

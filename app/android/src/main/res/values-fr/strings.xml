@@ -299,4 +299,23 @@
 
     <!-- About and licences -->
     <string name="licences_title">À propos et licences</string>
+    <!-- The photo (R9) -->
+    <string name="document_show_photo">Afficher la photo</string>
+    <string name="document_photo_later">La photo est lue la prochaine fois que vous choisirez ce document pour une demande, ou maintenant avec le bouton ci-dessous.</string>
+    <string name="document_read_photo">Lire la photo maintenant</string>
+    <string name="document_photo_of">Photo de %s</string>
+    <string name="document_photo_open">Afficher la photo de %s en grand</string>
+    <string name="document_photo_kept">Conservée uniquement sur ce téléphone, chiffrée derrière votre verrouillage d\'écran. Affichée dans Mes documents et nulle part ailleurs, et jamais envoyée.</string>
+    <string name="documents_photo_not_shown">La photo n\'a pas pu être affichée : l\'image de la puce est dans une forme que cette appli ne sait pas décoder. Rien n\'a été conservé.</string>
+    <string name="photo_title">Lire la photo</string>
+    <string name="photo_other_document">Ce n\'était pas « %s ». Approchez ce passeport du téléphone, ou vérifiez les informations.</string>
+    <string name="mrz_photo">Lire aussi la photo et l\'afficher dans Mes documents</string>
+    <string name="mrz_photo_note">Désactivé tant que vous ne l\'activez pas. La photo est lue sur la puce, réduite et conservée uniquement sur ce téléphone, chiffrée derrière votre verrouillage d\'écran. Elle n\'est jamais envoyée.</string>
+    <string name="mrz_chosen_photo">Sa photo sera lue aussi, comme vous l\'avez demandé.</string>
+    <string name="scan_reading_photo">Lecture de la photo. C\'est l\'étape la plus longue : ne bougez pas le passeport…</string>
+    <string name="chip_problem_photo">La photo ne correspond pas au fichier de sécurité de la puce. Ne bougez pas le passeport et réessayez.</string>
+    <string name="add_photo_read">La photo a été lue. Elle est conservée uniquement sur ce téléphone, dans Mes documents, chiffrée derrière votre verrouillage d\'écran, et jamais envoyée.</string>
+    <string name="add_photo_failed">La photo n\'a pas pu être lue sur ce document. Il est ajouté sans elle ; vous pouvez réessayer depuis Mes documents.</string>
+    <string name="photo_not_read">La photo n\'a pas pu être lue sur ce document. Réessayez.</string>
+    <string name="add_already_photo">Pour voir sa photo, activez « Afficher la photo » pour lui dans Mes documents.</string>
 </resources>

@@ -21,7 +21,7 @@ sealed class ChipEvent {
     data class Retrying(val attempt: Int, val maxAttempts: Int, val failure: ChipFailure) : ChipEvent()
 }
 
-enum class ReadStep { CONNECTING, UNLOCKING, READING_COM, READING_SOD, READING_DG1, READING_DG15, ACTIVE_AUTHENTICATION, DONE }
+enum class ReadStep { CONNECTING, UNLOCKING, READING_COM, READING_SOD, READING_DG1, READING_DG15, ACTIVE_AUTHENTICATION, READING_PHOTO, DONE }
 
 /**
  * Reads the passport chip. The app uses [NfcChipReader] on the phone; tests use a replay of a synthetic chip.
@@ -30,8 +30,9 @@ enum class ReadStep { CONNECTING, UNLOCKING, READING_COM, READING_SOD, READING_D
 interface ChipReader {
     /**
      * Unlocks the document with [key], reads EF.COM, EF.SOD, EF.DG1 and, if the SOD lists it, EF.DG15 (with EF.DG14), and answers
-     * [aaChallenge] (8 bytes) if the document supports Active Authentication. A null challenge skips AA.
+     * [aaChallenge] (8 bytes) if the document supports Active Authentication. A null challenge skips AA. EF.DG2, the photo,
+     * is read last and only if [withPhoto] is true (R9): the user turned "Show photo" on for this document.
      */
     @Throws(ChipException::class)
-    fun read(key: ChipAccessKey, aaChallenge: ByteArray?, onEvent: (ChipEvent) -> Unit): ChipData
+    fun read(key: ChipAccessKey, aaChallenge: ByteArray?, withPhoto: Boolean = false, onEvent: (ChipEvent) -> Unit): ChipData
 }

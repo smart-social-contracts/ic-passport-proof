@@ -3,6 +3,8 @@ package org.smartsocialcontracts.passportproof.ui
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.Switch
 import android.widget.TextView
 import app.cash.paparazzi.DeviceConfig
@@ -87,13 +89,58 @@ class ScreensTest {
     fun deleteAllIsOfferedWheneverAnythingIsKeptEvenIfNothingCanBeShown() {
         val ui = Ui(paparazzi.context)
         var deleted = false
-        val actions = DocumentActions(add = null, showName = { _, _ -> }, keepChipKey = { _, _ -> }, rename = {}, delete = {}, deleteAll = { deleted = true }, back = {})
-        fun deleteAll(kept: Int) = buttons(documentsScreen(ui, Words(paparazzi.context), emptyList(), usable = false, kept = kept, actions = actions))
+        val actions = DocumentActions(add = null, showName = { _, _ -> }, keepChipKey = { _, _ -> }, showPhoto = { _, _ -> }, readPhoto = {}, open = {}, rename = {}, delete = {}, deleteAll = { deleted = true }, back = {})
+        fun deleteAll(kept: Int) = buttons(documentsScreen(ui, Words(paparazzi.context), emptyList(), usable = false, kept = kept, remark = null, actions = actions))
             .singleOrNull { it.text == ui.text(R.string.delete_all) }
 
         assertNull("nothing is kept, nothing to delete", deleteAll(kept = 0))
         deleteAll(kept = 1)!!.performClick()
         assertTrue(deleted)
+    }
+
+    /** "Show photo" is off for a document that has not asked for it, and turning it on or off is told to the activity. */
+    @Test
+    fun everyDocumentHasAShowPhotoSwitchThatIsOffUntilTheUserTurnsItOn() {
+        val ui = Ui(paparazzi.context)
+        val catalogue = ScreenCatalogue(paparazzi.context)
+        val changes = mutableListOf<Boolean>()
+        val actions = DocumentActions(add = null, showName = { _, _ -> }, keepChipKey = { _, _ -> }, showPhoto = { _, on -> changes.add(on) }, readPhoto = {}, open = {}, rename = {}, delete = {}, deleteAll = {}, back = {})
+        val screen = documentsScreen(ui, Words(paparazzi.context), listOf(catalogue.withoutPhoto), usable = true, kept = 1, remark = null, actions = actions)
+        val labels = switches(screen).map { it.text.toString() }
+        assertTrue("Show photo is there, next to Show name", ui.text(R.string.document_show_name) in labels && ui.text(R.string.document_show_photo) in labels)
+        val showPhoto = switches(screen).single { it.text == ui.text(R.string.document_show_photo) }
+        assertTrue("off by default", !showPhoto.isChecked)
+        showPhoto.performClick()
+        assertEquals(listOf(true), changes)
+    }
+
+    /** The photo of a document opens the document's own screen; a document without one has a plain figure and nothing to open. */
+    @Test
+    fun thePhotoIsAButtonThatOpensTheDocumentAndAFigureWithoutOne() {
+        val ui = Ui(paparazzi.context)
+        val catalogue = ScreenCatalogue(paparazzi.context)
+        var opened: String? = null
+        val actions = DocumentActions(add = null, showName = { _, _ -> }, keepChipKey = { _, _ -> }, showPhoto = { _, _ -> }, readPhoto = {}, open = { opened = it.nickname }, rename = {}, delete = {}, deleteAll = {}, back = {})
+        val screen = documentsScreen(ui, Words(paparazzi.context), listOf(catalogue.withPhoto, catalogue.withoutPhoto), usable = true, kept = 2, remark = null, actions = actions)
+        val pictures = images(screen)
+        assertEquals("one photo and one figure", 2, pictures.size)
+        assertTrue(pictures[0].isClickable)
+        assertEquals(ui.text(R.string.document_photo_open, "My passport"), pictures[0].contentDescription)
+        assertTrue(!pictures[1].isClickable)
+        pictures[0].performClick()
+        assertEquals("My passport", opened)
+    }
+
+    /** The photo is shown in My documents only: the screen that asks which document a request is about shows the figure. */
+    @Test
+    fun theDocumentPickerOfARequestDoesNotShowThePhoto() {
+        val ui = Ui(paparazzi.context)
+        val catalogue = ScreenCatalogue(paparazzi.context)
+        fun pictures(screen: View) = images(screen).map { it.drawable }
+        val list = pictures(documentsScreen(ui, Words(paparazzi.context), listOf(catalogue.withPhoto), usable = true, kept = 1, remark = null, actions = catalogue.documentActions))
+        assertTrue("My documents shows it", list.any { it is android.graphics.drawable.BitmapDrawable })
+        val picker = pictures(documentPickerScreen(ui, Words(paparazzi.context), listOf(catalogue.withPhoto), {}, {}))
+        assertTrue("the picker does not", picker.none { it is android.graphics.drawable.BitmapDrawable })
     }
 
     /** Each remembered document has the switch for its key, in the state the record is in, and turning it reaches the activity. */
@@ -102,9 +149,9 @@ class ScreensTest {
         val ui = Ui(paparazzi.context)
         val catalogue = ScreenCatalogue(paparazzi.context)
         val changed = mutableListOf<Pair<String, Boolean>>()
-        val actions = DocumentActions(add = null, showName = { _, _ -> }, keepChipKey = { document, on -> changed += document.nickname to on }, rename = {}, delete = {}, deleteAll = {}, back = {})
+        val actions = DocumentActions(add = null, showName = { _, _ -> }, keepChipKey = { document, on -> changed += document.nickname to on }, showPhoto = { _, _ -> }, readPhoto = {}, open = {}, rename = {}, delete = {}, deleteAll = {}, back = {})
         val documents = catalogue.documentsForTests
-        val screen = documentsScreen(ui, Words(paparazzi.context), documents, usable = true, kept = documents.size, actions = actions)
+        val screen = documentsScreen(ui, Words(paparazzi.context), documents, usable = true, kept = documents.size, remark = null, actions = actions)
         val label = ui.text(R.string.document_keep_key)
         val keySwitches = switches(screen).filter { it.text == label }
         assertEquals(documents.map { it.keepChipKey }, keySwitches.map { it.isChecked })
@@ -120,9 +167,9 @@ class ScreensTest {
         val (kept, toBeKept, notKept) = ScreenCatalogue(paparazzi.context).documentsForTests
         val will = ui.text(R.string.mrz_will_save)
         val may = ui.text(R.string.mrz_may_save)
-        val actions = MrzActions({}, {}, {}, {}, {}, {})
+        val actions = MrzActions({}, {}, {}, {}, {}, {}, {})
         fun notes(chosen: RememberedDocument?, mayFillKey: Boolean): List<String> {
-            val shown = texts(mrzScreen(ui, "Title", false, null, null, chosen, mayFillKey, actions).view)
+            val shown = texts(mrzScreen(ui, "Title", false, null, null, chosen, mayFillKey, photo = null, actions = actions).view)
             return listOf(will, may).filter { it in shown }
         }
         assertEquals("a chosen document that will get its key", listOf(will), notes(toBeKept, mayFillKey = false))
@@ -141,6 +188,13 @@ class ScreensTest {
     private fun switches(view: View): List<Switch> = when (view) {
         is Switch -> listOf(view)
         is ViewGroup -> (0 until view.childCount).flatMap { switches(view.getChildAt(it)) }
+        else -> emptyList()
+    }
+
+    private fun images(view: View): List<ImageView> = when (view) {
+        is ImageButton -> emptyList()
+        is ImageView -> listOf(view)
+        is ViewGroup -> (0 until view.childCount).flatMap { images(view.getChildAt(it)) }
         else -> emptyList()
     }
 

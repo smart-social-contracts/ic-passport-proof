@@ -73,7 +73,7 @@ class SbomTest(unittest.TestCase):
 
     def test_covers_the_prover_the_circuits_the_srs_and_the_toolchain(self):
         names = {c["name"] for c in self.document["components"]}
-        for name in ("aztec-packages", "acvm", "bn254_g1.dat", "bn254_g2.dat", "poseidon", "Android NDK", "Rust", "nargo", "Barretenberg bb"):
+        for name in ("aztec-packages", "acvm", "bn254_g1.dat", "bn254_g2.dat", "poseidon", "Android NDK", "Rust", "nargo", "Barretenberg bb", "openjpeg"):
             self.assertIn(name, names)
 
     def test_same_commit_same_bytes(self):

@@ -33,6 +33,27 @@ def dg2_placeholder():
     return der.tlv(0x75, b"SYNTHETIC TEST DOCUMENT - NO BIOMETRIC DATA")
 
 
+def dg2_face(image, jpeg2000, width, height):
+    """EF.DG2 with one face image, as a chip has it (ICAO 9303-10, 9303-3): the biometric information template (7F61)
+    around one biometric information (7F60), whose data block (5F2E) is an ISO/IEC 19794-5:2005 facial image record
+    with no feature points. `image` is a JPEG file, or a JPEG 2000 file or codestream when `jpeg2000` is true."""
+    face_block_length = 4 + 2 + 14 + 12 + len(image)
+    face = (
+        face_block_length.to_bytes(4, "big")
+        + (0).to_bytes(2, "big")  # feature points
+        + bytes(14)  # gender, eye and hair colour, feature mask, expression, pose angle and its uncertainty: unspecified
+        + bytes([1, 1 if jpeg2000 else 0])  # full frontal; JPEG 2000 or JPEG
+        + width.to_bytes(2, "big") + height.to_bytes(2, "big")
+        + bytes([1, 0]) + bytes(4)  # colour space (24-bit RGB), source and device type and quality: unspecified
+        + image
+    )  # fmt: skip
+    record = b"FAC\x00" + b"010\x00" + (14 + len(face)).to_bytes(4, "big") + (1).to_bytes(2, "big") + face
+    header = der.tlv(0xA1, der.tlv(0x80, b"\x01\x01") + der.tlv(0x81, b"\x02") + der.tlv(0x82, b"\x00")
+                     + der.tlv(0x87, b"\x01\x01") + der.tlv(0x88, b"\x00\x08"))  # fmt: skip
+    information = der.tlv(0x7F60, header + der.tlv(0x5F2E, record))
+    return der.tlv(0x75, der.tlv(0x7F61, der.tlv(0x02, b"\x01") + information))
+
+
 def dg14_active_authentication(hash_name):
     """EF.DG14 with one SecurityInfo, ActiveAuthenticationInfo: a chip with an ECDSA Active Authentication key
     names the hash of its signatures there (ICAO 9303-11, section 9.2.4)."""

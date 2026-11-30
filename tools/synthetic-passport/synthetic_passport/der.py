@@ -10,7 +10,9 @@ def length(size):
 
 
 def tlv(tag, content):
-    return bytes([tag]) + length(len(content)) + content
+    """A BER element; `tag` is its tag bytes as a number, one byte (0x30) or two (0x7F61)."""
+    tag_bytes = tag.to_bytes(1 if tag < 0x100 else 2, "big")
+    return tag_bytes + length(len(content)) + content
 
 
 def sequence(*parts):

@@ -64,7 +64,7 @@ class DocumentsTest {
         assertEquals("350101", document.expiry)
         assertEquals("00A", document.numberTail)
         assertNull(document.name)
-        assertNull("the photo comes with a later version", document.photo)
+        assertNull("no photo unless the user asked for it", document.photo)
     }
 
     @Test
@@ -256,7 +256,7 @@ class DocumentsTest {
 
         assertEquals(firstPassport.key, documents.seen(old, first, firstPassport.key).chipKey)
         val again = documents.all().single()
-        assertEquals("the record was written again in the new format", 2, storage.records.getValue(again.id)[0].toInt())
+        assertEquals("the record was written again in the newest format (the photo made it version 3)", 3, storage.records.getValue(again.id)[0].toInt())
         assertEquals(firstPassport.key, again.chipKey)
         assertEquals(written.opening(first).leaf, again.opening(first).leaf)
     }

@@ -299,4 +299,23 @@
 
     <!-- About and licences -->
     <string name="licences_title">Acerca de y licencias</string>
+    <!-- The photo (R9) -->
+    <string name="document_show_photo">Mostrar la foto</string>
+    <string name="document_photo_later">La foto se lee la próxima vez que elijas este documento para una solicitud, o ahora con el botón de abajo.</string>
+    <string name="document_read_photo">Leer la foto ahora</string>
+    <string name="document_photo_of">Foto de %s</string>
+    <string name="document_photo_open">Mostrar la foto de %s más grande</string>
+    <string name="document_photo_kept">Se guarda solo en este teléfono, cifrada tras el bloqueo de pantalla. Se muestra en Mis documentos y en ningún otro sitio, y nunca se envía.</string>
+    <string name="documents_photo_not_shown">No se pudo mostrar la foto: la imagen del chip tiene un formato que esta app no puede descodificar. No se guardó nada.</string>
+    <string name="photo_title">Leer la foto</string>
+    <string name="photo_other_document">Ese no era «%s». Acerca ese pasaporte al teléfono o revisa los datos.</string>
+    <string name="mrz_photo">Leer también la foto y mostrarla en Mis documentos</string>
+    <string name="mrz_photo_note">Desactivado mientras no lo actives. La foto se lee del chip, se reduce y se guarda solo en este teléfono, cifrada tras el bloqueo de pantalla. Nunca se envía.</string>
+    <string name="mrz_chosen_photo">También se leerá su foto, como pediste.</string>
+    <string name="scan_reading_photo">Leyendo la foto. Es lo que más tarda: mantén quieto el pasaporte…</string>
+    <string name="chip_problem_photo">La foto no coincide con el archivo de seguridad del chip. Mantén quieto el pasaporte e inténtalo de nuevo.</string>
+    <string name="add_photo_read">Se leyó la foto. Se guarda solo en este teléfono, en Mis documentos, cifrada tras el bloqueo de pantalla, y nunca se envía.</string>
+    <string name="add_photo_failed">No se pudo leer la foto de este documento. Se añade sin ella; puedes intentarlo de nuevo desde Mis documentos.</string>
+    <string name="photo_not_read">No se pudo leer la foto de este documento. Inténtalo de nuevo.</string>
+    <string name="add_already_photo">Para ver su foto, activa «Mostrar la foto» para él en Mis documentos.</string>
 </resources>

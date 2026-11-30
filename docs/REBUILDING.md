@@ -33,8 +33,9 @@ It trusts GitHub's runners and Sigstore; the rebuild trusts neither.
    - `app/prover-native/build.sh`: the prover library, from Rust and Barretenberg's C++ with the pinned NDK;
    - `circuits/scripts/build-app-assets`: the circuits, compiled twice with the pinned `nargo` and `bb`, which must agree;
    - `app/prover-native/srs.sh`: the SRS, whose download is checked against the sha256 in the repository;
-   - `app/tools/build.sh assembleRelease`: Tesseract and Leptonica from source, then the APK, with every Gradle
-     dependency checked against `app/gradle/verification-metadata.xml`;
+   - `app/tools/build.sh assembleRelease`: Tesseract and Leptonica, and OpenJPEG (the decoder for the photo of a
+     passport), from source, then the APK, with every Gradle dependency checked against
+     `app/gradle/verification-metadata.xml`;
    - `app/tools/check-apk.sh` (permissions, native libraries, Google classes, hosts in the code), 16 KiB zip alignment, and
      that the prover and the SRS inside the APK are the files that were built and pinned.
 4. If you gave a release APK, runs `build/compare-release.sh`: `apksigcopier compare` copies the release's signature onto the
@@ -55,6 +56,7 @@ up in it too; the other differences are the news. Please open an issue with the 
 | Barretenberg and what it fetches | a commit and the sha256 of the checked-out files | `app/prover-native/sources.lock` |
 | Noir libraries | a tag and the commit it must point to | `circuits/deps.lock` |
 | Tesseract4Android sources, MRZ language data | a commit; sha256 of the data | `app/tools/fetch-tesseract.sh` |
+| OpenJPEG sources (photo decoder) | the commit of a tag, and the sha256 over every file of the checkout | `app/tools/fetch-openjpeg.sh` |
 | The SRS | sha256 of both files | `app/prover-native/srs.sh` |
 | The circuits | sha256 of every compiled file | `circuits/app-assets.manifest.json` |
 

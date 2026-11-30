@@ -14,8 +14,8 @@ import java.security.interfaces.RSAPublicKey
  * signatures): the chip files, the access key and, for the RSA profile, the Active Authentication key. Nothing in it is
  * real. The tests use these documents so that the app is checked against files it did not produce itself.
  */
-class ToolPassport private constructor(profile: String) {
-    private val dir = File(requireNotNull(System.getProperty("repo.root")), "tools/synthetic-passport/documents/$profile")
+class ToolPassport private constructor(directory: String) {
+    private val dir = File(requireNotNull(System.getProperty("repo.root")), "tools/synthetic-passport/$directory")
     private val json = MiniJson.parse(File(dir, "passport.json").readText()) as Map<*, *>
 
     private fun file(name: String) = File(dir, name).takeIf { it.isFile }?.readBytes()
@@ -24,6 +24,7 @@ class ToolPassport private constructor(profile: String) {
     val sod = file("EF.SOD.bin")!!
     val dg1 = file("EF.DG1.bin")!!
     val dg15: ByteArray? = file("EF.DG15.bin")
+    val dg2 = file("EF.DG2.bin")!!
 
     /** What the user types. */
     val typed: MrzKey = (json["access_key"] as Map<*, *>).let {
@@ -58,10 +59,16 @@ class ToolPassport private constructor(profile: String) {
 
     companion object {
         /** RSA-4096 CSCA, RSA-2048 document signer, DG1, DG2, DG15; Active Authentication with RSA-1024 and SHA-1. */
-        fun rsaAa() = ToolPassport("rsa_aa")
+        fun rsaAa() = ToolPassport("documents/rsa_aa")
 
         /** ECDSA P-384 CSCA, ECDSA P-256 document signer, DG1, DG2; no DG15, so no Active Authentication. */
-        fun noAa() = ToolPassport("ecdsa_noaa")
+        fun noAa() = ToolPassport("documents/ecdsa_noaa")
+
+        /**
+         * One of the documents whose DG2 holds a made-up face picture (tools/synthetic-passport/documents-photo): `rsa_aa_jpeg`,
+         * `rsa_aa_jp2`, `ecdsa_noaa_j2k` or `ecdsa_noaa_grey`. Otherwise those of rsaAa and noAa.
+         */
+        fun withPhoto(name: String) = ToolPassport("documents-photo/$name")
     }
 }
 
@@ -69,7 +76,7 @@ class ToolPassport private constructor(profile: String) {
 class ReplayChipReader(private val passport: ToolPassport, private val flipAaBit: Boolean = false) : ChipReader {
     val challenges = mutableListOf<ByteArray?>()
 
-    override fun read(key: ChipAccessKey, aaChallenge: ByteArray?, onEvent: (ChipEvent) -> Unit): ChipData {
+    override fun read(key: ChipAccessKey, aaChallenge: ByteArray?, withPhoto: Boolean, onEvent: (ChipEvent) -> Unit): ChipData {
         challenges.add(aaChallenge)
         if (key != passport.key) throw ChipException(ChipFailure.ACCESS_DENIED, "wrong key")
         val outcome = when {
@@ -81,6 +88,7 @@ class ReplayChipReader(private val passport: ToolPassport, private val flipAaBit
                 ActiveAuthOutcome.Done(aaChallenge, answer)
             }
         }
-        return ChipData(passport.com, passport.sod, passport.dg1, passport.dg15, AccessMethod.PACE, outcome)
+        val photo = if (withPhoto) PhotoOutcome.Read(passport.dg2) else PhotoOutcome.NotAsked
+        return ChipData(passport.com, passport.sod, passport.dg1, passport.dg15, AccessMethod.PACE, outcome, photo = photo)
     }
 }

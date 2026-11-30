@@ -62,3 +62,9 @@ This product includes or adapts third-party work. Each item keeps its own licenc
   - libdeflate (https://github.com/ebiggers/libdeflate), MIT, Copyright Eric Biggers.
   - JSON for Modern C++ (https://github.com/nlohmann/json), MIT, Copyright Niels Lohmann.
   - The C++ runtime of the Android NDK (LLVM libc++, libc++abi and libunwind), Apache-2.0 with LLVM exceptions.
+- OpenJPEG 2.5.4 (https://github.com/uclouvain/openjpeg, BSD 2-Clause, Copyright (c) 2002-2014 Universite catholique de
+  Louvain (UCL), Professor Benoit Macq, Antonin Descampe, Francois-Olivier Devaux, Herve Drolon, Yannick Verschueren, David
+  Janssens, and others named in its licence): built from source at commit 6c4a29b00211eb0430fa0e5e890f1ce5c80f409f, with
+  JNI glue of our own (app/openjpeg), to decode the JPEG 2000 photo on a passport chip when the user turns on "Show photo"
+  for a document. The licence text is in the app (app/android/src/main/assets/licenses). Not copied into the repository:
+  fetched and checked by app/tools/fetch-openjpeg.sh.

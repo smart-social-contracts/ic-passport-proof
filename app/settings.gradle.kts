@@ -29,4 +29,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "ic-passport-proof"
-include(":core", ":android", ":tesseract")
+include(":core", ":android", ":tesseract", ":openjpeg")

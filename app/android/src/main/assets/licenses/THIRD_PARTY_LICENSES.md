@@ -26,6 +26,13 @@ Tesseract 5.5.1, Leptonica 1.85.0, libjpeg v9f, libpng 1.6.48 (reading the machi
   (Leptonica.txt). libjpeg: the licence of the Independent JPEG Group (libjpeg-IJG-README.txt): this software is based in
   part on the work of the Independent JPEG Group. libpng: the libpng licence (libpng.txt).
 
+OpenJPEG 2.5.4 (reading the photo of a passport, which is a JPEG 2000 picture on many passports)
+  Built from source in this app's pipeline, at a pinned commit of the uclouvain/openjpeg project, with a few lines of
+  JNI glue of our own. BSD 2-Clause licence (OpenJPEG-BSD-2-Clause.txt). Copyright (c) 2002-2014 Universite catholique de
+  Louvain (UCL), Professor Benoit Macq, Antonin Descampe, Francois-Olivier Devaux, Herve Drolon, Yannick Verschueren,
+  David Janssens; Centre National d'Etudes Spatiales (CNES); CS Systemes d'Information. It decodes from memory and
+  opens no file and no connection.
+
 MRZ language data (mrz.traineddata)
   tessdata_best of DoubangoTelecom/tesseractMRZ, BSD 3-Clause (Doubango-tesseractMRZ-BSD-3-Clause.txt), Copyright (c) 2019
   DoubangoTelecom. Pinned by commit and SHA-256; see docs/design/mrz-ocr.md in the source.

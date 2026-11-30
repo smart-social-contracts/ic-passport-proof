@@ -1,0 +1,29 @@
+# The functions and data libippjp2.so (the decoder of the photo on a passport, app/openjpeg) may import from the system: exactly
+# these, no more and no fewer. tools/check-apk.sh compares the library in the APK with this list.
+# They are memory (malloc, calloc, realloc, free, memcpy, memset, qsort), strings and numbers (strcmp, atoi, vsnprintf, ldexp,
+# getenv), the compiler's own (__stack_chk_fail), the loader's (__cxa_atexit, __cxa_finalize, __register_atfork), and fprintf,
+# fputc, fwrite and stdout, which only OpenJPEG's functions that dump a picture's description use: they are in the library
+# because its codec object points to them, they are never called and the app hands them no FILE.
+# A change to this list is a change to what the decoder can do: it is for a reviewer to read, not to regenerate. Nothing here
+# opens a file, a socket or a log, and nothing runs a program. (The NDK turns open() into __open_2 and write() into
+# __write_chk: a list of forbidden names would not see them, which is why this is a list of the allowed.)
+__cxa_atexit
+__cxa_finalize
+__register_atfork
+__stack_chk_fail
+atoi
+calloc
+fprintf
+fputc
+free
+fwrite
+getenv
+ldexp
+malloc
+memcpy
+memset
+qsort
+realloc
+stdout
+strcmp
+vsnprintf
