@@ -112,6 +112,21 @@ for i, line in enumerate(lines):
             pass
 sys.exit(1)'
 }
+# retrying <what> <output file> <command...>: the command, with its output in the file, tried again after a failure, up
+# to 6 times over about 2.5 minutes. Only for what is safe to send twice: the anonymous reads, and the uploads (a chunk
+# that did arrive the first time is turned away as "already stored", which send_chunk takes as stored; that answer
+# ends the retries). Never for `call`: what the setup identity signs is sent once. Why: on the IC, a DNS lookup failed
+# for a few seconds in the middle of the upload (30 Nov 2026), and the run stopped there.
+retrying() {
+  local what=$1 out=$2 try wait; shift 2
+  for try in 1 2 3 4 5 6; do
+    if "$@" > "$out" 2> "$D/dfx.err"; then return 0; fi
+    if grep -q "already stored" "$D/dfx.err" || [ "$try" = 6 ]; then return 1; fi
+    wait=$((5 << (try - 1)))
+    echo "  ($what failed, trying again in $wait s: $(grep -m1 'Caused by' "$D/dfx.err" || tail -n1 "$D/dfx.err"))" >&2
+    sleep "$wait"
+  done
+}
 # call <method> <candid argument file> : an update call by the setup identity; prints the reply as JSON
 call() {
   dfx_q canister call --network "$NET" --identity "$SETUP_NAME" --update --output json --argument-file "$2" "$CANISTER" "$1" > "$D/last_reply"
@@ -119,7 +134,8 @@ call() {
 }
 # anon_call <method> <candid argument file> : the same by the anonymous principal, so that a hardware key need not sign it
 anon_call() {
-  dfx_q canister call --network "$NET" --identity anonymous --update --output json --argument-file "$2" "$CANISTER" "$1" > "$D/last_reply"
+  retrying "$1" "$D/last_reply" dfx canister call --network "$NET" --identity anonymous --update --output json \
+    --argument-file "$2" "$CANISTER" "$1" || { cat "$D/dfx.err" >&2; die "dfx canister call $1 failed"; }
   json_only < "$D/last_reply" || die "$1: no JSON reply in dfx's output: $(cat "$D/last_reply")"
 }
 # read_back <method> : a call without arguments. It is sent as an update, so that the answer is certified.
@@ -130,15 +146,21 @@ read_back() { echo '()' > "$D/args/empty"; anon_call "$1" "$D/args/empty"; }
 # missing, and the app checks what it downloads against the hashes it was built with.
 read_files() {
   echo '()' > "$D/args/empty"
-  dfx_q canister call --network "$NET" --identity anonymous --query --output json --argument-file "$D/args/empty" "$CANISTER" files > "$D/files_reply"
+  retrying files "$D/files_reply" dfx canister call --network "$NET" --identity anonymous --query --output json \
+    --argument-file "$D/args/empty" "$CANISTER" files || { cat "$D/dfx.err" >&2; die "dfx canister call files failed"; }
   json_only < "$D/files_reply" || die "files: no JSON reply in dfx's output: $(cat "$D/files_reply")"
 }
 sha256_of() { sha256sum "$1" | cut -d' ' -f1; }
 # The hex of a blob in dfx's JSON output (a list of bytes); nothing for no input.
 hex_of() { jq -r 'map(. as $b | "0123456789abcdef" | .[($b / 16 | floor):($b / 16 | floor) + 1] + .[($b % 16):($b % 16) + 1]) | join("")'; }
 blob_literal() { od -An -v -tx1 "$1" | tr -d ' \n' | sed 's/../\\&/g'; }
-controllers() { dfx_q canister info --network "$NET" "$CANISTER" | sed -n 's/^Controllers: //p' | tr ' ' '\n' | sort | tr '\n' ' ' | sed 's/ $//'; }
-module_hash() { dfx_q canister info --network "$NET" "$CANISTER" | sed -n 's/^Module hash: \(0x\)\{0,1\}//p'; }
+# canister_info: `dfx canister info` (a read of the IC's state, by nobody in particular), into $D/info
+canister_info() {
+  retrying "canister info" "$D/info" dfx canister info --network "$NET" "$CANISTER" \
+    || { cat "$D/dfx.err" >&2; die "dfx canister info failed"; }
+}
+controllers() { canister_info; sed -n 's/^Controllers: //p' "$D/info" | tr ' ' '\n' | sort | tr '\n' ' ' | sed 's/ $//'; }
+module_hash() { canister_info; sed -n 's/^Module hash: \(0x\)\{0,1\}//p' "$D/info"; }
 sorted() { printf '%s\n' "$@" | sed '/^$/d' | sort | tr '\n' ' ' | sed 's/ $//'; }
 # The change log, which a new deployment fills with far fewer entries than one page holds.
 change_log() { echo '(0 : nat64, 1000 : nat32)' > "$D/args/log"; anon_call change_log "$D/args/log"; }
@@ -172,12 +194,13 @@ send_chunk() {
   # no key need sign it (a hardware key would otherwise sign all 243).
   # A chunk the canister has already is turned away at its door, which dfx reports as a failure: that is not one here.
   # (Four chunks occur in two files, and are stored once: the second file's copy is stored when the first's was.)
-  local out
-  if out="$(dfx canister call --network "$NET" --identity anonymous --update --output json --type raw \
-      --argument-file "$D/args/chunk.hex" "$CANISTER" upload_chunk 2>"$D/dfx.err")"; then
-    json_only <<< "$out" || die "upload_chunk $id $index: no JSON reply in dfx's output: $out"
+  if retrying "upload_chunk $id $index" "$D/chunk_reply" dfx canister call --network "$NET" --identity anonymous \
+      --update --output json --type raw --argument-file "$D/args/chunk.hex" "$CANISTER" upload_chunk; then
+    json_only < "$D/chunk_reply" || die "upload_chunk $id $index: no JSON reply in dfx's output: $(cat "$D/chunk_reply")"
+  elif grep -q "already stored" "$D/dfx.err"; then
+    echo '{"Err":"already stored"}'
   else
-    if grep -q "already stored" "$D/dfx.err"; then echo '{"Err":"already stored"}'; else cat "$D/dfx.err" >&2; die "dfx canister call upload_chunk failed"; fi
+    cat "$D/dfx.err" >&2; die "dfx canister call upload_chunk failed"
   fi
 }
 # upload_files: every chunk the canister does not hold yet, and a stop at the first that it does not take.
