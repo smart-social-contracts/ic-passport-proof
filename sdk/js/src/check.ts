@@ -191,6 +191,11 @@ export function isTakeover(older: RequestResult | undefined, olderRequestId: big
  * this request took the passport over (`isTakeover`), points `store` at this request and returns true: ask `checkResult`
  * again, it says ok now, and move your own record of the user's account from the older request to this one. Returns
  * false, and changes nothing, for any other verdict or any other result: then the passport really is counted elsewhere.
+ *
+ * Call it ONLY when `verdict.countedBy` is a request you made for the SAME user as `request` (check your own records
+ * first, as docs/INTEGRATING.md does). The SDK knows no users: across two accounts this would move one passport's count
+ * from the first account to the second, letting a second account claim it. With `chipAuth: "aa_fresh"` no takeover can
+ * happen at all, since only an aa_fresh proof takes a passport over.
  */
 export async function acceptTakeover(verdict: Verdict, older: RequestResult | undefined, request: ExpectedRequest, store: NullifierStore): Promise<boolean> {
   if (verdict.ok || verdict.reason !== "already_counted" || verdict.countedBy === undefined || verdict.counted === undefined) return false;
