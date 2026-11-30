@@ -1,8 +1,9 @@
 # passport-proof-request
 
 A web component that shows a passport proof request to the holder: the QR code, the link as a button for phones, the
-time left, and the status (waiting, verified, failed, expired). Black, white and gray, light and dark. No dependencies,
-no build step, and it does not need the [SDK](../js): it takes a link and a place to ask for the status.
+time left, and the status (waiting, verified, failed, expired). It looks like the phone app (its greys, its one corner
+radius, its type sizes), light and dark. No dependencies, no build step, and it does not need the [SDK](../js): it takes
+a link and a place to ask for the status.
 
 ```html
 <script type="module" src="/passport-proof-request.js"></script>
@@ -40,9 +41,22 @@ any id, and the check says "verified" for a request every time it is asked. A `m
 
 `status-change` (bubbles): `event.detail` is `{ status, previous, message }`.
 
-Style it with CSS custom properties on the element: `--ppr-bg`, `--ppr-fg`, `--ppr-muted`, `--ppr-line`, `--ppr-font`,
-`--ppr-radius`; or with the parts `card`, `qr`, `button`, `link` and `status`. The QR code stays black on white,
-whatever the theme, because that is what scanners read.
+Style it with CSS custom properties on the element, or with the parts `card`, `qr`, `button`, `link` and `status`. The
+properties hold the palette of the phone app ([`colors.xml`](../../app/android/src/main/res/values/colors.xml), and
+`values-night` for dark), so that the two look alike:
+
+| Property | Light | Dark | The app's colour | Used for |
+|---|---|---|---|---|
+| `--ppr-bg` | `#f3f3f3` | `#1b1b1b` | `surface` | the card |
+| `--ppr-fg` | `#111` | `#f2f2f2` | `ink` | text, the button, the signs |
+| `--ppr-on-fg` | `#fff` | `#0b0b0b` | `on_ink` | text on the button |
+| `--ppr-muted` | `#5a5a5a` | `#b0b0b0` | `ink_soft` | the countdown and the notes |
+| `--ppr-line` | `#dcdcdc` | `#333` | `line` | the divider above the status |
+
+`--ppr-radius` (14px, the app's one radius, for the card, the QR tile and the button) and `--ppr-font` (the system font)
+complete them. Text is 16px, the link, countdown and notes 14px, in `rem` so that the browser's font size applies. As in the
+app, a failed request is said with a frame, a sign and words, and no colour. The QR code stays black on white, whatever the
+theme, because that is what scanners read.
 
 ## Files
 

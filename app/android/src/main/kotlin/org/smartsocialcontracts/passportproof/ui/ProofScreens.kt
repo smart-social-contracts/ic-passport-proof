@@ -11,8 +11,8 @@ import org.smartsocialcontracts.passportproof.R
 import org.smartsocialcontracts.passportproof.core.progress.StepState
 import org.smartsocialcontracts.passportproof.core.progress.StepStatus
 
-/** The user wants the document remembered, under [nickname], with or without the holder's name. */
-class Remember(val nickname: String, val showName: Boolean)
+/** The user wants the document remembered, under [nickname], with or without the holder's name and the key that opens its chip. */
+class Remember(val nickname: String, val showName: Boolean, val keepChipKey: Boolean)
 
 class ProveActions(
     /** With what to remember, or null to remember nothing. */
@@ -44,10 +44,11 @@ fun proveScreen(ui: Ui, chipSays: String, known: String?, notChosen: String?, ca
         else -> {
             val nickname = ui.field(ui.text(R.string.document_nickname), ui.text(R.string.document_nickname_hint))
             val showName = ui.switch(ui.text(R.string.document_show_name), checked = false) {}
-            val more = ui.column(nickname.view, showName).apply { visibility = View.GONE }
+            val keepKey = ui.switch(ui.text(R.string.document_keep_key), checked = true) {}
+            val more = ui.column(nickname.view, showName, keepKey, ui.note(ui.text(R.string.document_key_on))).apply { visibility = View.GONE }
             val wanted = ui.switch(ui.text(R.string.prove_remember), checked = false) { on -> more.visibility = if (on) View.VISIBLE else View.GONE }
             content.add(ui.card(wanted, more, ui.note(ui.text(R.string.prove_remember_note))))
-            remember = { if (wanted.isChecked) Remember(nickname.input.text.toString().trim(), showName.isChecked) else null }
+            remember = { if (wanted.isChecked) Remember(nickname.input.text.toString().trim(), showName.isChecked, keepKey.isChecked) else null }
         }
     }
     val buttons = listOfNotNull(

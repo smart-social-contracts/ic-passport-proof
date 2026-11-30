@@ -53,4 +53,8 @@ documents in them are made up. Written by `tools/sandbox.sh tools/build.sh :andr
 | 44 documents add already there | <img src="44-documents-add-already-there-light.png" width="240"> | <img src="44-documents-add-already-there-dark.png" width="240"> |
 | 45 documents choose | <img src="45-documents-choose-light.png" width="240"> | <img src="45-documents-choose-dark.png" width="240"> |
 | 46 documents rename | <img src="46-documents-rename-light.png" width="240"> | <img src="46-documents-rename-dark.png" width="240"> |
-| 47 licences | <img src="47-licences-light.png" width="240"> | <img src="47-licences-dark.png" width="240"> |
+| 47 chip waiting saved details | <img src="47-chip-waiting-saved-details-light.png" width="240"> | <img src="47-chip-waiting-saved-details-dark.png" width="240"> |
+| 48 passport details saved code refused | <img src="48-passport-details-saved-code-refused-light.png" width="240"> | <img src="48-passport-details-saved-code-refused-dark.png" width="240"> |
+| 49 failure passport already answered | <img src="49-failure-passport-already-answered-light.png" width="240"> | <img src="49-failure-passport-already-answered-dark.png" width="240"> |
+| 50 passport details remembered documents | <img src="50-passport-details-remembered-documents-light.png" width="240"> | <img src="50-passport-details-remembered-documents-dark.png" width="240"> |
+| 51 licences | <img src="51-licences-light.png" width="240"> | <img src="51-licences-dark.png" width="240"> |

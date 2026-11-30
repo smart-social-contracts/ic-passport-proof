@@ -100,8 +100,10 @@ test("a certificate from ten minutes ago is refused, even from the trusted key",
   });
 });
 
-test("a node that serves no certified time makes a plain error, not a loop", async () => {
-  // Without the network's time the agent would, on meeting a certificate that looks old, ask for it again for ever.
+// Without the time sync the agent asks for the time again for ever, so this test needs a timeout to fail at all (and
+// `npm test` runs node with --test-force-exit, or the client's loop would keep the process alive after the failure):
+// without them it hangs until the CI job's own timeout instead of failing.
+test("a node that serves no certified time makes a plain error, not a loop", { timeout: 30_000 }, async () => {
   const node = await startFakeNode(REGISTRY, { signer: EVIL, fault: "stale", reply: forged, certifiedTime: false });
   try {
     await assert.rejects(clientFor(node.url, EVIL).result(7n), { message: /certified time/ });

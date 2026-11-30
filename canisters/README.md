@@ -308,6 +308,15 @@ canisters/sandbox.sh bash scripts/deploy.sh setup
    in between. Then delete the deployment folder, which holds the setup identity's key (if cycles are left on that
    identity, `check` says how to look: they go with the key).
 
+**With a hardware key as the only key** (`scripts/deploy-hardware-key.sh`): set `IPP_HSM_KEY_ID` (a YubiKey's PIV
+slot 9a is `01`) and the key itself pays, creates and sets up the canister as its only controller: no setup identity,
+no hand-over, nothing to delete afterwards. `IPP_CONVERT_ICP` first converts that much of the key's own ICP into
+cycles, once (an interrupted conversion is never repeated by itself). The script asks for the PIN once; the key signs
+every change (about 70 calls for the 48 keys, 5 proposals and the requesters; a YubiKey with a cached touch policy
+wants a touch per 15 seconds), and every read-back is an anonymous call. It runs the sandbox with `/run/pcscd` only.
+Rehearsed on a local IC with a plain key standing in (`IPP_HSM_KEY_ID=plaintext-stand-in`): 697 real CSCAs, 48 keys,
+one requester, the key the only controller, `check` green.
+
 `setup` can be run again after an interruption: it finds its canister and does only what is missing. It never
 reinstalls or upgrades. Afterwards give the canister id to the app build
 (`app/core/.../KnownRegistries.kt`, [app/README.md](../app/README.md)) and to the requesters.

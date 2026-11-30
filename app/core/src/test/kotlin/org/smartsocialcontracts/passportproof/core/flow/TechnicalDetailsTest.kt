@@ -14,6 +14,7 @@ import org.smartsocialcontracts.passportproof.core.chip.ActiveAuthOutcome
 import org.smartsocialcontracts.passportproof.core.chip.ChipData
 import org.smartsocialcontracts.passportproof.core.crypto.MiniJson
 import org.smartsocialcontracts.passportproof.core.ic.toHex
+import org.smartsocialcontracts.passportproof.core.mrz.MrzKey
 import java.io.File
 import java.math.BigInteger
 
@@ -67,12 +68,19 @@ class TechnicalDetailsTest {
             personal.filter { text.contains(it, ignoreCase = true) }.map { "something personal: $it" }
     }
 
-    /** The words of the machine readable zone, the document number and the dates of a synthetic document. */
+    /** The key the app derives from the document's number and dates and may keep to open the chip again: its PACE password (20 bytes) and BAC seed (the first 16), in hex. */
+    private fun accessKeyForms(profile: String): List<String> {
+        val key = (MiniJson.parse(File(documents, "$profile/passport.json").readText()) as Map<*, *>)["access_key"] as Map<*, *>
+        val password = MrzKey.fromFields(key["document_number"] as String, key["date_of_birth"] as String, key["date_of_expiry"] as String).accessKey().mrzPassword
+        return listOf(password.toHex(), password.copyOf(16).toHex())
+    }
+
+    /** The words of the machine readable zone, the document number, the dates and the access key of a synthetic document. */
     private fun personal(profile: String): List<String> {
         val passport = MiniJson.parse(File(documents, "$profile/passport.json").readText()) as Map<*, *>
         val key = passport["access_key"] as Map<*, *>
         val mrzWords = (passport["mrz"] as List<*>).flatMap { (it as String).split('<') }.filter { it.length >= 4 }
-        return mrzWords + listOf(key["document_number"], key["date_of_birth"], key["date_of_expiry"]).map { it as String }
+        return mrzWords + listOf(key["document_number"], key["date_of_birth"], key["date_of_expiry"]).map { it as String } + accessKeyForms(profile)
     }
 
     @Test
@@ -127,6 +135,20 @@ class TechnicalDetailsTest {
         val withPoint = details("ecdsa_noaa") + ", point " + point.x.toHex()
         assertTrue("a point of a curve", leaks(withPoint, WitnessTestSupport.chip("ecdsa_noaa"), personal("ecdsa_noaa")).isNotEmpty())
         assertEquals("the honest text passes", emptyList<String>(), leaks(honest, chip, personal("rsa_aa")))
+    }
+
+    @Test
+    fun theKeyThatOpensTheChipIsInNoDocumentsTextAndWouldBeNoticedIfItWere() {
+        for (profile in profiles) {
+            val honest = details(profile)
+            for (form in accessKeyForms(profile)) {
+                assertTrue("$profile: the key $form is in the text", !honest.contains(form, ignoreCase = true))
+                for (planted in listOf(form, form.uppercase())) {
+                    val found = leaks("$honest\nchip settings: $planted", WitnessTestSupport.chip(profile), personal(profile))
+                    assertTrue("$profile: the key $planted would pass: $found", found.any { it.startsWith("something personal") && it.endsWith(form, ignoreCase = true) })
+                }
+            }
+        }
     }
 
     @Test

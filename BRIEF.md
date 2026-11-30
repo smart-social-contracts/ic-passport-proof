@@ -163,6 +163,14 @@ and a measurement.
   - What is personal is opt-in on top of that: the holder's name is stored and shown only while the user has "Show
     name" on for that document, and turning it off deletes it. DG1 itself, the full document number and the date of
     birth are not stored.
+  - *The key that opens the chip (maintainer's decision, 29 Nov 2026):* so that a remembered document is read again
+    without the camera and without typing, the app also stores, for each document, the **derived access key**: the
+    SHA-1 over the document number, the date of birth and the expiry date with their check digits (ICAO Doc 9303
+    part 11: the key of PACE, whose first 16 bytes are the seed of BAC), and the CAN of an ID card if one was used. The
+    number and the dates cannot be read back from it, but it opens that chip for whoever holds it, so it is kept
+    like the rest: sealed with the same Keystore key behind the screen lock, never shown, copied or sent, and deleted
+    at once when the user turns off the per-document switch "Remember how to open the chip" (on by default for a
+    document the user remembers) or deletes the document.
   - All of it stays on the phone, encrypted with an Android Keystore key that works only after the user authenticated
     to the device (fingerprint or screen lock). Opening the list asks for that. Each document can be deleted, and all
     of them at once.

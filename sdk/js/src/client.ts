@@ -136,9 +136,11 @@ export class RegistryClient {
   }
 
   /**
-   * What the registry holds about your request, in the form `checkResult` expects: use it when you keep no record of
-   * your requests, or to make sure that your record agrees with the registry's. Undefined if there is no such request
-   * or it was made by another requester.
+   * What the registry holds about your request, in the form `checkResult` expects, to rebuild the expectations (its
+   * registry, scope and query) from the certified `request_info` instead of from your own copy of them. It does not
+   * say whose request it is: it proves only that the request is this requester's, not this user's. So keep a record of
+   * which user each request was made for, and pass this only a request id from that record, never one the browser
+   * sends. Undefined if there is no such request or it was made by another requester.
    */
   async expectedRequest(requestId: bigint): Promise<ExpectedRequest | undefined> {
     const info = await this.requestInfo(requestId);

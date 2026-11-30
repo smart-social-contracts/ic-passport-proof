@@ -21,6 +21,7 @@ import org.smartsocialcontracts.passportproof.camera.BackCamera
 import org.smartsocialcontracts.passportproof.camera.CameraFailure
 import org.smartsocialcontracts.passportproof.camera.Frame
 import org.smartsocialcontracts.passportproof.core.RegistryPolicy
+import org.smartsocialcontracts.passportproof.core.chip.ChipAccessKey
 import org.smartsocialcontracts.passportproof.core.chip.ChipChecks
 import org.smartsocialcontracts.passportproof.core.chip.ChipData
 import org.smartsocialcontracts.passportproof.core.chip.ChipEvent
@@ -121,6 +122,9 @@ class MainActivity : Activity() {
     /** The remembered document the user said they are about to read, if they chose one. */
     private var chosen: RememberedDocument? = null
 
+    /** What opened the chip that was read last: what a remembered document keeps, if the user lets it. Cleared at home. */
+    private var readWith: ChipAccessKey? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // R1: no screenshots or recents thumbnails of screens that can show passport data.
@@ -206,6 +210,7 @@ class MainActivity : Activity() {
     private fun showHome(problem: Failure? = null, remark: String? = null, typed: String = "") {
         unlocked = null
         chosen = null
+        readWith = null
         val actions = HomeActions(
             scan = { withCamera(::showCodeCamera) { showHome(Failure(getString(R.string.qr_denied))) } },
             open = { link ->
@@ -292,6 +297,7 @@ class MainActivity : Activity() {
         val actions = DocumentActions(
             add = if (auth.available) { { showMrz(info = null) } } else null,
             showName = { document, show -> change { documents.showName(document, show) } },
+            keepChipKey = { document, keep -> change { documents.keepChipKey(document, keep) } },
             rename = { document -> show(renameScreen(ui, document, { name -> change { documents.rename(document, name) } }, ::showDocuments), back = ::showDocuments) },
             delete = { document ->
                 documents.delete(document)
@@ -364,7 +370,7 @@ class MainActivity : Activity() {
         val actions = MrzActions(
             next = { read ->
                 try {
-                    showScan(info, read())
+                    showScan(info, read().accessKey())
                 } catch (e: MrzException) {
                     screen.showProblem(words.of(e))
                 }
@@ -375,7 +381,9 @@ class MainActivity : Activity() {
             cancel = { leave(info) },
             back = back,
         )
-        screen = mrzScreen(ui, getString(if (info == null) R.string.documents_add else R.string.mrz_title), zoneMode, problem, fromCamera, chosen, actions)
+        // Which remembered document is read is known only after the chip: with some remembered and none chosen, say that its key may be saved.
+        val mayFillKey = info != null && chosen == null && auth.available && documents.count > 0
+        screen = mrzScreen(ui, getString(if (info == null) R.string.documents_add else R.string.mrz_title), zoneMode, problem, fromCamera, chosen, mayFillKey, actions)
         show(screen.view, back = back)
     }
 
@@ -389,7 +397,11 @@ class MainActivity : Activity() {
     private fun chooseDocument(info: RequestInfo) {
         unlockDocuments(
             onOpen = {
-                val pick = { document: RememberedDocument -> chosen = document; showMrz(info) }
+                // A document that keeps how to open its chip goes straight to the chip: nothing to type or scan.
+                val pick = { document: RememberedDocument ->
+                    chosen = document
+                    document.chipKey?.let { showScan(info, it, savedFor = document) } ?: showMrz(info)
+                }
                 show(documentPickerScreen(ui, words, unlocked.orEmpty(), pick, onBack = { showMrz(info) }), back = { showMrz(info) })
             },
             onLocked = { showMrz(info, problem = getString(R.string.documents_locked)) },
@@ -485,23 +497,23 @@ class MainActivity : Activity() {
     }
 
     /** Waits for the document, reads the chip, and goes on only if what it gave hangs together. */
-    private fun showScan(info: RequestInfo?, key: MrzKey, failed: ScanState.Failed? = null) {
+    private fun showScan(info: RequestInfo?, key: ChipAccessKey, failed: ScanState.Failed? = null, savedFor: RememberedDocument? = null) {
         val state = when (scan.state()) {
             NfcState.ABSENT -> ScanState.NoNfc
             NfcState.DISABLED -> ScanState.NfcOff
             NfcState.READY -> failed ?: ScanState.Listening
         }
         val actions = ScanActions(
-            retry = { showScan(info, key) },
+            retry = { showScan(info, key, savedFor = savedFor) },
             changeDetails = { showMrz(info) },
             nfcSettings = { startActivity(Intent(ACTION_NFC_SETTINGS)) },
             cancel = { leave(info) },
             back = { showMrz(info) },
         )
-        val screen = scanScreen(ui, state, scan.antenna(), actions)
+        val screen = scanScreen(ui, state, scan.antenna(), savedFor?.let(::nameOf), actions)
         show(screen.view, back = { showMrz(info) }, stayAwake = state == ScanState.Listening)
         // Back from the NFC settings: look again whether it is on now.
-        if (state == ScanState.NfcOff) resumeScan = { if (scan.state() == NfcState.READY) showScan(info, key) }
+        if (state == ScanState.NfcOff) resumeScan = { if (scan.state() == NfcState.READY) showScan(info, key, savedFor = savedFor) }
         if (state != ScanState.Listening) return
 
         val start = {
@@ -513,7 +525,7 @@ class MainActivity : Activity() {
                 }
 
                 override fun onResult(result: Result<ChipData>) {
-                    runOnUiThread { if (!isDestroyed) onChipResult(info, key, result) }
+                    runOnUiThread { if (!isDestroyed) onChipResult(info, key, savedFor, result) }
                 }
             })
         }
@@ -521,19 +533,23 @@ class MainActivity : Activity() {
         start()
     }
 
-    private fun onChipResult(info: RequestInfo?, key: MrzKey, result: Result<ChipData>) {
+    private fun onChipResult(info: RequestInfo?, key: ChipAccessKey, savedFor: RememberedDocument?, result: Result<ChipData>) {
         result.fold(
             onSuccess = { data ->
                 val problems = ChipChecks.problems(data)
                 when {
-                    problems.isNotEmpty() -> showScan(info, key, ScanState.Failed(problems.joinToString(" ") { words.of(it) }, wrongDetails = false))
-                    info == null -> showAdd(data)
-                    else -> showProve(info, data)
+                    problems.isNotEmpty() -> showScan(info, key, ScanState.Failed(problems.joinToString(" ") { words.of(it) }, wrongDetails = false), savedFor)
+                    else -> {
+                        readWith = key
+                        if (info == null) showAdd(data) else showProve(info, data)
+                    }
                 }
             },
             onFailure = { e ->
                 val failure = (e as? ChipException)?.failure ?: ChipFailure.OTHER
-                showScan(info, key, ScanState.Failed(words.of(failure), wrongDetails = failure == ChipFailure.ACCESS_DENIED))
+                // A saved key that does not open the chip: another document, or a renewed one. Typing the details can still do it.
+                if (savedFor != null && failure == ChipFailure.ACCESS_DENIED) return@fold showMrz(info, problem = getString(R.string.mrz_saved_refused))
+                showScan(info, key, ScanState.Failed(words.of(failure), wrongDetails = failure == ChipFailure.ACCESS_DENIED), savedFor)
             },
         )
     }
@@ -556,7 +572,7 @@ class MainActivity : Activity() {
             onOpen = {
                 try {
                     val known = unlocked.orEmpty().any { it.isFor(chip) }
-                    if (!known) unlocked = unlocked.orEmpty() + documents.remember(DocumentOpening.from(chip), wanted.nickname, wanted.showName)
+                    if (!known) unlocked = unlocked.orEmpty() + documents.remember(DocumentOpening.from(chip), wanted.nickname, wanted.showName, readWith, wanted.keepChipKey)
                     showDocuments()
                 } catch (e: UnsupportedDocumentException) {
                     showUnsupported(info = null, chip, e)
@@ -602,9 +618,11 @@ class MainActivity : Activity() {
         val opening = try {
             val known = unlocked.orEmpty().firstOrNull { it.isFor(chip) }
             if (known != null) {
-                documents.seen(known, chip).opening(chip)
+                documents.seen(known, chip, readWith).opening(chip)
             } else {
-                DocumentOpening.from(chip).also { if (remember != null) added = documents.remember(it, remember.nickname, remember.showName) }
+                DocumentOpening.from(chip).also {
+                    if (remember != null) added = documents.remember(it, remember.nickname, remember.showName, readWith, remember.keepChipKey)
+                }
             }
         } catch (e: UserNotAuthenticatedException) {
             // The key's short time ran out between the screen lock and here: ask again.
