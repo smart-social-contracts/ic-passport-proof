@@ -99,6 +99,11 @@ call() { dfx_q canister call --network "$NET" --identity "$SETUP_NAME" --update 
 anon_call() { dfx_q canister call --network "$NET" --identity anonymous --update --output json --argument-file "$2" "$CANISTER" "$1"; }
 # read_back <method> : a call without arguments. It is sent as an update, so that the answer is certified.
 read_back() { echo '()' > "$D/args/empty"; anon_call "$1" "$D/args/empty"; }
+# read_files: the canister's `files`, as a QUERY by the anonymous principal: the canister does not let it in as an update
+# (it is read as a query), so the answer is not certified. That does not matter here: the files are checked against
+# their own sha256 before they are sent, the reply to every upload (an update) says that its chunk is no longer
+# missing, and the app checks what it downloads against the hashes it was built with.
+read_files() { echo '()' > "$D/args/empty"; dfx_q canister call --network "$NET" --identity anonymous --query --output json --argument-file "$D/args/empty" "$CANISTER" files; }
 sha256_of() { sha256sum "$1" | cut -d' ' -f1; }
 # The hex of a blob in dfx's JSON output (a list of bytes); nothing for no input.
 hex_of() { jq -r 'map(. as $b | "0123456789abcdef" | .[($b / 16 | floor):($b / 16 | floor) + 1] + .[($b % 16):($b % 16) + 1]) | join("")'; }
@@ -146,7 +151,7 @@ send_chunk() {
 # upload_files: every chunk the canister does not hold yet, and a stop at the first that it does not take.
 upload_files() {
   local listed id entry bytes want index reply
-  listed="$(read_back files)"
+  listed="$(read_files)"
   # Every file is checked against the canister's manifest before anything is sent.
   for id in $(jq -r '.[].file_id' <<< "$listed"); do
     entry="$(jq -c --arg f "$id" '.[] | select(.file_id == $f)' <<< "$listed")"
@@ -159,7 +164,7 @@ upload_files() {
   for id in $(jq -r '.[].file_id' <<< "$listed"); do
     local missing
     # What is missing is read again for each file: a chunk another file shares may have been stored with that file.
-    missing="$(read_back files | jq -r --arg f "$id" '.[] | select(.file_id == $f) | .missing[]' | tr -d '_"')"
+    missing="$(read_files | jq -r --arg f "$id" '.[] | select(.file_id == $f) | .missing[]' | tr -d '_"')"
     [ -n "$missing" ] || continue
     step "files: $id, $(wc -w <<< "$missing") chunks to send"
     for index in $missing; do
@@ -345,7 +350,7 @@ else
 fi
 check "requesters" "$(sorted $(read_back requesters | jq -r '.[]'))" "$(sorted "${REQUESTERS[@]}")"
 if [ -n "$FILES_DIR" ]; then
-  check "files not complete" "$(read_back files | jq '[.[] | select(.complete | not)] | length')" 0
+  check "files not complete" "$(read_files | jq '[.[] | select(.complete | not)] | length')" 0
 fi
 LOG_LENGTH="$(change_log | jq 'length')"
 [ "$LOG_LENGTH" -lt 1000 ] || die "the change log has 1000 entries or more: this is not a canister this script has just set up"

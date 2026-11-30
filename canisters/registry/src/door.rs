@@ -14,8 +14,8 @@
 //!   cycles for 1 MiB of ingress) only if it is one the canister wants;
 //! - the queries, which anyone may also send as replicated calls for a certified answer (the app does, for
 //!   `request_info`), with arguments of at most 1 KiB;
-//! - not the two methods the HTTP gateway reads files with: they answer up to 1 MiB, which a replicated call would
-//!   make the canister pay for, and the gateway sends them as queries;
+//! - not the methods that read the files (`http_request`, its streaming callback, `files`): they answer up to 1 MiB, which
+//!   a replicated call would make the canister pay for, and they are read as queries;
 //! - no other method name.
 //!
 //! This is an optimisation, not the check: the IC does not run it for calls from other canisters, and the methods
@@ -34,7 +34,7 @@ const CONTROLLER_METHODS: [&str; 8] =
     ["propose_update", "apply_update", "add_requester", "remove_requester", "set_vk", "remove_vk", "verify", "prune_chunks"];
 
 /// Queries. The largest argument any of them takes is a circuit id.
-const QUERIES: [&str; 17] = [
+const QUERIES: [&str; 16] = [
     "request_info",
     "result",
     "document_tree",
@@ -47,15 +47,16 @@ const QUERIES: [&str; 17] = [
     "requesters",
     "vkeys",
     "vk",
-    "files",
     "change_log",
     "status",
     "metrics",
     "__get_candid_interface_tmp_hack",
 ];
 
-/// The queries of the HTTP gateway protocol that serve file chunks (files.rs).
-const FILE_READS: [&str; 2] = ["http_request", "http_request_streaming_callback"];
+/// The queries that read the files (files.rs): the HTTP gateway's two, which answer up to 1 MiB (69M cycles as a
+/// replicated call), and the listing (12M). They are read as queries; a replicated call would only cost the canister
+/// cycles, and the app does not need a certified answer to what it checks against its own hashes.
+const FILE_READS: [&str; 3] = ["http_request", "http_request_streaming_callback", "files"];
 
 /// The most a query or `create_request` (whose scope is at most 256 bytes) is given.
 const SMALL_ARGUMENT_BYTES: usize = 1024;
@@ -116,7 +117,7 @@ pub fn inspect(s: &State, ctx: &Ctx, method: &str, arg: &[u8]) -> ApiResult<()> 
             at_most(file.chunk_len(index) + UPLOAD_ENVELOPE_BYTES, method, arg)
         }
         _ if FILE_READS.contains(&method) => {
-            Err(format!("{method} is read by the HTTP gateway as a query; as a replicated call it is not let in"))
+            Err(format!("{method} is read as a query (the HTTP gateway does); as a replicated call it is not let in"))
         }
         _ if QUERIES.contains(&method) => at_most(SMALL_ARGUMENT_BYTES, method, arg),
         _ => Err(format!("this canister has no method {method}")),
@@ -155,7 +156,7 @@ mod tests {
         for (method, is_query) in interface() {
             let verdict = inspect(&s, &stranger(), &method, &empty);
             if FILE_READS.contains(&method.as_str()) {
-                assert!(verdict.unwrap_err().contains("read by the HTTP gateway as a query"), "{method}");
+                assert!(verdict.unwrap_err().contains("is read as a query"), "{method}");
             } else if is_query {
                 assert_eq!(verdict, Ok(()), "{method}: anyone may send a query as a replicated call");
             } else {
@@ -270,15 +271,15 @@ mod tests {
     }
 
     #[test]
-    fn the_gateways_file_reads_are_not_let_in_as_replicated_calls_and_the_listing_is() {
+    fn the_file_reads_are_not_let_in_as_replicated_calls() {
         let s = new_state(true);
         let request = encode_args((HttpRequest { method: "GET".into(), url: "/files/small.json".into(), headers: vec![], body: ByteBuf::new(), certificate_version: None },)).unwrap();
         for who in [stranger(), controller_ctx()] {
-            assert!(inspect(&s, &who, "http_request", &request).unwrap_err().contains("read by the HTTP gateway as a query"));
+            assert!(inspect(&s, &who, "http_request", &request).unwrap_err().contains("is read as a query"));
             let token = encode_args((StreamingToken { file_id: "large.bin".into(), index: 1 },)).unwrap();
             assert!(inspect(&s, &who, "http_request_streaming_callback", &token).is_err());
+            assert!(inspect(&s, &who, "files", &encode_args(()).unwrap()).unwrap_err().contains("is read as a query"));
         }
-        assert_eq!(inspect(&s, &stranger(), "files", &encode_args(()).unwrap()), Ok(()));
     }
 
     #[test]

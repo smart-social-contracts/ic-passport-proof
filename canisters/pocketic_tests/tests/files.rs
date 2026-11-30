@@ -105,12 +105,12 @@ fn a_complete_file_is_served_byte_for_byte_and_one_larger_than_a_response_whole(
     // the gateway sends these as queries; as replicated calls they are not let in
     let request = HttpRequest { method: "GET".into(), url: "/files/large.bin".into(), headers: vec![], body: ByteBuf::new(), certificate_version: None };
     let (answer, used) = r.env.update_measured::<_, HttpResponse>(r.id, Principal::anonymous(), "http_request", (request,), &[r.id]);
-    assert!(answer.expect_err("a replicated call").contains("read by the HTTP gateway as a query"));
+    assert!(answer.expect_err("a replicated call").contains("is read as a query"));
     assert_eq!(used[0], 0);
-    // and the listing is, as every other query
+    // and so is the listing
     let (replicated, used) = r.env.update_measured::<_, Vec<FileStatus>>(r.id, Principal::anonymous(), "files", (), &[r.id]);
-    assert_eq!(replicated.unwrap(), listed);
-    assert!(used[0] > 0);
+    assert!(replicated.expect_err("a replicated call").contains("is read as a query"));
+    assert_eq!(used[0], 0);
 }
 
 #[test]
@@ -204,8 +204,6 @@ fn the_apps_files_go_in_and_come_out_byte_identical() {
     }
     let (idle_after, balance_after) = (idle_cycles_burned_per_day(&r.env, r.id), r.env.pic.cycle_balance(r.id));
     assert!(r.files().iter().all(|f| f.complete && f.missing.is_empty()));
-    let (_, used) = r.env.update_measured::<_, Vec<FileStatus>>(r.id, Principal::anonymous(), "files", (), &[r.id]);
-    record_measurement(json!({"canister": "registry", "call": "files (replicated, 98 files, all complete)", "cycles": used[0].to_string()}));
     record_measurement(json!({"canister": "registry", "call": "upload_chunk, all files", "bytes": stored_bytes, "chunks": stored_chunks,
         "cycles": (balance_before - balance_after).to_string(),
         "idle_cycles_per_day_before": idle_before.to_string(), "idle_cycles_per_day_after": idle_after.to_string()}));

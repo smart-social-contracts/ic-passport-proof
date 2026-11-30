@@ -59,8 +59,9 @@ writing `requesters = vec {}`). Controllers change the list; every change is an 
     than the request's, or a registration for a request whose three are used, does not get in;
   - `upload_chunk` only for a chunk that the manifest names, of the right length and sha256, and that is not stored
     yet (see "Files");
-  - not `http_request` and its streaming callback, which answer up to 1 MiB and are read by the HTTP gateway as
-    queries: sent as replicated calls they would only cost the canister cycles;
+  - not `http_request`, its streaming callback and `files`, which read the files (up to 1 MiB, or the listing) and are
+    read as queries, by the HTTP gateway and by `deploy.sh`: sent as replicated calls they would only cost the canister
+    cycles;
   - a query sent as a replicated call, for a certified answer (the app reads `request_info` that way), with at most
     1 KiB of arguments;
   - no other method name.
@@ -291,7 +292,7 @@ canisters/sandbox.sh bash scripts/deploy.sh setup
 6. **The requester list**: `add_requester` for every principal of `IPP_REQUESTERS` that is not listed yet.
    6b. **The files**, if `IPP_FILES_DIR` is set: a folder with the 98 files, each named by its id (the circuits that
    `circuits/scripts/build-app-assets` writes, `bn254_g1.dat` and `bn254_g2.dat` of `app/prover-native/srs.sh`). Each is
-   checked against the canister's own manifest (size and sha256, from `files`) before anything is sent; then every chunk
+   checked against the canister's own manifest (size and sha256, from `files`, read as a query: it is not certified, which matters little, as the reply to each upload is) before anything is sent; then every chunk
    that is missing goes in as one `upload_chunk` call of 1 MiB, **by the anonymous principal** (the method is open to
    anyone and the canister pays for the ingress, so no key signs an upload, neither the setup identity nor a hardware
    key), and the reply must say that the chunk is no longer missing. What the canister already has is skipped, so an interrupted run goes on where it
@@ -364,7 +365,7 @@ counter 1) or of one verification. Cycles are the drop in the canister's balance
 | `upload_chunk`, 1 MiB | 93M | **2.20B** | $0.0030 | |
 | `upload_chunk` that is wrong, repeated, misplaced or oversized | – | 0 | | |
 | all 98 files: 243 different chunks, 169 MiB | | **0.37T** | $0.51, once | |
-| `files` as a replicated call, 98 files | – | 12M | $0.00002 | |
+| `files` as a replicated call, 98 files (the door does not let it in) | – | 12M | $0.00002 | |
 | a 1 MiB chunk read by the gateway (a query) | – | 0 (queries are not charged) | | |
 | the same chunk as a replicated call (the door does not let it in) | – | 69M | $0.0001 | |
 

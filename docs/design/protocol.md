@@ -271,7 +271,7 @@ lists. Without this anyone could make requests and registrations until the cycle
   they pass every check of sections 5 and 6 that needs no verification, and are no larger than the largest proofs;
   `upload_chunk` only for a chunk the files manifest names, of its length and sha256, that is not stored yet; a
   query sent as a replicated call (the phone reads `request_info` that way) with at most 1 KiB of arguments, except
-  the two the HTTP gateway reads files with, which are not let in as replicated calls; no other method name. A call that is turned away costs no cycles, and the caller gets the reason as a reject instead of an
+  the three that read files (`http_request`, its streaming callback and `files`), which are not let in as replicated calls; no other method name. A call that is turned away costs no cycles, and the caller gets the reason as a reject instead of an
   `Err`: a client must treat both as a refusal. It is only an optimisation: the IC does not run it for calls from
   other canisters, and the methods check the same rules.
 
