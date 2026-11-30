@@ -351,8 +351,11 @@ by what they ask for), a codestream that says its blocks are HTJ2K, a JP2 box th
 resolution level, and 600 damaged variants (cut short, bits flipped; a fixed, seeded set) end in null or in a picture of the
 size it says, never in a crash. That damaged set is a regression test and **not a fuzzing campaign**: it missed the
 one-level crash found in review. `openjpeg/fuzz.sh <work-dir> [seconds]` is the real thing: a libFuzzer build of the
-same sources and `decode()` with AddressSanitizer and UBSan, started from the made-up faces and the markers of
-`fuzz/jpeg2000.dict`; run through `tools/sandbox.sh`, not in CI. **Not run on a phone**: the library on arm64,
+same sources and `decode()` with AddressSanitizer and UBSan, started from 30 small seeds (`fuzz/seeds`, made by
+`fuzz/make_seeds.py`: the made-up face at 48 x 64 pixels with tiles, layers, every progression order, precincts, the
+two transforms, grey, one level; the last two bytes of an input choose the wanted size) and the markers of
+`fuzz/jpeg2000.dict`; run through `tools/sandbox.sh`, not in CI. With the one-level fix taken out it finds the review's
+crash (`tcd.c:1605` in `opj_tcd_decode_tile`) within minutes. **Not run on a phone**: the library on arm64,
 BitmapFactory's decoding of a real passport JPEG, and every real chip's DG2.
 
 Tested on the JVM (`PhotoTest`, `DocumentPhotoTest`, `NfcChipReaderTest`): finding the picture in the DG2 of the four

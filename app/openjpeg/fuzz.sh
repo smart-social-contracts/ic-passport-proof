@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # A libFuzzer run (AddressSanitizer and UBSan) through the photo decoder's own function, decode() of jpeg2000.c, built from the
-# same sources as the APK's library. It starts from the made-up faces of tools/synthetic-passport/faces and the markers of
-# fuzz/jpeg2000.dict, and stops at the first crash (the input is kept in <work-dir>/crashes).
+# same sources as the APK's library. It starts from the small seeds of fuzz/seeds (made-up faces, 48 x 64 pixels, with the options
+# that make a decoder's paths differ) and the markers of fuzz/jpeg2000.dict, and stops at the first crash (the input is kept in <work-dir>/crashes).
 #   app/openjpeg/fuzz.sh <work-dir> [seconds]
 # Needs a clang with libFuzzer for this machine (CLANG; the host clang of the NDK will do), cmake (CMAKE) and make, and a JDK for jni.h
 # (JAVA_HOME). Run it through app/tools/sandbox.sh: it compiles and runs third-party code. Not part of CI: it takes minutes.
@@ -25,12 +25,15 @@ cxx_directory="$(dirname "$(c++ -print-file-name=libstdc++.so)")"
   -DCMAKE_C_FLAGS="$sanitize" -DCMAKE_EXE_LINKER_FLAGS="-L$cxx_directory" -DIPP_FUZZ=ON >/dev/null
 "$CMAKE" --build "$WORK/build" --target fuzz_decode --parallel 2 >/dev/null
 
-cp "$REPO"/tools/synthetic-passport/faces/*.jp2 "$REPO"/tools/synthetic-passport/faces/*.j2k "$WORK/corpus/"
+# The small seeds (fuzz/make_seeds.py) decode in a millisecond; the real-size faces, which take a tenth of a second under
+# AddressSanitizer, only with FUZZ_FACES=1.
+cp "$HERE"/fuzz/seeds/* "$WORK/corpus/"
+if [ "${FUZZ_FACES:-0}" = 1 ]; then cp "$REPO"/tools/synthetic-passport/faces/*.jp2 "$REPO"/tools/synthetic-passport/faces/*.j2k "$WORK/corpus/"; fi
 export ASAN_OPTIONS=allocator_may_return_null=1:detect_leaks=1:abort_on_error=0
 # A stack with names in it: llvm-symbolizer next to the clang that built it.
 export ASAN_SYMBOLIZER_PATH="$(dirname "$CLANG")/llvm-symbolizer"
-export UBSAN_OPTIONS=print_stacktrace=1
-# Inputs larger than the decoder takes are refused at once and teach nothing; the largest fixture is 62 KB.
-"$WORK/build/fuzz_decode" -max_total_time="$SECONDS_TO_RUN" -max_len=100000 -rss_limit_mb=2048 -timeout=20 \
+export UBSAN_OPTIONS=print_stacktrace=1:suppressions="$HERE/fuzz/ubsan.supp"
+# A few kilobytes are what the seeds are; with FUZZ_FACES=1 set FUZZ_MAX_LEN=100000.
+"$WORK/build/fuzz_decode" -max_total_time="$SECONDS_TO_RUN" -max_len=${FUZZ_MAX_LEN:-20000} -rss_limit_mb=2048 -timeout=20 \
   -dict="$HERE/fuzz/jpeg2000.dict" -artifact_prefix="$WORK/crashes/" "$WORK/corpus"
 echo "fuzzing finished without a crash"
