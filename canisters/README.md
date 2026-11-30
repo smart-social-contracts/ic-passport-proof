@@ -387,6 +387,7 @@ counter 1) or of one verification. Cycles are the drop in the canister's balance
 | `upload_chunk` that is wrong, repeated, misplaced or oversized | – | 0 | | |
 | all 98 files: 243 different chunks, 169 MiB | | **0.37T** | $0.51, once | |
 | `files` as a replicated call, 98 files (the door does not let it in) | – | 12M | $0.00002 | |
+| `prune_chunks` that removes 1 MiB and moves 4.5 MiB down over it | 31M | 38M | $0.00005 | |
 | a 1 MiB chunk read by the gateway (a query) | – | 0 (queries are not charged) | | |
 | the same chunk as a replicated call (the door does not let it in) | – | 69M | $0.0001 | |
 
@@ -411,6 +412,9 @@ counter 1) or of one verification. Cycles are the drop in the canister's balance
   gateway sends the file reads as queries. A replicated `http_request` would cost the canister 69M cycles for a chunk
   of 1 MiB (measured with the door opened for the measurement), ten times what the cheapest replicated call costs, so
   the door does not let it in (above).
+- **`prune_chunks`** moves what it keeps at about 7M instructions for a MiB (31M for 4.5 MiB, measured with a test double
+  whose manifest had lost a file): everything of the present manifest, 169 MiB, would be about 1.2B instructions, a
+  thirtieth of what one message may use (40B).
 - **Copies of a chunk in the ingress pool.** The door looks at the canister's state when a node accepts a message, and an
   accepted message waits in the ingress pool, up to its expiry of 5 minutes, until a block includes it; the canister is
   charged then, and the method refuses what the first copy made stored. Copies of a chunk that were accepted before the first
