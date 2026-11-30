@@ -187,7 +187,7 @@ class NfcChipReaderTest {
             val chip = BacChip(seedFromFields)
             val e = assertThrows(what, ChipException::class.java) { JmrtdChipReader.readOnce(chip.card, key, null, 224, noEvents) }
             assertEquals(what, ChipFailure.ACCESS_DENIED, e.failure) // the scripted chip refuses once it has checked
-            assertEquals(what, listOf(0x84, 0x82), chip.card.commands.map { it.ins }.filter { it == 0x84 || it == 0x82 })
+            assertEquals(what, listOf(0x84, 0x82), chip.card.commands.map { it.ins }.filter { it == 0x84 || it == 0x82 }.distinct()) // JMRTD may repeat the EXTERNAL AUTHENTICATE
             assertTrue("$what: the chip's challenge is in what was sent", chip.challengeReturned)
             assertTrue("$what: the MAC is the one the fields give", chip.macCorrect)
         }
