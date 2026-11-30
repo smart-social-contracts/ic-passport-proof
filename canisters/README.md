@@ -176,6 +176,26 @@ hold and serve the same files, so that a later app version downloads only the ci
   remove. Stable memory itself never shrinks, so what was grown stays allocated and paid for: pruning stops it
   from growing again, and the storage is bounded by the largest manifest the canister has had (169 MiB now,
   0.165 GiB of stable memory). Moving the survivors costs instructions in proportion to what moves ("Cost" below).
+- **For the app that downloads them** (the app side is not built yet; this is what it has to do):
+  - *The files are the app's pins, not the canister's.* Take the URL from the canister id pinned in the app
+    (`https://<id>.raw.icp0.io/files/<file id>`), never from a link or a reply. Download into a temporary file,
+    stop at the pinned size (the canister's `content-length` is not to be believed), check the whole file's sha256 against
+    the pin, and only then move it into place with an atomic rename. For a download by pieces (`?chunk=<n>`) check each
+    piece against its chunk hash from the manifest it ships with (`files.manifest.json`), so a break costs a piece.
+  - *Fall back.* A 404 (the files are not all uploaded yet or the manifest changed) or a 503 (a gateway that wants
+    certification: use the raw domain) is not an error to show; the app goes on with what it ships or tries later. Raw
+    domains are a dependency: if the IC's gateways stop serving them, nothing downloads, and the app has to keep working
+    without.
+  - *Versions.* The file ids are names. When the circuits change (a new bb or nargo), the new files get **new ids** (say a
+    prefix with the toolchain) and the old entries **stay in the manifest**, so that older apps keep finding the files they
+    pin. A generation costs about 110 MiB, about $1.4 a year to keep; `prune_chunks` removes one when no supported app pins
+    it any more.
+  - *What a download tells.* Fetching only the circuits a document needs tells the gateway (and what sits between it and
+    the user, with the user's IP address) which circuits that is, and so which signature and hash algorithms the document
+    uses, which narrows its country. An app that cares downloads at install time, or all of them, not when a document is
+    read (docs/THREAT_MODEL.md, T16).
+  - *The return link.* The app shows the host exactly as stored (ASCII, punycode: no decoding to Unicode), checks the link
+    again itself (the same rules as `return_url.rs`), and opens it only after the answer is `Verified`, on a tap.
 - **`deploy.sh`** uploads the files, if `IPP_FILES_DIR` names a folder with them (below).
 - **The cost** is in "Cost" below, and the threat in docs/THREAT_MODEL.md, T8.
 
