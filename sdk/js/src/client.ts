@@ -23,6 +23,14 @@ import type { Query, RegistryStatus, RequestInfo, RequestResult } from "./types.
 /** The IC mainnet's API boundary nodes. Its root key is built into the agent. */
 export const MAINNET_HOST = "https://icp-api.io";
 
+/**
+ * This project's registry canister on the IC mainnet (since 1 Dec 2026, docs/STATUS.md): the one the app's release
+ * builds answer. It takes requests only from the requesters its controller has listed, so give your
+ * `client.requester` to its operator first. A project that runs its own registry (docs/OWN_DEPLOYMENT.md) passes that
+ * one's id instead. The identifiers of your users' passports are derived from the registry's id: pick one and keep it.
+ */
+export const MAINNET_REGISTRY = "p7rgz-myaaa-aaaac-qhraa-cai";
+
 const DEFAULT_EXPIRY_SECONDS = 15 * 60;
 const TERMINAL: readonly string[] = ["Verified", "Superseded", "Expired", "Failed"];
 
@@ -32,7 +40,7 @@ export class RegistryRefused extends Error {
 }
 
 export interface ClientOptions {
-  /** The registry canister id, as text. */
+  /** The registry canister id, as text: `MAINNET_REGISTRY`, or your own registry's. */
   registry: string;
   /**
    * The requester's identity, for example an `Ed25519KeyIdentity`. Its principal becomes the requester of every

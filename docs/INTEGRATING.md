@@ -76,10 +76,10 @@ in; for any other network pass `rootKey` from your own records, never from the n
 
 ```ts
 import { readFileSync } from "node:fs";
-import { RegistryClient, acceptTakeover, checkResult, identityFromPem, qrSvg } from "ic-passport-proof-requester";
+import { MAINNET_REGISTRY, RegistryClient, acceptTakeover, checkResult, identityFromPem, qrSvg } from "ic-passport-proof-requester";
 
 const client = new RegistryClient({
-  registry: process.env.IPP_REGISTRY!, // the registry canister id
+  registry: MAINNET_REGISTRY, // or your own registry's canister id (OWN_DEPLOYMENT.md)
   identity: identityFromPem(readFileSync("requester.pem", "utf8")),
   // host and rootKey: only for a network other than the IC mainnet
 });
