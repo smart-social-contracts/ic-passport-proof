@@ -1,9 +1,10 @@
 # Running your own deployment
 
 This project is built so that another project can run its own copy: its own registry canister, paid with its own
-cycles, its own build of the app, and its own services asking for proofs. Nothing in the code names this project's
-canisters or keys. This page is the path from a clone to a working deployment; each step links to where the details
-live.
+cycles, its own build of the app, and its own services asking for proofs. The code names this project's registry
+(`p7rgz-myaaa-aaaac-qhraa-cai`) in two places only: the app's `KnownRegistries.kt`, where you put yours instead (step 5),
+and the SDK's `MAINNET_REGISTRY` constant, which your services simply do not use (step 6). No key of this project is in
+the code. This page is the path from a clone to a working deployment; each step links to where the details live.
 
 **What you will run**
 
@@ -76,7 +77,9 @@ change log). A removed requester's open requests can no longer be answered.
 
 Three things are yours to change ([app/README.md, "Your own registry (a fork)"](../app/README.md)):
 
-1. your registry's canister id in `KnownRegistries.kt` (a build with an empty list answers nothing);
+1. your registry's canister id in `KnownRegistries.kt`, **in place of** this project's `p7rgz-myaaa-aaaac-qhraa-cai`
+   (keep that one too only if your app should also answer this project's requests). After step 3 the id is in
+   `$IPP_BUILD/deploy/ic/canister_id`, and the deploy script prints it. A build with an empty list answers nothing;
 2. the `applicationId`, chosen once (two apps with one id replace each other);
 3. your own signing key (never this project's).
 
@@ -87,7 +90,9 @@ attestations ([docs/RELEASING.md](RELEASING.md)).
 ## 6. Integrate your services
 
 [docs/INTEGRATING.md](INTEGRATING.md): create a request, show its QR code (the widget in `sdk/widget`), read the result
-and check it (`environment`, the chip level you need, one count per passport). Keep the user-to-request record on your
+and check it (`environment`, the chip level you need, one count per passport). With `sdk/js`, pass your registry's id
+as `registry` to `new RegistryClient(...)`, not `MAINNET_REGISTRY` (this project's); the request links, the QR codes
+and the widget then carry it by themselves. Keep the user-to-request record on your
 side, and put no secret in a return link.
 
 ## 7. Operate

@@ -1,4 +1,4 @@
-export { RegistryClient, RegistryRefused, MAINNET_HOST } from "./client.js";
+export { RegistryClient, RegistryRefused, MAINNET_HOST, MAINNET_REGISTRY } from "./client.js";
 export type { ClientOptions, IssuedRequest, NewRequest, WaitOptions } from "./client.js";
 export { acceptTakeover, checkResult, isTakeover, MemoryNullifierStore } from "./check.js";
 export type { AcceptedFacts, CountedIn, ExpectedRequest, NullifierStore, Rejection, ResultPolicy, Verdict } from "./check.js";
