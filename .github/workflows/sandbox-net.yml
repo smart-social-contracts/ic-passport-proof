@@ -34,7 +34,8 @@ jobs:
         run: |
           shellcheck --severity=warning -x tools/sandbox-net/net.sh tools/sandbox-net/check.sh \
             canisters/sandbox.sh circuits/sandbox.sh sdk/sandbox.sh tools/csca-update/sandbox.sh \
-            app/tools/sandbox.sh app/prover-native/sandbox.sh
+            app/tools/sandbox.sh app/prover-native/sandbox.sh \
+            examples/local-demo/deploy-test-registry examples/local-demo/answer examples/local-demo/test.sh
 
       - name: The proxy refuses what is not on the allow-list; every sandbox has a list; csca-update's sources are on its list
         run: python3 -m unittest discover -s tools/sandbox-net -v

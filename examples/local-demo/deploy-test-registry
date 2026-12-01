@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Deploys the registry canister in TEST MODE onto a local IC, and prints its canister id (the last line of stdout, so that
+# `ID=$(deploy-test-registry ...)` works; everything else goes to stderr).
+#
+#   examples/local-demo/deploy-test-registry --network http://127.0.0.1:<port> --requesters <p1,p2> [--build <dir>] [--fresh]
+#
+#   --network     the local IC's gateway: http://127.0.0.1:<port> (or localhost). Never `ic`.
+#   --requesters  the principals allowed to create requests, separated by commas. The registry takes requests from nobody else.
+#   --build       the build folder (default: $IPP_BUILD, else ~/dev/ic-passport-proof-build/local-demo). It holds the pinned
+#                 tools, the registry's wasm and this deployment's folder ($BUILD/deploy/<network>). The first run in a
+#                 new folder fetches the tools and builds the wasm (minutes, in canisters/sandbox.sh).
+#   --fresh       a new registry canister, with a new registry id and so new identifiers for every passport: the earlier
+#                 deployment folder of this network is moved aside (not deleted) first. Also what to do after the local IC
+#                 was restarted on the same port: its canisters are gone, and the folder still names the old one.
+#
+# What it deploys: the registry with test_mode = true (results say environment "test"), the verification keys of
+# circuits/fixtures/vk, the synthetic trust anchors of circuits/fixtures/csca_proposal.json, no files for the app.
+# It is canisters/scripts/deploy.sh in hardware-key mode with IPP_HSM_KEY_ID=plaintext-stand-in (a local IC only): a key
+# made for this deployment, kept in its folder, is the canister's only controller. No identity of yours is used.
+# Run it again against the same network and build folder and it resumes where it stopped, and prints the same id.
+set -euo pipefail
+D="$(cd "$(dirname "$0")" && pwd)"
+# shellcheck source=lib.sh
+. "$D/lib.sh"
+
+die() { echo "deploy-test-registry: $*" >&2; exit 1; }
+NETWORK="" REQUESTERS="" BUILD="" FRESH=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --network) NETWORK="${2:?--network needs a value}"; shift 2 ;;
+    --requesters) REQUESTERS="${2:?--requesters needs a value}"; shift 2 ;;
+    --build) BUILD="${2:?--build needs a value}"; shift 2 ;;
+    --fresh) FRESH=1; shift ;;
+    -h | --help) sed -n '2,20p' "$0"; exit 0 ;;
+    *) die "unknown argument $1 (see --help)" ;;
+  esac
+done
+valid_network "$NETWORK" || die "--network must be http://127.0.0.1:<port> or http://localhost:<port> (a local IC only)"
+[ -n "$REQUESTERS" ] || die "--requesters is needed: a registry with none takes requests from nobody"
+[[ "$REQUESTERS" =~ ^[a-z0-9-]+(,[a-z0-9-]+)*$ ]] || die "--requesters: principals in text form, separated by commas"
+
+B="$(build_dir "$BUILD")"
+ensure_build "$B" wasm
+export IPP_BUILD="$B" IPP_NETWORK="$NETWORK" IPP_HSM_KEY_ID=plaintext-stand-in IPP_TEST_MODE=1 IPP_REQUESTERS="$REQUESTERS"
+export IPP_CSCA_PROPOSAL="${IPP_CSCA_PROPOSAL:-$R/circuits/fixtures/csca_proposal.json}"
+# deploy.sh's own default for the deployment folder, so that a rerun finds it
+DEPLOY_DIR="$B/deploy/$(printf %s "$NETWORK" | tr -c 'A-Za-z0-9.-' _)"
+export IPP_DEPLOY_DIR="$DEPLOY_DIR"
+if [ "$FRESH" = 1 ] && [ -d "$DEPLOY_DIR" ]; then mv "$DEPLOY_DIR" "$DEPLOY_DIR.before-$(date +%Y%m%d-%H%M%S)"; fi
+
+"$R/canisters/sandbox.sh" bash scripts/deploy.sh setup >&2
+"$R/canisters/sandbox.sh" bash scripts/deploy.sh check >&2
+
+# The file was written in the sandbox: print it only if it is what a canister id looks like.
+ID="$(head -n 1 "$DEPLOY_DIR/canister_id")"
+[[ "$ID" =~ ^[a-z0-9-]{10,63}$ ]] || die "the deployment folder holds no canister id: $DEPLOY_DIR"
+echo "$ID"

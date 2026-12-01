@@ -49,6 +49,7 @@ against in [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md).
 | [app/](app/README.md) | The Android app (Kotlin, JMRTD), its IC client, and the on-device prover built from source ([app/prover-native](app/prover-native/README.md)) |
 | [crypto-py/](crypto-py/README.md) | Reference encodings (Poseidon2, trees, leaves, identifiers): the values the canister, the app and the tests are held to |
 | [sdk/](sdk/README.md) | The requester side: a TypeScript client (`sdk/js`) and a web component for the QR code and status (`sdk/widget`); how to use them: [docs/INTEGRATING.md](docs/INTEGRATING.md) |
+| [examples/local-demo/](examples/local-demo/README.md) | `deploy-test-registry` (the registry in test mode on a local IC) and `answer` (a stand-in phone that answers a request with a made-up passport): try a requester without a phone |
 | [tools/csca-update/](tools/csca-update/README.md) | Builds trust-anchor updates from official master lists, in CI |
 | [tools/synthetic-passport/](tools/synthetic-passport/) | Synthetic test passports for every supported algorithm family |
 | [build/](docs/REBUILDING.md) | The pinned build container, the release build, and the one-command rebuild check |
