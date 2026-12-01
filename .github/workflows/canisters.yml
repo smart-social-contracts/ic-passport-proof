@@ -15,9 +15,7 @@ on:
       - "circuits/**"
       - "app/prover-native/srs.sh"
       - "tools/synthetic-passport/**"
-      - "examples/requester-demo/**" # the demo's end-to-end test runs in this job
-      - "sdk/js/**"
-      - "sdk/widget/**"
+      - "examples/local-demo/**" # its end-to-end test runs in this job
       - ".github/workflows/canisters.yml"
 
 permissions:
@@ -71,12 +69,10 @@ jobs:
       - name: Test
         run: canisters/scripts/test.sh
 
-      # The requester demo (examples/requester-demo/README.md): its server against a local IC, answered by a stand-in
-      # phone with a made-up passport. It reuses what this job has built: the tools, the wasm, the cargo target.
-      - name: Requester demo, end to end
-        run: |
-          (cd sdk/js && npm ci --ignore-scripts && npm run build)
-          examples/requester-demo/demo.sh test
+      # The local demo (examples/local-demo/README.md): deploy-test-registry and answer, on a local IC of their own. It
+      # reuses what this job has built (the tools, the wasm, the cargo target) and adds dfx.
+      - name: Local demo, end to end
+        run: examples/local-demo/test.sh
 
       - name: Measurements
         if: always()

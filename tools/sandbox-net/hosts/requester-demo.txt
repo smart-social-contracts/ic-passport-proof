@@ -1,2 +1,0 @@
-# examples/requester-demo/sandbox.sh: nothing. The demo server and its stand-in phone need no host of the internet; the
-# sandbox only reaches the local IC's gateway port (IPP_LOCAL_PORT) and publishes the server's port (DEMO_PORT).

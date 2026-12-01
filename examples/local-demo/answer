@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Answers an open request of a registry the way the phone would, with a made-up passport, and exits 0 once the registry has
+# accepted the proof; otherwise exits 1 with the reason.
+#
+#   examples/local-demo/answer <registry id> <request id> --network http://127.0.0.1:<port> \
+#       [--profile rsa_aa|ecdsa_noaa] [--noaa] [--build <dir>]
+#
+# `answer --help` has the details. The first run in a build folder without the pinned tools fetches them (minutes). It runs
+# in canisters/sandbox.sh, which reaches the one local port that --network names.
+set -euo pipefail
+D="$(cd "$(dirname "$0")" && pwd)"
+# shellcheck source=lib.sh
+. "$D/lib.sh"
+
+NETWORK="" BUILD="" rest=()
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --network) NETWORK="${2:-}"; rest+=("$1" "${2:-}"); shift $(($# > 1 ? 2 : 1)) ;;
+    --network=*) NETWORK="${1#--network=}"; rest+=("$1"); shift ;;
+    --build) BUILD="${2:?--build needs a value}"; shift 2 ;;
+    --build=*) BUILD="${1#--build=}"; shift ;;
+    *) rest+=("$1"); shift ;;
+  esac
+done
+if [ -n "$NETWORK" ] && ! valid_network "$NETWORK"; then
+  echo "answer: --network must be http://127.0.0.1:<port> or http://localhost:<port> (a local IC only)" >&2
+  exit 1
+fi
+
+B="$(build_dir "$BUILD")"
+ensure_build "$B"
+# The sandbox passes IPP_BUILD on to answer.py, which keeps dfx's configuration in it.
+IPP_BUILD="$B" IPP_NETWORK="$NETWORK" exec "$R/canisters/sandbox.sh" python3 -I "$D/answer.py" "${rest[@]}"
