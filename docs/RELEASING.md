@@ -33,9 +33,9 @@ These are not engineering choices, and the pipeline cannot make them.
    [docs/decisions/0001-stack.md](decisions/0001-stack.md) (for instance, R5 narrowed from "AA and/or CA" to AA, which it asks
    the maintainer to accept) and in `docs/STATUS.md`.
 6. **The registry the app talks to.** The app answers only the registry canisters listed in
-   `app/core/src/main/kotlin/org/smartsocialcontracts/passportproof/core/KnownRegistries.kt`, which is empty until a
-   registry is deployed. A release built with the list empty answers no request: put the registry's canister id there
-   (and merge) before the tag, and fill the registry's requester list (canisters/README.md, "What a deployer needs").
+   `app/core/src/main/kotlin/org/smartsocialcontracts/passportproof/core/KnownRegistries.kt`, which holds the mainnet
+   registry `p7rgz-myaaa-aaaac-qhraa-cai` (a release built with the list empty would answer no request). Its requester
+   list is the maintainer's to fill (canisters/README.md, "What a deployer needs"): until then nobody can ask it.
 
 ## Make the draft
 

@@ -16,7 +16,7 @@ class RegistryPolicyTest {
     }
 
     @Test
-    fun theCommittedListIsEmptyUntilARegistryIsDeployedAndHoldsValidIds() {
+    fun theCommittedListHoldsValidIds() {
         val ids = KnownRegistries.canisterIds
         assertEquals("no duplicates", ids.size, ids.toSet().size)
         for (id in ids) {
@@ -25,6 +25,13 @@ class RegistryPolicyTest {
         }
         // what a release build does today
         assertEquals(ids.isEmpty(), RegistryPolicy().refusal(mine, anyRegistry = false) == RegistryRefusal.NONE_CONFIGURED)
+    }
+
+    @Test
+    fun aReleaseBuildAnswersTheMainnetRegistry() {
+        val mainnet = Principal.fromText("p7rgz-myaaa-aaaac-qhraa-cai")
+        assertNull(RegistryPolicy().refusal(mainnet, anyRegistry = false))
+        assertEquals(RegistryRefusal.NOT_LISTED, RegistryPolicy().refusal(other, anyRegistry = false))
     }
 
     @Test

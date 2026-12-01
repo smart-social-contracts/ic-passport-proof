@@ -4,8 +4,9 @@ This is for an app, a **requester**, that wants to know facts about a person fro
 "nationality is X", "document not expired", "one passport, one account". You create a request on the registry
 canister, show the holder a QR code, and read what the holder's proof showed. You never see the passport.
 
-> **Pre-release.** The registry is not deployed on the IC mainnet; everything here has been run against a local registry
-> in test mode with synthetic passports. See [STATUS.md](STATUS.md).
+> **Pre-release.** The registry runs on the IC mainnet as `p7rgz-myaaa-aaaac-qhraa-cai`, but it takes requests only
+> from the requesters its controller has listed, and none is listed yet. Everything here has been run against a local
+> registry with synthetic passports, and one real passport. See [STATUS.md](STATUS.md).
 >
 > The registry is a single Rust canister since 29 Nov 2026 (before: a Basilisk registry and a Rust verifier) **with
 > the same Candid API**, so your calls do not change. **Your identifiers do, if the canister id changes**: a passport's
