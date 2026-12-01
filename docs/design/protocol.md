@@ -285,11 +285,10 @@ lists. Without this anyone could make requests and registrations until the cycle
 ## 9. Request delivery to the phone
 
 A QR code or link carries `ipp://request?c=<registry canister id>&r=<request id>`. The phone's own camera app
-scans it, and our app opens it as a deep link, so our app uses the camera only for MRZ (R7). A pasted or typed code
-works too.
+scans it and our app opens it as a deep link, or our app scans the QR code itself (R7 allows the camera for the MRZ
+and request QR codes). A pasted or typed code works too.
 
 The link names a registry, and a link can come from anyone, so a build answers only the registries it was built for:
-the canister ids are a committed list in the app's source (`KnownRegistries.kt`), empty until a registry is deployed,
-and a request for any other canister is refused before the app asks anything. A debug build pointed at a local replica
+the canister ids are a committed list in the app's source (`KnownRegistries.kt`: the mainnet registry), and a request for any other canister is refused before the app asks anything. A debug build pointed at a local replica
 accepts the link's registry instead (app/README.md). This is the phone's side of "who may ask"; the registry's list
 is the other.

@@ -1,10 +1,11 @@
 # Status
 
-_Updated 29 Nov 2026, 18:30 UTC._
+_Updated 1 Dec 2026._
 
 **In one line:** every part of v0.1.0 is built and tested in CI with synthetic passports, end to end on one machine
-and reproducibly, and a first real passport was verified from a real phone against a local test IC. What's missing:
-more phones and documents, and what needs the maintainer (signing, mainnet, the name).
+and reproducibly; a first real passport was verified from a real phone against a local test IC; and the registry runs
+on the IC mainnet, controlled by the maintainer's hardware key only. What's missing: more phones and documents, a first
+proof against mainnet (its requester list is still empty), and what needs the maintainer (signing, the name).
 
 ## Done
 
@@ -104,11 +105,27 @@ It found one real app bug (CBOR in query replies), fixed in #41.
     [reviews/circuits-2026-11-29-c.md](reviews/circuits-2026-11-29-c.md)).
 - Not measured yet: proving times on the phone.
 
+**On the IC mainnet** (30 Nov – 1 Dec 2026):
+- The registry is `p7rgz-myaaa-aaaac-qhraa-cai`, in production mode. Its **only controller** is the maintainer's
+  hardware key (`mfup5-tocv5-socli-7oh6w-j2w62-tbm5s-vmyic-aequu-35qtk-ulwo3-3qe`), which paid for it (4 ICP converted
+  to cycles), created it, installed it and made every change itself (`scripts/deploy-hardware-key.sh`); no other key
+  ever controlled it.
+- It runs module `9b44f531…1ce0` (version 0.2.0), which `scripts/verify-module.sh` rebuilds from main and finds
+  identical.
+- It holds the 48 verification keys, the 697 trust anchors of the four master lists (`csca_root` `177d0463…9b02`) and
+  the 98 files the app downloads (174 MB). Every chunk of every file, fetched back from the IC, matches the pins the
+  app is built with.
+- Its requester list is **empty** (a closed registry): nobody can create a request until the maintainer adds a
+  requester (`add_requester`, signed by the hardware key).
+- The release app answers this registry (`KnownRegistries.kt`).
+- The deployment stopped twice and resumed where it stopped: once on a reply dfx printed with extra text around it
+  (#69), once on a DNS failure in the middle of the upload (#70: reads and uploads are now retried).
+
 ## Not done
 
 - **Only one phone and one passport so far.** Not yet tried on a real chip: Active Authentication, ID cards (CAN),
-  other phones and Android versions, the Keystore store across app updates, and the proving times (R8). Nothing has
-  run against mainnet.
+  other phones and Android versions, the Keystore store across app updates, and the proving times (R8). No proof has
+  been sent to the mainnet registry yet.
 - **Fuzzing** of the ASN.1, SOD, DG and proof parsers (phase 4), and a scope document for an external audit.
 - **CSCA revocation (T9b):** removing a trust anchor doesn't yet invalidate documents already registered under it.
   Fix planned for v2: the leaf commits to its CSCA and requests prove it is still in the tree.
@@ -118,14 +135,11 @@ It found one real app bug (CBOR in query replies), fixed in #41.
   bytes, and a few CSCA families outside the target set (see circuits/README.md). AA with SHA-224/384/512 can only
   answer `aa_skipped`.
 - **Hardening:** check-diagnostics should key on the call stack (second review, finding 1).
-- **No registry id in the app.** `KnownRegistries.kt` is empty until the registry is deployed to the IC, so a release
-  build answers no request; and the requester list of that registry is the maintainer's to fill (canisters/README.md,
-  "What a deployer needs"). `inspect_message` drops refused calls to `create_request` and `register_document` only;
-  `submit_proof` is checked by the method.
-- **The circuit files are not uploaded to any registry on the IC.** The app no longer ships the circuits, so a registry
-  must hold them (`IPP_FILES_DIR` of `deploy.sh`; for a local IC, of `deploy-local.sh`) before a phone can prove a
-  document it has not seen before. The download has run against a local IC only (all 48 circuits, through the app's own
-  client), never on a phone and never against the IC.
+- **The mainnet registry has no requesters.** Its list is the maintainer's to fill (`add_requester`, signed by the
+  hardware key; canisters/README.md, "What a deployer needs"). `inspect_message` drops refused calls to
+  `create_request` and `register_document` only; `submit_proof` is checked by the method.
+- **The circuit download has not run on a phone against the IC.** The files are on the mainnet registry and match the
+  pins (fetched back through the IC's gateway); the app's own client has downloaded them from a local IC only.
 
 ## Open questions for the maintainer
 
@@ -133,8 +147,7 @@ It found one real app bug (CBOR in query replies), fixed in #41.
    requester's own terminal. We believe both are false positives. Dismissing them is your call; then #39 can merge.
 2. **R5 narrowed to AA.** Chip Authentication can't be shown to a third party, so the result reports only AA. Do you
    accept this in writing?
-3. **QR codes.** They carry a deep link scanned by the phone's own camera app; our app's camera is for MRZ only. Is
-   that the intended reading of R7?
+3. **QR codes.** Decided (30 Nov 2026): R7 was amended, and the app's camera also reads request QR codes.
 4. **R12 and AndroidX.** No AndroidX library ships. `android.useAndroidX` is set only for one compile-time annotation.
    Is that fine?
 5. **Product name and `applicationId`.** The working name is `ic-passport-proof`, with

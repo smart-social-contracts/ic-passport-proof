@@ -81,9 +81,9 @@ delegation, and on every bit-flipped variant of it.
   `RequestRef.parse`.
 - **Only known registries.** A link names the registry canister it is for, and the app would prove a passport fact to
   whichever canister that is, so `RegistryPolicy` checks it before anything is asked: the canister id must be in
-  `core/.../KnownRegistries.kt`, a committed list (so every build of a tag is the same). The list is empty until a
-  registry is deployed to the IC, and the app then says "No registry is configured in this version of the app"; for a
-  registry that is not in a non-empty list it says which one it refused. The consent screen still shows the canister
+  `core/.../KnownRegistries.kt`, a committed list (so every build of a tag is the same). It holds the registry on the
+  IC mainnet, `p7rgz-myaaa-aaaac-qhraa-cai`; a fork puts its own there. For a registry that is not in the list the app
+  says which one it refused, and with the list empty it says "No registry is configured in this version of the app". The consent screen still shows the canister
   id. The check runs on the app's side only; the registry has its own rules for who may ask (canisters/README.md).
 - The proof flow registers a document **for the request it is answering** (`register_document(request_id, proofs)`),
   because the registry takes a registration only for an open request of an allowed requester, and 3 per request.
