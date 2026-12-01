@@ -87,6 +87,11 @@ requester_principal() {
 
 # <port> <log> <pid file>: the registry in test mode at that port, with the demo's requester allowed.
 start_ic() {
+  # The proxy that publishes a sandbox's port lets go of it a moment after the sandbox ends: a restart waits for that.
+  for _ in $(seq 50); do
+    if ! port_busy "$1"; then break; fi
+    sleep 0.1
+  done
   if port_busy "$1"; then
     echo "demo.sh: port $1 is taken by a process that is not this demo's; nothing was started." >&2
     exit 1
