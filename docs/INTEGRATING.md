@@ -240,3 +240,6 @@ GETs it every 3 seconds and expects `{"status": "waiting" | "verified" | "failed
 `"message"`, shown to the holder as text). Do not put the request id in it for the backend to trust. Or give a function:
 `el.source = async ({ signal }) => ({ status: "verified" })`; or set `el.status` yourself. It fires `status-change` when
 the status changes. More in [sdk/widget/README.md](../sdk/widget/README.md).
+
+To see all of this run without a phone (a page, a server on `sdk/js`, and a stand-in phone with a made-up passport, on a local
+IC), see [examples/requester-demo](../examples/requester-demo/README.md).

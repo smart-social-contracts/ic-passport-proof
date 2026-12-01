@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>València</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/demo.css">
+  <script type="module" src="/widget/passport-proof-request.js"></script>
+  <script type="module" src="/demo.js"></script>
+</head>
+<body>
+  <!-- data-demo-state is the page's state for a capture tool: loading, waiting (the QR code is up), verified, expired,
+       failed or error. README.md, "Hooks for a capture tool". -->
+  <main class="page" data-demo-state="loading">
+    <header class="bar">
+      <span class="mark" aria-hidden="true">V</span>
+      <span class="name">València</span>
+    </header>
+
+    <div class="stage">
+      <section class="text" aria-live="polite">
+        <div class="ask">
+          <p class="label eyebrow">Membership</p>
+          <h1>Join València with your passport</h1>
+          <p class="lead">Scan the code with the passport app on your phone, then hold your passport to the back of the phone.</p>
+          <div class="details">
+            <p class="label">What it asks</p>
+            <ul class="checks">
+              <li>That you are at least 18 years old. Your date of birth is not shared.</li>
+              <li>An identifier for València only, so that each passport counts once.</li>
+            </ul>
+            <p class="note">Never shared: your name, document number, photo, date of birth, expiry date or any other chip data.</p>
+          </div>
+        </div>
+
+        <div class="done">
+          <h1>Verified</h1>
+          <p class="lead">Welcome to València. Taking you there now.</p>
+          <div class="hold" aria-hidden="true"><span></span></div>
+          <a class="button" id="continue" href="#">Continue now</a>
+        </div>
+
+        <div class="oops">
+          <h1 id="oops-title"></h1>
+          <p class="lead" id="oops-text"></p>
+        </div>
+      </section>
+
+      <passport-proof-request class="request" poll-ms="1000" status-url="/demo/status"></passport-proof-request>
+    </div>
+
+    <footer class="foot">
+      <span class="tag">Demo</span>
+      <button type="button" class="again" id="again">Start again</button>
+    </footer>
+  </main>
+</body>
+</html>
