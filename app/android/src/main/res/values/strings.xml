@@ -322,6 +322,22 @@
 
     <!-- About and licences -->
     <string name="licences_title">About and licences</string>
+    <!-- The Version screen: which build of the app this is -->
+    <string name="version_title">Version</string>
+    <string name="version_build">Build number</string>
+    <string name="version_commit">Commit</string>
+    <string name="version_changed">With changes that are in no commit</string>
+    <string name="version_committed">Commit date</string>
+    <string name="version_built">Built</string>
+    <string name="version_kind">Build type</string>
+    <string name="version_debug">Debug</string>
+    <string name="version_release">Release</string>
+    <string name="version_registry">Registry it answers</string>
+    <string name="version_registry_none">None</string>
+    <string name="version_registry_any">The one a request names (local test)</string>
+    <string name="version_signer">Signing key (SHA-256 of its certificate)</string>
+    <string name="version_unknown">Unknown</string>
+    <string name="version_copy">Copy everything</string>
     <!-- The proof files: the compiled circuits, downloaded from the registry -->
     <string name="files_title">Proof files</string>
     <string name="files_count">%1$d of %2$d</string>

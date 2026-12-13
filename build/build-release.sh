@@ -56,7 +56,9 @@ prepare_source() {
   source_git archive --format=tar HEAD | tar -x -C "$SRC"
   # The commit time stands for "now" wherever a build would write a date.
   SOURCE_DATE_EPOCH="$(source_git log -1 --format=%ct)"
-  export SOURCE_DATE_EPOCH
+  # The app's Version screen names the commit it was built from. The archive has no .git, so Gradle gets it from here.
+  IPP_COMMIT="$(source_git rev-parse HEAD)"
+  export SOURCE_DATE_EPOCH IPP_COMMIT
 }
 
 # libippprover.so: Rust and Barretenberg's C++, compiled for arm64 with the NDK (app/prover-native).

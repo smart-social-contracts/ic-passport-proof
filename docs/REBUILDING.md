@@ -29,7 +29,8 @@ It trusts GitHub's runners and Sigstore; the rebuild trusts neither.
 2. Builds the container image from that commit's `build/Dockerfile` (below).
 3. Runs `build/build-release.sh` in the image. It builds the unsigned release APK from `git archive HEAD` of the
    checkout, at a fixed path, and writes the APK, the SBOM, the LGPL source bundle and `SHA256SUMS` to
-   `ipp-rebuild/out/`:
+   `ipp-rebuild/out/`. The archive has no `.git`, so the script passes the commit's id and time in: the app shows them
+   on its Version screen, and they are the same for everyone who builds the commit.
    - `app/prover-native/build.sh`: the prover library, from Rust and Barretenberg's C++ with the pinned NDK;
    - `circuits/scripts/build-app-assets`: the circuits, compiled twice with the pinned `nargo` and `bb`, which must agree.
      They are **not put into the APK**: the app downloads them from the registry canister and uses a file only if it is

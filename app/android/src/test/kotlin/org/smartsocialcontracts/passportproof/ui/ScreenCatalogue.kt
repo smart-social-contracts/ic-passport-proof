@@ -4,6 +4,7 @@ import android.content.Context
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Switch
+import org.smartsocialcontracts.passportproof.BuildDetails
 import org.smartsocialcontracts.passportproof.R
 import org.smartsocialcontracts.passportproof.core.chip.ChipAccessKey
 import org.smartsocialcontracts.passportproof.core.documents.ChipFiles
@@ -117,6 +118,11 @@ class ScreenCatalogue(private val context: Context) {
         certificate signature: RSA with SHA-256 (1.2.840.113549.1.1.11)
         chip key: none
     """.trimIndent()
+
+    private val buildDetails = BuildDetails(
+        version = "0.1.0-rc.1", buildNumber = 2, commit = "b9273a3f0c5e1d7a4b8862f95d13c7ae604f21bd", changed = true, committedAt = 1_796_128_373, builtAt = 1_797_156_120,
+        debug = true, registries = listOf(registry.toText()), signer = "3f7a".repeat(16),
+    )
 
     private fun step(step: ProofStep, status: StepStatus, elapsed: Long = 0, estimate: Long? = null, download: Download? = null) = StepState(step, status, elapsed, estimate, download)
 
@@ -243,7 +249,7 @@ class ScreenCatalogue(private val context: Context) {
         Shot("licences") {
             licencesScreen(
                 ui, "ic-passport-proof is free software under the Apache License 2.0.\n\nIt contains JMRTD and SCUBA (LGPL), BouncyCastle (MIT), Tesseract and Leptonica, and ZXing (Apache 2.0).",
-                listOf("Apache 2.0" to {}, "LGPL 3.0" to {}), proofFiles = text(R.string.files_count, 13, 48) to {}, onBack = {},
+                listOf("Apache 2.0" to {}, "LGPL 3.0" to {}), version = buildDetails.shortVersion to {}, proofFiles = text(R.string.files_count, 13, 48) to {}, onBack = {},
             )
         },
         // The proof files: the compiled circuits are not in the APK. They are fetched when a passport first needs them, or all at once.
@@ -258,5 +264,6 @@ class ScreenCatalogue(private val context: Context) {
         Shot("without-chip") { withoutChipScreen(ui, "My passport", label, hasChipKey = true, mustReadChip = null, actions = withoutChipActions) },
         Shot("without-chip-no-chip-key") { withoutChipScreen(ui, "My passport", label, hasChipKey = false, mustReadChip = null, actions = withoutChipActions) },
         Shot("without-chip-not-registered") { withoutChipScreen(ui, "My passport", label, hasChipKey = true, mustReadChip = text(R.string.flow_registering_needs_chip), actions = withoutChipActions) },
+        Shot("version") { versionScreen(ui, buildDetails.rows(::text), onCopy = {}, onBack = {}) },
     )
 }

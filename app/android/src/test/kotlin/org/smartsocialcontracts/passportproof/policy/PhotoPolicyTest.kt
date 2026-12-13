@@ -69,8 +69,8 @@ class PhotoPolicyTest {
 
     @Test
     fun theTechnicalDetailsAndTheClipboardNeverTouchThePhoto() {
-        // "Copy technical details" is the app's one use of the clipboard: it copies a text made by TechnicalDetails, which reads
-        // the algorithms of the document and no data group.
+        // The app copies two texts to the clipboard: "Copy technical details", made by TechnicalDetails, which reads the
+        // algorithms of the document and no data group, and the Version screen's BuildDetails, which knows no document.
         val clipboard = sources().filter { it.readText().contains("setPrimaryClip") }.map { it.name }
         assertEquals(listOf("MainActivity.kt"), clipboard)
         val details = sources().single { it.name == "TechnicalDetails.kt" }.readText()

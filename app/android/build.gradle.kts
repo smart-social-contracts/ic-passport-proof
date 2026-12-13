@@ -2,12 +2,33 @@ import java.awt.Color
 import java.awt.RenderingHints
 import java.awt.image.BufferedImage
 import java.awt.image.IndexColorModel
+import java.time.Instant
 import javax.imageio.ImageIO
 
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.paparazzi)
+}
+
+/** The source a build is made from, for the app's Version screen. [commit] is empty when it is not known. */
+class Source(val commit: String, val committedAt: Long, val changed: Boolean)
+
+/**
+ * The commit and its time are the same for everyone who builds it, so a release stays reproducible (R10). A release is
+ * built from an archive of the commit, which has no .git: build/build-release.sh passes both in. Everyone else has a
+ * checkout, and `changed` says that it held more than the commit, by the check build-release.sh refuses a build with.
+ */
+fun source(): Source {
+    System.getenv("IPP_COMMIT")?.let { return Source(it, System.getenv("SOURCE_DATE_EPOCH").toLong(), changed = false) }
+    val repository = rootProject.projectDir.parentFile
+    // Without its own .git, git would answer for whatever repository the folder happens to lie in.
+    if (!File(repository, ".git").exists()) return Source("", 0, changed = false)
+    fun git(vararg args: String) = providers.exec {
+        workingDir = repository
+        commandLine("git", "--no-optional-locks", *args)
+    }.standardOutput.asText.get().trim()
+    return Source(git("rev-parse", "HEAD"), git("log", "-1", "--format=%ct").toLong(), git("status", "--porcelain").isNotEmpty())
 }
 
 android {
@@ -22,8 +43,13 @@ android {
         applicationId = "org.smartsocialcontracts.passportproof.dev"
         minSdk = 24
         targetSdk = 35
-        versionCode = 1
+        versionCode = 2
         versionName = "0.1.0-rc.1"
+        source().let {
+            buildConfigField("String", "COMMIT", "\"${it.commit}\"")
+            buildConfigField("long", "COMMITTED_AT", "${it.committedAt}L")
+            buildConfigField("boolean", "CHANGED", "${it.changed}")
+        }
         // Release builds are arm64 only (docs/phase0/app-stack.md, 7.3); the prover library is built for it.
         ndk { abiFilters += "arm64-v8a" }
     }
@@ -34,8 +60,17 @@ android {
         jniLibs.srcDir(rootProject.file("prover-native/out/jniLibs"))
     }
 
+    buildFeatures {
+        buildConfig = true
+    }
+
     buildTypes {
+        debug {
+            // When this APK was really built, in seconds. Only here: in a release it would change every build (R10).
+            buildConfigField("long", "BUILT_AT", "${Instant.now().epochSecond}L")
+        }
         release {
+            buildConfigField("long", "BUILT_AT", "0L")
             // Unsigned on purpose: the maintainer signs the APK (R14), and CI compares unsigned builds (R10).
             isMinifyEnabled = true
             proguardFiles(file("proguard-rules.pro"))

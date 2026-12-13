@@ -95,17 +95,33 @@ fun consentScreen(ui: Ui, words: Words, consent: Consent, onApprove: () -> Unit,
 }
 
 /**
- * About the app: the way to the proof files, with how many of them are on the phone ([proofFiles]; null on a licence's
- * own page), then the notices the licences of the libraries require. [files] are the full texts that can be opened from here.
+ * About the app: the way to the build's details, with its [version], and to the proof files, with how many of them are on
+ * the phone ([proofFiles]; both null on a licence's own page), then the notices the licences of the libraries require.
+ * [files] are the full texts that can be opened from here.
  */
-fun licencesScreen(ui: Ui, text: String, files: List<Pair<String, () -> Unit>>, proofFiles: Pair<String, () -> Unit>?, onBack: () -> Unit): View {
+fun licencesScreen(
+    ui: Ui, text: String, files: List<Pair<String, () -> Unit>>, version: Pair<String, () -> Unit>?, proofFiles: Pair<String, () -> Unit>?, onBack: () -> Unit,
+): View {
     val content = listOfNotNull(
         ui.title(ui.text(R.string.licences_title)),
+        version?.let { (name, open) -> ui.link(ui.text(R.string.version_title), name, open) },
+        version?.let { ui.divider() },
         proofFiles?.let { (have, open) -> ui.link(ui.text(R.string.files_title), have, open) },
         proofFiles?.let { ui.divider() },
         ui.note(text),
     ) + files.flatMap { (name, open) -> listOf(ui.divider(), ui.link(name, onClick = open)) }
     return ui.screen(ui.text(R.string.licences_title), onBack, content)
+}
+
+/** Which build of the app this is: [rows] are names and values, and [onCopy] copies exactly what is shown. */
+fun versionScreen(ui: Ui, rows: List<Pair<String, String>>, onCopy: () -> Unit, onBack: () -> Unit): View {
+    val copied = ui.note("").apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
+    val content = listOf(ui.title(ui.text(R.string.version_title))) + rows.flatMap { (name, value) -> listOf(ui.caption(name), ui.mono(value)) } + copied
+    val copy = ui.primaryButton(ui.text(R.string.version_copy)) {
+        onCopy()
+        copied.text = ui.text(R.string.unsupported_copied)
+    }
+    return ui.screen(ui.text(R.string.version_title), onBack, content, listOf(copy))
 }
 
 /** What the phone holds of the proof files: how many of how many, and the megabytes they take and all of them would take. */

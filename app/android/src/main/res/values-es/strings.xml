@@ -314,6 +314,22 @@
 
     <!-- About and licences -->
     <string name="licences_title">Acerca de y licencias</string>
+    <!-- The Version screen: which build of the app this is -->
+    <string name="version_title">Versión</string>
+    <string name="version_build">Número de compilación</string>
+    <string name="version_commit">Commit</string>
+    <string name="version_changed">Con cambios que no están en ningún commit</string>
+    <string name="version_committed">Fecha del commit</string>
+    <string name="version_built">Compilada</string>
+    <string name="version_kind">Tipo de compilación</string>
+    <string name="version_debug">Depuración</string>
+    <string name="version_release">Publicación</string>
+    <string name="version_registry">Registro al que responde</string>
+    <string name="version_registry_none">Ninguno</string>
+    <string name="version_registry_any">El que indique la solicitud (prueba local)</string>
+    <string name="version_signer">Clave de firma (SHA-256 de su certificado)</string>
+    <string name="version_unknown">Desconocido</string>
+    <string name="version_copy">Copiar todo</string>
     <string name="files_title">Archivos de prueba</string>
     <string name="files_count">%1$d de %2$d</string>
     <string name="files_lead">Para crear una prueba, la app necesita archivos de programa que se ajusten a cómo un pasaporte protege sus datos. Son públicos e iguales para todos. La app solo usa un archivo si coincide con la huella incluida en la app.</string>

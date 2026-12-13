@@ -115,6 +115,7 @@ import org.smartsocialcontracts.passportproof.ui.proveScreen
 import org.smartsocialcontracts.passportproof.ui.renameScreen
 import org.smartsocialcontracts.passportproof.ui.scanScreen
 import org.smartsocialcontracts.passportproof.ui.unsupportedScreen
+import org.smartsocialcontracts.passportproof.ui.versionScreen
 import org.smartsocialcontracts.passportproof.ui.withoutChipScreen
 import java.io.File
 import java.io.InterruptedIOException
@@ -298,8 +299,17 @@ class MainActivity : Activity() {
         val back = { if (file == LICENCES) showHome() else showLicences() }
         val pins = CircuitPins.ALL.values
         val proofFiles = if (file == LICENCES) getString(R.string.files_count, fileStore.count(pins), pins.size) to { showFiles() } else null
-        show(licencesScreen(ui, text, files, proofFiles, back), back)
+        val version = if (file == LICENCES) BuildDetails.of(this, config).shortVersion to ::showVersion else null
+        show(licencesScreen(ui, text, files, version, proofFiles, back), back)
     }
+
+    private fun showVersion() {
+        val rows = BuildDetails.of(this, config).rows(::getString)
+        val back = { showLicences() }
+        show(versionScreen(ui, rows, onCopy = { copy(getString(R.string.version_title), BuildDetails.asText(rows)) }, back), back)
+    }
+
+    private fun copy(name: String, text: String) = getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(name, text))
 
     // The proof files: the compiled circuits, fetched from the registry when a document needs them, or all at once here.
 
@@ -956,7 +966,7 @@ class MainActivity : Activity() {
     /** The document uses something no circuit covers. The details the user can copy name algorithms and key sizes only. */
     private fun showUnsupported(info: RequestInfo?, chip: ChipData, e: UnsupportedDocumentException) {
         val details = TechnicalDetails.of(chip, version())
-        val copy = { getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(getString(R.string.unsupported_details), details)) }
+        val copy = { copy(getString(R.string.unsupported_details), details) }
         val back = { showMrz(info) }
         show(unsupportedScreen(ui, e.message.orEmpty(), details, copy, onHome = ::showHome, onBack = back), back = back)
     }
