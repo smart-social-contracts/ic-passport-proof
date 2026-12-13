@@ -314,6 +314,22 @@
 
     <!-- About and licences -->
     <string name="licences_title">Informazioni e licenze</string>
+    <!-- The Version screen: which build of the app this is -->
+    <string name="version_title">Versione</string>
+    <string name="version_build">Numero di build</string>
+    <string name="version_commit">Commit</string>
+    <string name="version_changed">Con modifiche che non sono in nessun commit</string>
+    <string name="version_committed">Data del commit</string>
+    <string name="version_built">Compilata</string>
+    <string name="version_kind">Tipo di build</string>
+    <string name="version_debug">Debug</string>
+    <string name="version_release">Rilascio</string>
+    <string name="version_registry">Registro a cui risponde</string>
+    <string name="version_registry_none">Nessuno</string>
+    <string name="version_registry_any">Quello indicato dalla richiesta (test locale)</string>
+    <string name="version_signer">Chiave di firma (SHA-256 del suo certificato)</string>
+    <string name="version_unknown">Sconosciuto</string>
+    <string name="version_copy">Copia tutto</string>
     <string name="files_title">File per la prova</string>
     <string name="files_count">%1$d di %2$d</string>
     <string name="files_lead">Per creare una prova, l\'app ha bisogno di file di programma adatti al modo in cui un passaporto protegge i suoi dati. Sono pubblici e uguali per tutti. L\'app usa un file solo se corrisponde all\'impronta inclusa nell\'app.</string>

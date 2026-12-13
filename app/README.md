@@ -35,6 +35,12 @@ tools/check-apk.sh android/build/outputs/apk/release/android-release-unsigned.ap
 The build needs the prover library (`prover-native/out/jniLibs`, see "The prover") and fetches the SRS. It does not need
 the compiled circuits: they are not in the APK (see "Circuit files").
 
+**Which build a phone has:** "About and licences", "Version" shows the version and build number, the commit (and whether
+the source held changes that are in no commit), the commit's date, debug or release, the registry the app answers and the
+SHA-256 of the signing certificate, with a button that copies all of it (`BuildDetails`). Gradle asks git for the commit.
+A release is built from an archive without `.git`, so `build/build-release.sh` passes it in. A debug build also shows when
+it was really built. A release does not, since that would make every build of a commit different (R10).
+
 Third-party build code (Gradle, AGP, plugins) should run in a sandbox: `tools/sandbox.sh tools/build.sh ...` runs it in
 `bwrap` with the home directory, `/run` and `/tmp` hidden and only the build folder writable. It has no network of its
 own either: Gradle reaches Maven Central, Google's Maven, GitHub and Aztec's CRS through a proxy that refuses every other

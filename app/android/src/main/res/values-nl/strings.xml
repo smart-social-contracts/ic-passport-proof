@@ -314,6 +314,22 @@
 
     <!-- About and licences -->
     <string name="licences_title">Info en licenties</string>
+    <!-- The Version screen: which build of the app this is -->
+    <string name="version_title">Versie</string>
+    <string name="version_build">Buildnummer</string>
+    <string name="version_commit">Commit</string>
+    <string name="version_changed">Met wijzigingen die in geen enkele commit staan</string>
+    <string name="version_committed">Datum van de commit</string>
+    <string name="version_built">Gebouwd</string>
+    <string name="version_kind">Soort build</string>
+    <string name="version_debug">Debug</string>
+    <string name="version_release">Release</string>
+    <string name="version_registry">Register waaraan ze antwoordt</string>
+    <string name="version_registry_none">Geen</string>
+    <string name="version_registry_any">Het register dat het verzoek noemt (lokale test)</string>
+    <string name="version_signer">Ondertekeningssleutel (SHA-256 van het certificaat)</string>
+    <string name="version_unknown">Onbekend</string>
+    <string name="version_copy">Alles kopiëren</string>
     <string name="files_title">Bewijsbestanden</string>
     <string name="files_count">%1$d van %2$d</string>
     <string name="files_lead">Om een bewijs te maken heeft de app programmabestanden nodig die passen bij de manier waarop een paspoort zijn gegevens beschermt. Ze zijn openbaar en voor iedereen gelijk. De app gebruikt een bestand alleen als het overeenkomt met de vingerafdruk die in de app is ingebouwd.</string>

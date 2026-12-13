@@ -314,6 +314,22 @@
 
     <!-- About and licences -->
     <string name="licences_title">Info und Lizenzen</string>
+    <!-- The Version screen: which build of the app this is -->
+    <string name="version_title">Version</string>
+    <string name="version_build">Buildnummer</string>
+    <string name="version_commit">Commit</string>
+    <string name="version_changed">Mit Änderungen, die in keinem Commit sind</string>
+    <string name="version_committed">Datum des Commits</string>
+    <string name="version_built">Gebaut</string>
+    <string name="version_kind">Build-Typ</string>
+    <string name="version_debug">Debug</string>
+    <string name="version_release">Release</string>
+    <string name="version_registry">Register, dem sie antwortet</string>
+    <string name="version_registry_none">Keines</string>
+    <string name="version_registry_any">Das in der Anfrage genannte (lokaler Test)</string>
+    <string name="version_signer">Signaturschlüssel (SHA-256 seines Zertifikats)</string>
+    <string name="version_unknown">Unbekannt</string>
+    <string name="version_copy">Alles kopieren</string>
     <string name="files_title">Nachweisdateien</string>
     <string name="files_count">%1$d von %2$d</string>
     <string name="files_lead">Für einen Nachweis braucht die App Programmdateien, die dazu passen, wie ein Reisepass seine Daten schützt. Sie sind öffentlich und für alle gleich. Die App verwendet eine Datei nur, wenn sie zum Fingerabdruck passt, der in die App eingebaut ist.</string>
